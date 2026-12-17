@@ -1,13 +1,29 @@
 /**
- * DataModeContext — Three-mode ERP workspace
+ * DataModeContext — Three-screen inventory workspace
  * ─────────────────────────────────────────────
- * Mode 1 = Dummy / Practice  (dark blue theme, Ctrl+F12 toggle)
- * Mode 2 = Unofficial ERP    (red theme,       Ctrl+F5 toggle)
- * Mode 3 = Official ERP      (blue theme, default)
+ * Mode 1 = Practice Mode    (dark blue theme, Ctrl+F12 toggle) — sandboxed test data
+ * Mode 2 = Full Inventory   (red theme,       Ctrl+F5 toggle) — everything, including
+ *                           stock hidden from the Sales Floor
+ * Mode 3 = Sales Floor      (blue theme, default) — the shop-floor view; hidden
+ *                           stock is never visible or findable here
+ *
+ * These are internal identifiers only (MODE.OFFICIAL/MODE.UNOFFICIAL, isOfficial/
+ * isUnofficial, etc. below keep their original names on purpose, so existing
+ * code/links/integrations built against them keep working) — the user-facing
+ * labels are "Sales Floor" / "Full Inventory" / "Practice Mode", set in
+ * MODE_CONFIG below.
+ *
+ * This is purely a stock-VISIBILITY control, not a separate ledger: every
+ * sale, regardless of which screen it's made from, is the same real,
+ * fully-reportable transaction — see dataModeFilter.js's applyStockVisibility
+ * (stock reads only) vs. modeVal/withMode (left alone for transactional
+ * tables) for exactly where the split does and doesn't apply, and
+ * reports.js's /gstr1 and /gstr3b for why GST filing always covers every
+ * sale regardless of visibility.
  *
  * No on-screen button — keyboard-only by design:
- *   Ctrl+F5  → toggle Unofficial (back to Official if already non-Official)
- *   Ctrl+F12 → toggle Practice   (back to Official if already non-Official)
+ *   Ctrl+F5  → toggle Full Inventory (back to Sales Floor if already elsewhere)
+ *   Ctrl+F12 → toggle Practice       (back to Sales Floor if already elsewhere)
  *
  * Switching modes triggers an immediate hard navigation to the Dashboard so
  * every query refetches cleanly under the new X-Data-Mode header — no stale
@@ -40,9 +56,9 @@ export const MODE_CONFIG = {
     emoji:       '🎮',
   },
   [MODE.UNOFFICIAL]: {
-    label:       'Unofficial ERP',
-    shortLabel:  'UNOFFICIAL',
-    description: 'Unofficial business data.',
+    label:       'Full Inventory',
+    shortLabel:  'FULL INVENTORY',
+    description: 'Complete stock, including items hidden from the Sales Floor.',
     headerColor: '#dc2626',   // red
     headerBg:    '#fef2f2',
     badgeColor:  '#991b1b',
@@ -51,9 +67,9 @@ export const MODE_CONFIG = {
     emoji:       '🔴',
   },
   [MODE.OFFICIAL]: {
-    label:       'Official ERP',
-    shortLabel:  'OFFICIAL',
-    description: 'Official registered business.',
+    label:       'Sales Floor',
+    shortLabel:  'SALES FLOOR',
+    description: 'The shop-floor view — hidden stock is never shown here.',
     headerColor: '#1d4ed8',   // blue
     headerBg:    '#eff6ff',
     badgeColor:  '#1e3a8a',

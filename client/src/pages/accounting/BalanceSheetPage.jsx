@@ -7,12 +7,13 @@
  * implementation the older Financial Reports page uses.
  */
 import React, { useState } from 'react';
-import { Table, DatePicker, Typography, Space, Tag, Row, Col, Card, Statistic, Alert } from 'antd';
+import { Table, DatePicker, Typography, Space, Tag, Row, Col, Card, Alert } from 'antd';
 import { AuditOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -37,9 +38,27 @@ export default function BalanceSheetPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><AuditOutlined style={{ color: '#722ed1' }} />Balance Sheet</Space></Title>
-        <DatePicker value={asOf} onChange={(d) => d && setAsOf(d)} format="DD-MMM-YYYY" />
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <AuditOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Balance Sheet</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Assets vs Liabilities + Capital, as of a chosen date</Text>
+          </div>
+        </Space>
+        <DatePicker size="large" value={asOf} onChange={(d) => d && setAsOf(d)} format="DD-MMM-YYYY" />
       </div>
 
       {data && !data.isBalanced && (
@@ -51,37 +70,28 @@ export default function BalanceSheetPage() {
       )}
 
       <Row gutter={[16, 16]} style={{ marginBottom: 14 }}>
-        <Col xs={24} md={8}>
-          <Card style={{ borderRadius: 8, borderTop: '3px solid #1890ff' }}>
-            <Statistic title="Total Assets" value={data?.totalAssets || 0} formatter={(v) => formatCurrency(v)} valueStyle={{ color: '#1890ff', fontWeight: 700 }} />
-          </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card style={{ borderRadius: 8, borderTop: '3px solid #ff4d4f' }}>
-            <Statistic title="Total Liabilities" value={data?.totalLiabilities || 0} formatter={(v) => formatCurrency(v)} valueStyle={{ color: '#ff4d4f', fontWeight: 700 }} />
-          </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card style={{ borderRadius: 8, borderTop: '3px solid #722ed1' }}>
-            <Statistic title="Total Capital" value={data?.totalCapital || 0} formatter={(v) => formatCurrency(v)} valueStyle={{ color: '#722ed1', fontWeight: 700 }} />
-            {data?.isBalanced && <Tag color="green" style={{ marginTop: 6 }}>Balanced</Tag>}
-          </Card>
-        </Col>
+        <KPICard title="Total Assets" value={data?.totalAssets || 0} formatter={formatCurrency} icon={<AuditOutlined />} color="#1890ff" span={{ xs: 24, md: 8 }} animDelay={0} />
+        <KPICard title="Total Liabilities" value={data?.totalLiabilities || 0} formatter={formatCurrency} icon={<AuditOutlined />} color="#ff4d4f" span={{ xs: 24, md: 8 }} animDelay={40} />
+        <KPICard
+          title="Total Capital" value={data?.totalCapital || 0} formatter={formatCurrency} icon={<AuditOutlined />} color="#722ed1"
+          span={{ xs: 24, md: 8 }} animDelay={80}
+          secondary={data?.isBalanced ? 'Balanced' : undefined}
+        />
       </Row>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
-          <Card title={<Tag color="blue">Assets</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-            <Table size="small" columns={cols} dataSource={data?.Assets || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
+          <Card className="dash-panel-enter erp-card-elevated" title={<Tag color="blue">Assets</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
+            <Table bordered size="middle" columns={cols} dataSource={data?.Assets || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
           </Card>
         </Col>
         <Col xs={24} md={12}>
           <Space direction="vertical" style={{ width: '100%' }} size={16}>
-            <Card title={<Tag color="red">Liabilities</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-              <Table size="small" columns={cols} dataSource={data?.Liabilities || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
+            <Card className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }} title={<Tag color="red">Liabilities</Tag>} bodyStyle={{ padding: 0 }}>
+              <Table bordered size="middle" columns={cols} dataSource={data?.Liabilities || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
             </Card>
-            <Card title={<Tag color="purple">Capital</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-              <Table size="small" columns={cols} dataSource={data?.Capital || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
+            <Card className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }} title={<Tag color="purple">Capital</Tag>} bodyStyle={{ padding: 0 }}>
+              <Table bordered size="middle" columns={cols} dataSource={data?.Capital || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
             </Card>
           </Space>
         </Col>

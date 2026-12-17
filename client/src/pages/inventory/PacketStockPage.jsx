@@ -15,7 +15,7 @@ import { useMetalTypes } from '../../hooks/useMetalTypes';
 import { formatWeight } from '../../utils/calculations';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const STATUS_COLOR = { Open: 'blue', Closed: 'green', Transferred: 'purple' };
 
@@ -103,19 +103,35 @@ export default function PacketStockPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Packet Stock</div>
-          <div className="page-header-sub">{packets?.length || 0} packets</div>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateOpen(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <InboxOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Packet Stock</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>{packets?.length || 0} packets — sealed pouches of items tracked and moved as one unit</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
           New Packet
         </Button>
       </div>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
-        <Table className="erp-table" columns={columns} dataSource={packets || []} loading={isLoading} rowKey="Packet_ID"
-          pagination={{ pageSize: 20 }} size="small" />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={packets || []} loading={isLoading} rowKey="Packet_ID"
+          pagination={{ pageSize: 20 }} size="middle" />
       </Card>
 
       <Modal title="New Packet" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} destroyOnClose>
@@ -126,7 +142,7 @@ export default function PacketStockPage() {
           <Form.Item name="Notes" label="Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Create Packet
           </Button>
         </Form>
@@ -174,7 +190,7 @@ export default function PacketStockPage() {
                     ] : []}
                   >
                     <List.Item.Meta
-                      avatar={<InboxOutlined style={{ color: '#B8860B', fontSize: 18 }} />}
+                      avatar={<InboxOutlined style={{ color: '#3FC6E8', fontSize: 18 }} />}
                       title={<Text code>{item.Article_Number}</Text>}
                       description={`${item.Type_Name || 'Item'} — ${formatWeight(item.Gross_Weight)} gross`}
                     />

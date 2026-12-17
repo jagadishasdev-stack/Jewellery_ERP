@@ -53,7 +53,7 @@ export default function MastersReportPage() {
   });
 
   const reportCard = (title, data, loading, columns, rowKey, filename) => (
-    <Card title={title} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+    <Card title={title} className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
       extra={
         <Space>
           <Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(data || [], filename)}>CSV</Button>
@@ -61,7 +61,8 @@ export default function MastersReportPage() {
         </Space>
       }>
       <Table
-        scroll={{ x: 'max-content' }} size="small" loading={loading} rowKey={rowKey} pagination={{ pageSize: 25 }}
+        bordered
+        scroll={{ x: 'max-content' }} size="middle" loading={loading} rowKey={rowKey} pagination={{ pageSize: 25 }}
         dataSource={data || []} columns={columns}
       />
     </Card>
@@ -113,12 +114,29 @@ export default function MastersReportPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><FileTextOutlined style={{ color: '#B8860B', marginRight: 8 }} />Masters Report</Title>
-        <Text type="secondary" style={{ fontSize: 12 }}>Printable reference lists — Item Type, Design, Purity, Vendor/Karigar</Text>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileTextOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Masters Report</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Printable reference lists — Item Type, Design, Purity, Vendor/Karigar</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-        <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+        <Tabs size="large" activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
       </div>
       <PageTour steps={tourSteps} />
     </div>

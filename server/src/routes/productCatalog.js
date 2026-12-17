@@ -11,9 +11,26 @@
  * meant to gate ONLY the customer-facing browse/order surfaces below
  * (/exhibition, /public/:barcode) — the staff-facing /search route
  * intentionally ignores it so staff can still find and manage a hidden item.
+ *
+ * `db` here is the tenant-routed proxy (tenantDb), not the flat control-
+ * plane connection — every table this file touches (tbl_ornament_master,
+ * tbl_product_images, tbl_catalog_orders, etc.) is per-tenant, confirmed
+ * empirically: for a dedicated-DB tenant it lives ONLY in that tenant's
+ * own database (17,918 real Madhuri ornament rows there, zero in the
+ * control-plane DB). Every route below except /public/:barcode runs
+ * behind `authenticate`, which already wraps the request in
+ * runWithTenantDb(...) — so this is the same one-line fix tenantDb.js's
+ * own header describes, and a no-op for any tenant still on the shared
+ * control-plane DB (getTenantDb returns that same connection for them).
+ * /public/:barcode has no auth and therefore no tenant context to route
+ * by — it keeps using `legacyDb` (the flat connection) unchanged; it was
+ * already tenant-unaware before this fix (a bare Article_Number lookup
+ * with no Tenant_ID filter at all) and fixing that is a separate,
+ * un-verified change this pass doesn't make.
  */
 const router = require('express').Router();
-const db = require('../db/knex');
+const legacyDb = require('../db/knex');
+const db = require('../db/tenantDb').tenantDb;
 const { sendSuccess, sendError } = require('../utils/response');
 const { authenticate } = require('../middleware/auth');
 const { auditLog } = require('../utils/auditLogger');
@@ -45,7 +62,7 @@ const upload = multer({
 // ─── GET /api/catalog/search — barcode/tag/design search ──────────────────────
 // Migrated from: ?action=search_barcode
 router.get('/search', authenticate, async (req, res) => {
-  const { q, barcode, tag, design, isSold, isDisplay, limit = 50, page = 1 } = req.query;
+  const { q, barcode, tag, design, isSold, isDisplay, itemType, hasImage, limit = 50, page = 1 } = req.query;
   const tenantId = req.user.tenantId;
   try {
     let qb = db('tbl_ornament_master as o')
@@ -87,6 +104,12 @@ router.get('/search', authenticate, async (req, res) => {
 
     if (isSold !== undefined) qb = qb.where('o.Is_Sold', isSold === 'true');
     if (isDisplay !== undefined) qb = qb.where('o.Is_On_Display', isDisplay === 'true');
+    // Additive filters (combine with whichever search mode above, or with
+    // none at all — hasImage=false alone browses everything missing a
+    // photo, the Image Status Checker's whole reason for existing).
+    if (itemType) qb = qb.where('o.Type_ID', itemType);
+    if (hasImage === 'false') qb = qb.where((b) => b.whereNull('o.Product_Image_URL').orWhere('o.Product_Image_URL', ''));
+    else if (hasImage === 'true') qb = qb.whereNotNull('o.Product_Image_URL').whereNot('o.Product_Image_URL', '');
 
     const total = (await qb.clone().clearSelect().count('o.Ornament_ID as c').first()).c;
     const items = await qb.limit(parseInt(limit)).offset((parseInt(page)-1)*parseInt(limit)).orderBy('o.Created_Date', 'desc');
@@ -211,6 +234,22 @@ router.put('/exhibition/:id', authenticate, async (req, res) => {
   }
 });
 
+// ─── PUT /api/catalog/top-pick/:id — toggle "Top Pick" curation flag ──────────
+// Independent of Is_On_Display — lets staff highlight a handful of pieces
+// to surface first on the Exhibition/browse screen for a walk-in customer.
+router.put('/top-pick/:id', authenticate, async (req, res) => {
+  const { is_top_pick } = req.body;
+  try {
+    const updated = await db('tbl_ornament_master')
+      .where({ Ornament_ID: req.params.id, Tenant_ID: req.user.tenantId })
+      .update({ Is_Top_Pick: is_top_pick, Last_Updated_By: req.user.username });
+    if (!updated) return sendError(res, 404, 'Item not found.');
+    return sendSuccess(res, null, `Item ${is_top_pick ? 'marked as' : 'removed from'} Top Pick.`);
+  } catch (err) {
+    return sendError(res, 500, 'Failed.');
+  }
+});
+
 // ─── GET /api/catalog/images — get images for one ornament, or batch via ornament_ids ─
 router.get('/images', authenticate, async (req, res) => {
   const { ornament_id, article_number, ornament_ids } = req.query;
@@ -312,11 +351,11 @@ router.delete('/images/:id', authenticate, async (req, res) => {
 router.get('/exhibition', authenticate, async (req, res) => {
   try {
     // Was hardcoded to Is_Hidden=false with no Data_Mode filter at all —
-    // always excluded hidden stock regardless of screen (Official's rule
-    // by coincidence, but wrong for Unofficial, which should show hidden
-    // stock too), and could leak Practice-mode items into any view since
-    // nothing scoped by mode. applyStockVisibility is the shared, correct
-    // rule for both axes (see dataModeFilter.js).
+    // always excluded hidden stock regardless of screen (Sales Floor's
+    // rule by coincidence, but wrong for Full Inventory, which should show
+    // hidden stock too), and could leak Practice-mode items into any view
+    // since nothing scoped by mode. applyStockVisibility is the shared,
+    // correct rule for both axes (see dataModeFilter.js).
     let qb = db('tbl_ornament_master as o')
       .leftJoin('tbl_item_type_master as t', 'o.Type_ID', 't.Type_ID')
       .leftJoin('tbl_purity_master as p', 'o.Purity_ID', 'p.Purity_ID')
@@ -329,7 +368,10 @@ router.get('/exhibition', authenticate, async (req, res) => {
     qb = applyStockVisibility(qb, req, 'o');
     const items = await qb
       .select('o.Ornament_ID', 'o.Article_Number', 'o.Product_Image_URL', 'o.Gross_Weight',
-              'o.Net_Gold_Weight', 'o.Total_Price', 't.Type_Name', 'p.Purity_Code')
+              'o.Net_Gold_Weight', 'o.Total_Price', 'o.Is_Top_Pick', 't.Type_Name', 'p.Purity_Code')
+      // Top Picks surface first — same curated-highlight idea as a shop
+      // window, before falling back to the existing Type_Name grouping.
+      .orderBy('o.Is_Top_Pick', 'desc')
       .orderBy('t.Type_Name');
     return sendSuccess(res, items);
   } catch (err) {
@@ -345,6 +387,10 @@ router.post('/orders', authenticate, async (req, res) => {
     const tenantId = req.user.tenantId;
 
     const orderNo = `ORD-${tenantId.substring(0,4)}-${Date.now().toString().slice(-7)}`;
+    // A staff JWT always has `username`; the customer-portal's JWT (see
+    // mobileAuth.js's loginType='customer') doesn't, so fall back to their
+    // mobile rather than silently recording a blank Created_By.
+    const createdBy = req.user.username || req.user.mobile || 'customer-portal';
 
     const [order] = await db('tbl_catalog_orders').insert({
       Tenant_ID:       tenantId,
@@ -353,7 +399,7 @@ router.post('/orders', authenticate, async (req, res) => {
       Customer_Mobile: customer_mobile,
       Notes:           notes || null,
       Status:          'Pending',
-      Created_By:      req.user.username,
+      Created_By:      createdBy,
     }).returning('*').catch(async () => {
       // Table may not exist yet — create it
       await db.schema.createTable('tbl_catalog_orders', t => {
@@ -371,7 +417,7 @@ router.post('/orders', authenticate, async (req, res) => {
       return db('tbl_catalog_orders').insert({
         Tenant_ID: tenantId, Order_Number: orderNo,
         Customer_Name: customer_name, Customer_Mobile: customer_mobile,
-        Notes: notes || null, Status: 'Pending', Created_By: req.user.username,
+        Notes: notes || null, Status: 'Pending', Created_By: createdBy,
       }).returning('*');
     });
 
@@ -434,11 +480,12 @@ router.get('/sold-report', authenticate, async (req, res) => {
   const { fromDate, toDate, typeId, page = 1, limit = 50 } = req.query;
   try {
     const tenantId = req.user.tenantId;
-    // Had neither Data_Mode nor hidden-stock scoping — Official mode could
-    // see Unofficial/Practice-mode sales, and (once hidden stock could be
-    // billed from Official mode too) hidden-stock revenue right alongside
-    // ordinary stock. Same rule as the rest of reports.js: exact Data_Mode
-    // match, plus exclude hidden-stock sales specifically in Official mode.
+    // Had neither Data_Mode nor hidden-stock scoping — Sales Floor could
+    // see Full-Inventory/Practice-mode sales, and (once hidden stock could
+    // be billed from the Sales Floor too) hidden-stock revenue right
+    // alongside ordinary stock. Same rule as the rest of reports.js's
+    // day-to-day dashboards: exact Data_Mode match, plus exclude
+    // hidden-stock sales specifically on the Sales Floor.
     let qb = excludeHiddenStockSales(db('tbl_sales_details as sd')
       .join('tbl_sales_header as sh', 'sd.Sale_ID', 'sh.Sale_ID')
       .where('sh.Tenant_ID', tenantId)
@@ -477,11 +524,11 @@ router.get('/public/:barcode', async (req, res) => {
     // NOT default through applyStockVisibility's mode-sensitive branching
     // (that reads req.dataMode, which a caller could otherwise influence via
     // the X-Data-Mode header with no auth to stop them). A public product
-    // page is always the Official view: Data_Mode=3, never hidden stock,
+    // page is always the Sales Floor view: Data_Mode=3, never hidden stock,
     // hardcoded rather than mode-aware. Previously had neither filter at
     // all — a Practice-mode test item could be exposed publicly as long as
     // it wasn't hidden.
-    const ornament = await db('tbl_ornament_master as o')
+    const ornament = await legacyDb('tbl_ornament_master as o')
       .leftJoin('tbl_item_type_master as t',   'o.Type_ID',   't.Type_ID')
       .leftJoin('tbl_purity_master as p',       'o.Purity_ID', 'p.Purity_ID')
       .leftJoin('tbl_design_master as d',       'o.Design_ID', 'd.Design_ID')
@@ -514,7 +561,7 @@ router.get('/public/:barcode', async (req, res) => {
     else if (!ornament.Is_Stock_Available)   availability = 'Unavailable';
 
     // Get all images
-    const images = await db('tbl_product_images')
+    const images = await legacyDb('tbl_product_images')
       .where({ Tenant_ID: ornament.Tenant_ID, Article_Number: ornament.Article_Number })
       .orderBy('Is_Primary', 'desc')
       .orderBy('Sort_Order')

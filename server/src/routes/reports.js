@@ -331,20 +331,30 @@ router.get('/gst-summary', authenticate, requireValidBranch, async (req, res) =>
 // 2-digit GST state code the portal expects — a real limitation, not an
 // oversight, since no state-code mapping table exists in this schema.
 const B2CL_THRESHOLD = 250000;
+// GSTR-1/3B must always reflect every taxable sale, full stop — this is the
+// return an accountant actually files, so it can never be allowed to depend
+// on which Data_Mode screen happened to be open when a sale was entered, or
+// silently drop hidden-stock revenue the way the Sales Floor's other
+// day-to-day reports deliberately do (see dataModeFilter's
+// excludeHiddenStockSales — that exclusion is correct for those views, but
+// wrong here). `scope=hidden` is a read-only breakdown of just the hidden-stock
+// portion of that same complete total, for internal tracking — it is never
+// a smaller alternative return, since the default/unscoped call above it is
+// what must actually get filed.
 router.get('/gstr1', authenticate, requireValidBranch, async (req, res) => {
-  const { fromDate, toDate } = req.query;
+  const { fromDate, toDate, scope } = req.query;
   if (!fromDate || !toDate) return sendError(res, 400, 'Date range required.');
   try {
     const tenantId = req.user.tenantId;
-    const dm = modeVal(req);
 
     let salesQb = db('tbl_sales_header as sh')
       .leftJoin('tbl_customer_master as c', 'sh.Customer_ID', 'c.Customer_ID')
-      .where('sh.Tenant_ID', tenantId).where('sh.Data_Mode', dm)
+      .where('sh.Tenant_ID', tenantId)
       .whereRaw(`DATE("sh"."Sale_Date") BETWEEN ? AND ?`, [fromDate, toDate])
       .whereNot('sh.Payment_Status', 'Cancelled').where('sh.Invoice_Type', 'Tax Invoice');
     salesQb = withBranch(salesQb, req, 'sh.Branch_ID');
-    const sales = await excludeHiddenStockSales(salesQb, req, 'sh')
+    if (scope === 'hidden') salesQb = salesQb.where('sh.Contains_Hidden_Stock', true);
+    const sales = await salesQb
       .select(
         'sh.Sale_ID', 'sh.Invoice_Number', 'sh.Sale_Date', 'sh.Net_Payable_Amount', 'sh.Subtotal_Amount',
         'sh.GST_Amount', 'sh.CGST_Amount', 'sh.SGST_Amount', 'sh.IGST_Amount', 'sh.Is_Interstate',
@@ -396,11 +406,12 @@ router.get('/gstr1', authenticate, requireValidBranch, async (req, res) => {
       .join('tbl_sales_header as sh', 'sd.Sale_ID', 'sh.Sale_ID')
       .leftJoin('tbl_ornament_master as o', 'sd.Ornament_ID', 'o.Ornament_ID')
       .leftJoin('tbl_item_type_master as t', 'o.Type_ID', 't.Type_ID')
-      .where('sh.Tenant_ID', tenantId).where('sh.Data_Mode', dm)
+      .where('sh.Tenant_ID', tenantId)
       .whereRaw(`DATE("sh"."Sale_Date") BETWEEN ? AND ?`, [fromDate, toDate])
       .whereNot('sh.Payment_Status', 'Cancelled').where('sh.Invoice_Type', 'Tax Invoice');
     hsnQb = withBranch(hsnQb, req, 'sh.Branch_ID');
-    const hsnSummary = await excludeHiddenStockSales(hsnQb, req, 'sh')
+    if (scope === 'hidden') hsnQb = hsnQb.where('sh.Contains_Hidden_Stock', true);
+    const hsnSummary = await hsnQb
       .groupByRaw(`COALESCE("sd"."HSN_Code", "t"."HSN_Code", '7113'), "sd"."GST_Percentage_Applied"`)
       .select(
         db.raw(`COALESCE("sd"."HSN_Code", "t"."HSN_Code", '7113') as hsn_code`), 'sd.GST_Percentage_Applied as rate',
@@ -413,9 +424,10 @@ router.get('/gstr1', authenticate, requireValidBranch, async (req, res) => {
     // sequence), so "from/to" is chronological first/last within the
     // period, not a numeric range.
     const cancelledCount = await (async () => {
-      let qb = db('tbl_sales_header').where({ Tenant_ID: tenantId, Data_Mode: dm, Payment_Status: 'Cancelled' })
+      let qb = db('tbl_sales_header').where({ Tenant_ID: tenantId, Payment_Status: 'Cancelled' })
         .whereRaw(`DATE("Sale_Date") BETWEEN ? AND ?`, [fromDate, toDate]);
       qb = withBranch(qb, req);
+      if (scope === 'hidden') qb = qb.where('Contains_Hidden_Stock', true);
       const [row] = await qb.count('Sale_ID as c');
       return parseInt(row.c) || 0;
     })();
@@ -427,7 +439,7 @@ router.get('/gstr1', authenticate, requireValidBranch, async (req, res) => {
       cancelled_count: cancelledCount,
     };
 
-    return sendSuccess(res, { b2b, b2cl, b2cs, hsnSummary, docSummary, fromDate, toDate });
+    return sendSuccess(res, { b2b, b2cl, b2cs, hsnSummary, docSummary, fromDate, toDate, scope: scope === 'hidden' ? 'hidden' : 'all' });
   } catch (err) {
     console.error('GSTR-1 report error:', err);
     return sendError(res, 500, 'Failed to generate GSTR-1 report.');
@@ -442,19 +454,24 @@ router.get('/gstr1', authenticate, requireValidBranch, async (req, res) => {
 // so they're returned as fixed 0 rather than fabricated from data that
 // doesn't exist in this schema (there is no exempt-supply concept
 // anywhere in sales.js).
+//
+// Same completeness rule as /gstr1 above: always every taxable sale by
+// default (the number that actually gets filed), never gated by Data_Mode
+// or hidden-stock status. `scope=hidden` is the read-only hidden-stock-only
+// breakdown of that same total.
 router.get('/gstr3b', authenticate, requireValidBranch, async (req, res) => {
-  const { fromDate, toDate } = req.query;
+  const { fromDate, toDate, scope } = req.query;
   if (!fromDate || !toDate) return sendError(res, 400, 'Date range required.');
   try {
     const tenantId = req.user.tenantId;
-    const dm = modeVal(req);
 
     let outwardQb = db('tbl_sales_header')
-      .where({ Tenant_ID: tenantId, Data_Mode: dm, Invoice_Type: 'Tax Invoice' })
+      .where({ Tenant_ID: tenantId, Invoice_Type: 'Tax Invoice' })
       .whereRaw(`DATE("Sale_Date") BETWEEN ? AND ?`, [fromDate, toDate])
       .whereNot('Payment_Status', 'Cancelled');
     outwardQb = withBranch(outwardQb, req);
-    const [outward] = await excludeHiddenStockSales(outwardQb, req)
+    if (scope === 'hidden') outwardQb = outwardQb.where('Contains_Hidden_Stock', true);
+    const [outward] = await outwardQb
       .select(
         db.raw('SUM("Subtotal_Amount") as taxable_value'), db.raw('SUM("CGST_Amount") as cgst'),
         db.raw('SUM("SGST_Amount") as sgst'), db.raw('SUM("IGST_Amount") as igst')
@@ -498,7 +515,7 @@ router.get('/gstr3b', authenticate, requireValidBranch, async (req, res) => {
         cgst: round2(Math.max(0, outwardCgst - itcCgst)),
         sgst: round2(Math.max(0, outwardSgst - itcSgst)),
       },
-      fromDate, toDate,
+      fromDate, toDate, scope: scope === 'hidden' ? 'hidden' : 'all',
     });
   } catch (err) {
     console.error('GSTR-3B report error:', err);
@@ -625,8 +642,8 @@ router.get('/barcode-report', authenticate, requireValidBranch, async (req, res)
     const { search, status, metalType, fromDate, toDate } = req.query;
 
     // Data_Mode filtering is handled by applyStockVisibility() below, which
-    // has its own mode-specific inclusive rules (e.g. Practice mode also
-    // sees Official stock) — adding a plain .where('Data_Mode', ...) here
+    // has its own mode-specific inclusive rules (e.g. Full Inventory also
+    // sees Sales Floor stock) — adding a plain .where('Data_Mode', ...) here
     // too would double-filter and silently narrow that back down.
     let qb = withBranch(db('tbl_ornament_master as o')
       .leftJoin('tbl_item_type_master as t', 'o.Type_ID', 't.Type_ID')
@@ -1409,7 +1426,7 @@ router.get('/closing-report/pdf', authenticate, requireValidBranch, async (req, 
 // purely a filter on the SAME sales data every other report reads (left
 // join to tbl_sales_details/tbl_sales_header, same Data_Mode scoping as
 // item-wise-sales above) — nothing here is excluded from, or missing from,
-// the normal sales/GST reports. No special permission or Unofficial-mode
+// the normal sales/GST reports. No special permission or Full-Inventory-mode
 // gate, unlike /floors/reports/hidden-stock-sales (a different, unrelated
 // feature — see that route's own comment for why it IS gated).
 router.get('/catalog-hidden-stock', authenticate, requireValidBranch, async (req, res) => {

@@ -8,7 +8,7 @@ import GenericCrudTab from '../../components/GenericCrudTab';
 import PageTour from '../../components/PageTour';
 import dayjs from 'dayjs';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 function AgentsTab() {
   return (
@@ -96,11 +96,29 @@ export default function RateAgentPage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><LineChartOutlined style={{ color: '#B8860B' }} />Rate Booking & Agent Commission</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <LineChartOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Rate Booking & Agent Commission</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Register referral agents, lock customer rates, and track commission payouts</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs items={[
+      <Tabs size="large" items={[
         { key: 'agents', label: 'Agents', children: <AgentsTab /> },
         { key: 'rate-bookings', label: 'Rate Bookings', children: <RateBookingsTab /> },
         { key: 'commissions', label: 'Agent Commissions', children: <CommissionsTab /> },

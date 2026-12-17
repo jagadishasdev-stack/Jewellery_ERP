@@ -6,12 +6,13 @@
  * GET /day-close/vouchers already returned exactly this; nothing called it.
  */
 import React, { useState } from 'react';
-import { Table, Card, Typography, Tag, Space, Input, Row, Col, Statistic, Empty } from 'antd';
+import { Table, Card, Typography, Tag, Space, Input, Row, Col, Empty } from 'antd';
 import { GiftOutlined, SearchOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { dayCloseApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -56,37 +57,51 @@ export default function GiftVoucherManagementPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><GiftOutlined style={{ color: '#eb2f96' }} />Gift Vouchers</Space></Title>
-        <Input prefix={<SearchOutlined />} placeholder="Search by code, name, or mobile" value={searchText}
-          onChange={(e) => setSearchText(e.target.value)} style={{ width: 280 }} allowClear />
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GiftOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Gift Vouchers</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Issued vouchers, redemptions, and outstanding liability</Text>
+          </div>
+        </Space>
+        <Input size="large" prefix={<SearchOutlined />} placeholder="Search by code, name, or mobile" value={searchText}
+          onChange={(e) => setSearchText(e.target.value)} style={{ width: 300, background: 'rgba(255,255,255,0.95)', borderRadius: 8 }} allowClear />
       </div>
 
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         {[
           { title: 'Active Vouchers', value: activeCount, color: '#52c41a' },
-          { title: 'Total Ever Issued', value: totalIssued, formatter: formatCurrency, color: '#B8860B' },
+          { title: 'Total Ever Issued', value: totalIssued, formatter: formatCurrency, color: '#3FC6E8' },
           { title: 'Outstanding Liability', value: totalOutstanding, formatter: formatCurrency, color: '#eb2f96' },
         ].map((s, i) => (
-          <Col xs={12} md={8} key={i}>
-            <Card bodyStyle={{ padding: '14px 16px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-              <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{s.title}</Text>}
-                value={s.value} formatter={s.formatter ? (v) => s.formatter(v) : undefined}
-                valueStyle={{ color: s.color, fontSize: 18, fontWeight: 700 }} />
-            </Card>
-          </Col>
+          <KPICard key={i} title={s.title} value={s.value} formatter={s.formatter} color={s.color}
+            span={{ xs: 12, md: 8 }} animDelay={i * 40} />
         ))}
       </Row>
 
       <div ref={tableRef}>
-        <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
           <Table
+            bordered
             scroll={{ x: 'max-content' }}
             columns={columns}
             dataSource={filtered}
             loading={isLoading}
             rowKey="Voucher_ID"
-            size="small"
+            size="middle"
             pagination={{ pageSize: 20 }}
             locale={{ emptyText: <Empty description="No gift vouchers issued yet." /> }}
           />

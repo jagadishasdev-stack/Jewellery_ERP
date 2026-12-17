@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Table, Card, Typography, Input, Select, Space, Tag, Button,
-  Modal, Descriptions, Steps, Row, Col, Statistic, message,
+  Modal, Descriptions, Steps, Row, Col, message,
 } from 'antd';
 import {
   SearchOutlined, PrinterOutlined, ToolOutlined,
@@ -12,6 +12,7 @@ import { repairApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import { printFromInvoiceStudio } from '../../utils/thermalReceipt';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -90,12 +91,12 @@ export default function JobCardReport() {
     const w = window.open('', '_blank', 'width=600,height=700');
     w.document.write(`<!DOCTYPE html><html><head><style>
       body{font-family:Arial,sans-serif;padding:20px;font-size:11pt}
-      .header{text-align:center;border-bottom:2px solid #B8860B;padding-bottom:10px;margin-bottom:15px}
-      .title{font-size:16pt;font-weight:bold;color:#B8860B}
+      .header{text-align:center;border-bottom:2px solid #3FC6E8;padding-bottom:10px;margin-bottom:15px}
+      .title{font-size:16pt;font-weight:bold;color:#3FC6E8}
       table{width:100%;border-collapse:collapse;margin:10px 0}
       td{padding:6px 8px;border:1px solid #ddd;font-size:10pt}
       .label{font-weight:bold;background:#f9f9f9;width:140px}
-      .section{font-weight:bold;font-size:12pt;margin:15px 0 8px;color:#B8860B}
+      .section{font-weight:bold;font-size:12pt;margin:15px 0 8px;color:#3FC6E8}
       .footer{margin-top:40px;display:flex;justify-content:space-between}
       .sig{border-top:1px solid #000;width:180px;text-align:center;padding-top:5px;font-size:9pt}
       @media print{body{padding:10px}}
@@ -195,46 +196,53 @@ export default function JobCardReport() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><ToolOutlined style={{ color: '#B8860B' }} />Job Cards — Repair Orders</Space>
-        </Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ToolOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Job Cards — Repair Orders</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Full repair job card log with status, karigar, delivery dates, and charges</Text>
+          </div>
+        </Space>
       </div>
 
       {/* Summary */}
       <div ref={summaryRef}>
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {[
-          { label: 'Total', value: summary.total, color: '#B8860B' },
-          { label: 'Received', value: summary.received, color: '#1890ff' },
-          { label: 'In Progress', value: summary.inProgress, color: '#fa8c16' },
-          { label: 'Ready', value: summary.ready, color: '#722ed1' },
-          { label: 'Delivered', value: summary.delivered, color: '#52c41a' },
-        ].map((s, i) => (
-          <Col xs={12} md={6} lg={4} key={i}>
-            <Card bodyStyle={{ padding: '12px 14px' }}
-              style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-              <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{s.label}</Text>}
-                value={s.value} valueStyle={{ color: s.color, fontSize: 18, fontWeight: 700 }} />
-            </Card>
-          </Col>
-        ))}
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total" value={summary.total} icon={<ToolOutlined />} color="#3FC6E8" span={{ xs: 12, sm: 8, md: 5, lg: 5, xl: 5 }} animDelay={0} />
+        <KPICard title="Received" value={summary.received} icon={<ClockCircleOutlined />} color="#1890ff" span={{ xs: 12, sm: 8, md: 5, lg: 5, xl: 5 }} animDelay={40} />
+        <KPICard title="In Progress" value={summary.inProgress} icon={<ClockCircleOutlined />} color="#fa8c16" span={{ xs: 12, sm: 8, md: 5, lg: 5, xl: 5 }} animDelay={80} />
+        <KPICard title="Ready" value={summary.ready} icon={<CheckCircleOutlined />} color="#722ed1" span={{ xs: 12, sm: 8, md: 5, lg: 5, xl: 5 }} animDelay={120} />
+        <KPICard title="Delivered" value={summary.delivered} icon={<CheckCircleOutlined />} color="#52c41a" span={{ xs: 12, sm: 8, md: 4, lg: 4, xl: 4 }} animDelay={160} />
       </Row>
       </div>
 
       {/* Filters */}
       <div ref={filtersRef}>
-      <Card style={{ borderRadius: 8, marginBottom: 12 }} bodyStyle={{ padding: 12 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: 14 }}>
         <Space wrap>
           <Input.Search
             prefix={<SearchOutlined />}
             placeholder="Search job card no, customer name, mobile, item..."
+            size="large"
             style={{ width: 320 }}
             value={search}
             onChange={e => setSearch(e.target.value)}
             allowClear
           />
-          <Select placeholder="Filter by Status" style={{ width: 160 }} allowClear onChange={v => setStatus(v || '')}>
+          <Select placeholder="Filter by Status" size="large" style={{ width: 180 }} allowClear onChange={v => setStatus(v || '')}>
             {['Received','In-Progress','Ready','Delivered','Cancelled'].map(s => <Option key={s} value={s}>{s}</Option>)}
           </Select>
           <Tag color="blue">{filtered.length} records</Tag>
@@ -243,9 +251,9 @@ export default function JobCardReport() {
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
-        <Table columns={columns} dataSource={filtered} loading={isLoading}
-          rowKey="Repair_ID" size="small" pagination={{ pageSize: 20 }} scroll={{ x: 1000 }} />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={filtered} loading={isLoading}
+          rowKey="Repair_ID" size="middle" pagination={{ pageSize: 20 }} scroll={{ x: 1000 }} />
       </Card>
       </div>
 
@@ -288,7 +296,7 @@ export default function JobCardReport() {
                 <Button icon={<PrinterOutlined />} onClick={() => printJobCard(detailJob)}>Print Job Card</Button>
                 <Space>
                   <Button type="primary"
-                    style={{ background: '#B8860B', borderColor: '#B8860B' }}
+                    style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
                     loading={updateMutation.isPending}
                     onClick={() => updateMutation.mutate({ id: detailJob.Repair_ID, data: { Status: detailJob.Status } })}>
                     Update Status

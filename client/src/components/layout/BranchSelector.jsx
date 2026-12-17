@@ -59,7 +59,7 @@ export default function BranchSelector() {
           {location.pathname !== '/reports/branch-performance' && (
             <Tag
               icon={<BarChartOutlined />}
-              color="gold"
+              color="purple"
               style={{ margin: 0, cursor: 'pointer', fontSize: 10 }}
               onClick={() => navigate('/reports/branch-performance')}
             >

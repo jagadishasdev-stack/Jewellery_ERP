@@ -69,12 +69,13 @@ const lightenColor = (hex, amount = 0.2) => {
 export const applyThemeToDocument = (theme) => {
   if (!theme) return;
   const root = document.documentElement;
-  const primary = theme.Primary_Color || '#B8860B';
+  const primary = theme.Primary_Color || '#3FC6E8';
   root.style.setProperty('--gold', primary);
   root.style.setProperty('--gold-light', lightenColor(primary, 0.18));
   root.style.setProperty('--app-font-family', `'${theme.Font_Family || 'Inter'}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`);
   root.style.setProperty('--app-font-weight', String(theme.Font_Weight || 400));
   root.style.setProperty('--app-text-case', theme.Text_Case && theme.Text_Case !== 'none' ? theme.Text_Case : 'none');
+  root.style.setProperty('--app-font-color', theme.Font_Color || '#1a1a2e');
   ensureGoogleFontLoaded(theme.Font_Family || 'Inter');
 };
 

@@ -17,8 +17,8 @@ exports.up = async function (knex) {
     t.string('Orientation', 10).defaultTo('Portrait');
     t.string('Font_Family', 50).defaultTo('Arial');
     t.integer('Font_Size').defaultTo(10);
-    t.string('Primary_Color', 7).defaultTo('#B8860B');
-    t.string('Secondary_Color', 7).defaultTo('#1A1A1A');
+    t.string('Primary_Color', 7).defaultTo('#3FC6E8');
+    t.string('Secondary_Color', 7).defaultTo('#0D2630');
     t.string('Background_Color', 7).defaultTo('#FFFFFF');
     t.text('Header_Logo_URL');
     t.jsonb('Header_Text');
@@ -69,9 +69,9 @@ exports.up = async function (knex) {
     t.boolean('Show_Discount_Line').defaultTo(true);
     t.boolean('Show_QR_Code').defaultTo(true);
     t.boolean('Show_UPI_QR').defaultTo(true);
-    t.string('Background_Color', 7).defaultTo('#1A1A1A');
+    t.string('Background_Color', 7).defaultTo('#0D2630');
     t.string('Text_Color', 7).defaultTo('#FFFFFF');
-    t.string('Accent_Color', 7).defaultTo('#FFD700');
+    t.string('Accent_Color', 7).defaultTo('#8CDDF1');
     t.decimal('Font_Scale_Factor', 3, 2).defaultTo(1.00);
     t.string('Font_Family', 50).defaultTo('Arial');
     t.string('Header_Message', 200).defaultTo('Welcome');

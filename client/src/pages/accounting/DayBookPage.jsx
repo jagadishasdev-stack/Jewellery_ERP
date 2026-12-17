@@ -6,7 +6,7 @@
  * plain business terms without exposing the underlying journal lines.
  */
 import React, { useState, useRef } from 'react';
-import { DatePicker, Table, Typography, Space, Tag, Empty } from 'antd';
+import { DatePicker, Table, Typography, Space, Tag, Card, Empty } from 'antd';
 import { CalendarOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
@@ -52,21 +52,41 @@ export default function DayBookPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><CalendarOutlined style={{ color: '#1890ff' }} />Day Book</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <CalendarOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Day Book</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every voucher posted on one day, with the full Dr/Cr breakdown</Text>
+          </div>
+        </Space>
         <div ref={pickerRef}>
-          <DatePicker value={date} onChange={(d) => d && setDate(d)} format="DD-MMM-YYYY" />
+          <DatePicker size="large" value={date} onChange={(d) => d && setDate(d)} format="DD-MMM-YYYY" />
         </div>
       </div>
 
-      <Table
-        size="small" columns={columns} dataSource={data?.vouchers || []} loading={isLoading}
-        rowKey="Journal_ID" pagination={{ pageSize: 25 }} scroll={{ x: 'max-content' }}
-        expandable={{
-          expandedRowRender: (r) => <Table size="small" columns={entryColumns} dataSource={r.entries} rowKey="Entry_ID" pagination={false} />,
-        }}
-        locale={{ emptyText: <Empty description={`No vouchers posted on ${date.format('DD-MMM-YYYY')}.`} /> }}
-      />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered size="middle" columns={columns} dataSource={data?.vouchers || []} loading={isLoading}
+          rowKey="Journal_ID" pagination={{ pageSize: 25 }} scroll={{ x: 'max-content' }}
+          expandable={{
+            expandedRowRender: (r) => <Table size="small" columns={entryColumns} dataSource={r.entries} rowKey="Entry_ID" pagination={false} />,
+          }}
+          locale={{ emptyText: <Empty description={`No vouchers posted on ${date.format('DD-MMM-YYYY')}.`} /> }}
+        />
+      </Card>
 
       <PageTour steps={tourSteps} />
     </div>

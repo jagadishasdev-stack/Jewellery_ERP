@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Table, Select, Typography, Space, Tag, Button, Alert, message, Divider, Switch, Input, Collapse,
+  Table, Select, Typography, Space, Tag, Button, Alert, message, Divider, Switch, Input, Collapse, Row, Col, Card,
 } from 'antd';
-import { PrinterOutlined, CheckCircleFilled, CloseCircleFilled, ReloadOutlined, ExperimentOutlined, HistoryOutlined, DesktopOutlined, EditOutlined } from '@ant-design/icons';
+import {
+  PrinterOutlined, CheckCircleFilled, CloseCircleFilled, ReloadOutlined, ExperimentOutlined,
+  HistoryOutlined, DesktopOutlined, EditOutlined, FileTextOutlined, TagsOutlined, BarChartOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tenantApi, printerConfigApi } from '../../api/modules';
 import { connectQZ, listPrinters, invalidatePrinterCache, testPrint, getPrinterStatus, PRINTER_ROLES } from '../../utils/printService';
 import { getTerminalId } from '../../utils/terminalIdentity';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -35,6 +39,30 @@ const STATUS_META = {
 };
 
 const CONNECTION_TYPE_OPTIONS = ['USB', 'Network', 'WiFi', 'Bluetooth', 'Shared'];
+
+// Groups the 9 document-type roles into the real hardware categories a shop
+// actually has sitting on the counter — a thermal barcode printer, a
+// thermal receipt printer, and a regular A4/laser printer for proper
+// documents — rather than one flat undifferentiated list. Each category
+// gets its own card below so "which physical printer handles what" reads
+// at a glance.
+const ROLE_CATEGORIES = [
+  {
+    key: 'billing', title: '🧾 Billing Documents', icon: <FileTextOutlined />, color: '#3FC6E8',
+    hint: 'Usually a regular A4 printer, or a dot-matrix/laser printer kept for invoices.',
+    roles: ['quotation', 'sales_bill', 'purchase_bill', 'credit_note', 'debit_note'],
+  },
+  {
+    key: 'thermal', title: '🖨️ Thermal & Label Printers', icon: <TagsOutlined />, color: '#fa8c16',
+    hint: 'Dedicated thermal hardware — a barcode/RFID tag printer and a receipt printer are usually two separate physical devices.',
+    roles: ['barcode', 'receipt'],
+  },
+  {
+    key: 'other', title: '📊 Reports & Other', icon: <BarChartOutlined />, color: '#722ed1',
+    hint: 'Everything else — day book, stock reports, and any document without a more specific role above.',
+    roles: ['reports', 'other'],
+  },
+];
 
 export default function PrinterSettingsPage() {
   const qc = useQueryClient();
@@ -262,14 +290,52 @@ export default function PrinterSettingsPage() {
     { title: 'Last Seen', dataIndex: 'Last_Seen_Date', render: (v) => v ? new Date(v).toLocaleString() : '—' },
   ];
 
+  const assignedCount = roles.filter((r) => config?.[r.key]?.Printer_Name).length;
+  const notAssignedCount = roles.length - assignedCount;
+
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><PrinterOutlined style={{ color: '#B8860B' }} />Printer Settings</Space>
-        </Title>
-        <Button icon={<HistoryOutlined />} onClick={() => navigate('/admin/print-history')}>Print History</Button>
+      {/* Hero banner — same premium language as the other Admin screens */}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <PrinterOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Printer Settings</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Every device — thermal, label, and regular printers — connected once, used automatically
+            </Text>
+          </div>
+        </Space>
+        <Button
+          size="large" icon={<HistoryOutlined />} onClick={() => navigate('/admin/print-history')}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
+        >
+          Print History
+        </Button>
       </div>
+
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Document Types" value={roles.length} color="#3FC6E8" icon={<FileTextOutlined />}
+          secondary="each gets its own printer" span={{ xs: 12, sm: 12, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Assigned" value={assignedCount} color="#52c41a" icon={<CheckCircleFilled />}
+          secondary="ready to print silently" span={{ xs: 12, sm: 12, md: 6, lg: 6, xl: 6 }} animDelay={40} />
+        <KPICard title="Not Yet Assigned" value={notAssignedCount} color={notAssignedCount > 0 ? '#fa8c16' : '#888'} icon={<CloseCircleFilled />}
+          secondary={notAssignedCount > 0 ? 'falls back to print dialog' : 'all set up'} span={{ xs: 12, sm: 12, md: 6, lg: 6, xl: 6 }} animDelay={80} />
+        <KPICard title="Printers Detected" value={osPrinters.length} color="#722ed1" icon={<DesktopOutlined />}
+          secondary={qzConnected ? 'via QZ Tray on this PC' : 'QZ Tray not connected'} span={{ xs: 12, sm: 12, md: 6, lg: 6, xl: 6 }} animDelay={120} />
+      </Row>
 
       <div ref={qzStatusRef}>
       {qzConnected === null && (
@@ -299,7 +365,7 @@ export default function PrinterSettingsPage() {
       </div>
 
       <div ref={branchRef}>
-      <div style={{ background: '#fff', borderRadius: 8, padding: 16, marginBottom: 16, boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '18px 20px' }}>
         <Space size={24} wrap>
           <span>
             <Text strong style={{ marginRight: 12 }}>Branch (optional — leave blank to set for the whole business):</Text>
@@ -337,39 +403,61 @@ export default function PrinterSettingsPage() {
             </Text>
           </div>
         )}
-      </div>
+      </Card>
       </div>
 
       <div ref={rolesRef}>
-        <Table
-          columns={columns}
-          dataSource={roles}
-          rowKey="key"
-          loading={isLoading}
-          pagination={false}
-          size="middle"
-          scroll={{ x: 'max-content' }}
-          style={{ background: '#fff', borderRadius: 8, boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}
-        />
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          {ROLE_CATEGORIES.map((cat) => (
+            <Card key={cat.key} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
+              title={
+                <Space>
+                  <span style={{ color: cat.color, fontSize: 16 }}>{cat.icon}</span>
+                  <Text strong style={{ fontSize: 15 }}>{cat.title}</Text>
+                  <Tag color="purple">{cat.roles.length}</Tag>
+                </Space>
+              }
+            >
+              <div style={{ padding: '2px 20px 0', marginTop: -4 }}>
+                <Text type="secondary" style={{ fontSize: 12 }}>{cat.hint}</Text>
+              </div>
+              <Table
+                bordered
+                columns={columns}
+                dataSource={roles.filter((r) => cat.roles.includes(r.key))}
+                rowKey="key"
+                loading={isLoading}
+                pagination={false}
+                size="middle"
+                scroll={{ x: 'max-content' }}
+                style={{ marginTop: 12 }}
+              />
+            </Card>
+          ))}
+        </Space>
       </div>
 
-      <Collapse
-        style={{ marginTop: 16, borderRadius: 8 }}
-        items={[{
-          key: 'terminals',
-          label: <Space><DesktopOutlined />Manage Computers ({(terminals || []).length})</Space>,
-          children: (
-            <Table
-              columns={terminalColumns}
-              dataSource={terminals || []}
-              rowKey="Terminal_ID"
-              size="small"
-              pagination={false}
-              locale={{ emptyText: 'No computers have opened Printer Settings yet.' }}
-            />
-          ),
-        }]}
-      />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginTop: 16 }} bodyStyle={{ padding: 0 }}>
+        <Collapse
+          bordered={false}
+          style={{ borderRadius: 12, background: 'transparent' }}
+          items={[{
+            key: 'terminals',
+            label: <Space><DesktopOutlined />Manage Computers ({(terminals || []).length})</Space>,
+            children: (
+              <Table
+                bordered
+                columns={terminalColumns}
+                dataSource={terminals || []}
+                rowKey="Terminal_ID"
+                size="middle"
+                pagination={false}
+                locale={{ emptyText: 'No computers have opened Printer Settings yet.' }}
+              />
+            ),
+          }]}
+        />
+      </Card>
 
       <div ref={closingRef}>
       <Divider />

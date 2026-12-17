@@ -273,32 +273,12 @@ router.post('/hide', authenticate, requirePermission('tenant_management'), [
     const items = await resolveOrnamentIds(trx, tenantId, level, ids, false);
     if (!items.length) { await trx.rollback(); return sendError(res, 400, 'No visible stock found for the selection.'); }
 
-    const transferNumber = await generateTransferNumber(tenantId);
-    const single = ids.length === 1 ? Number(ids[0]) : null;
-    const [transfer] = await trx('tbl_stock_transfer').insert({
-      Tenant_ID: tenantId,
-      Transfer_Number: transferNumber,
-      Transfer_Type: 'Hide',
-      From_Floor_ID: level === 'floor' ? single : null,
-      From_Counter_ID: level === 'counter' ? single : null,
-      From_Tray_ID: level === 'tray' ? single : null,
-      To_Hidden_Location_ID: hiddenLocationId,
-      Status: 'Completed',
-      Remarks: reason || null,
-      Data_Mode: modeVal(req),
-      Created_By: req.user.username,
-      Approved_By: req.user.username,
-      Approved_Date: new Date(),
-    }).returning('*');
-
-    await trx('tbl_stock_transfer_items').insert(items.map(i => ({
-      Transfer_ID: transfer.Transfer_ID,
-      Ornament_ID: i.Ornament_ID,
-      Article_Number: i.Article_Number,
-      Gross_Weight: i.Gross_Weight,
-      Status: 'Received',
-    })));
-
+    // Hiding is a visibility change only — it must never show up as a
+    // "movement" (no tbl_stock_transfer row). Physical location
+    // (Floor/Counter/Tray) and stock balances are untouched; the audit
+    // trail lives on the ornament rows themselves (Hidden_By/Hidden_Date/
+    // Hidden_Reason below) plus the tenant-wide audit log, not a transfer
+    // voucher.
     await trx('tbl_ornament_master').whereIn('Ornament_ID', items.map(i => i.Ornament_ID)).update({
       Is_Hidden: true,
       Hidden_Location_ID: hiddenLocationId,
@@ -315,12 +295,12 @@ router.post('/hide', authenticate, requirePermission('tenant_management'), [
 
     await auditLog({
       tenantId, userId: req.user.userId, tableName: 'tbl_ornament_master',
-      recordId: transfer.Transfer_ID, actionType: 'HIDE',
-      description: `${items.length} item(s) hidden to "${hiddenLocation.Location_Name}" via voucher ${transferNumber} (${level}-level)`,
+      recordId: items[0].Ornament_ID, actionType: 'HIDE',
+      description: `${items.length} item(s) [${items.map(i => i.Article_Number).join(', ')}] hidden from Sales Floor to "${hiddenLocation.Location_Name}" (${level}-level)${reason ? ` — ${reason}` : ''}`,
       req,
     });
 
-    return sendSuccess(res, { transferNumber, count: items.length }, `${items.length} item(s) hidden.`);
+    return sendSuccess(res, { count: items.length }, `${items.length} item(s) hidden from Sales Floor.`);
   } catch (err) {
     await trx.rollback();
     console.error('Hide stock error:', err);
@@ -343,31 +323,9 @@ router.post('/unhide', authenticate, requirePermission('tenant_management'), [
     const items = await resolveOrnamentIds(trx, tenantId, level, ids, true);
     if (!items.length) { await trx.rollback(); return sendError(res, 400, 'No hidden stock found for the selection.'); }
 
-    const transferNumber = await generateTransferNumber(tenantId);
-    const single = ids.length === 1 ? Number(ids[0]) : null;
-    const [transfer] = await trx('tbl_stock_transfer').insert({
-      Tenant_ID: tenantId,
-      Transfer_Number: transferNumber,
-      Transfer_Type: 'Unhide',
-      From_Floor_ID: level === 'floor' ? single : null,
-      From_Counter_ID: level === 'counter' ? single : null,
-      From_Tray_ID: level === 'tray' ? single : null,
-      Status: 'Completed',
-      Remarks: reason || null,
-      Data_Mode: modeVal(req),
-      Created_By: req.user.username,
-      Approved_By: req.user.username,
-      Approved_Date: new Date(),
-    }).returning('*');
-
-    await trx('tbl_stock_transfer_items').insert(items.map(i => ({
-      Transfer_ID: transfer.Transfer_ID,
-      Ornament_ID: i.Ornament_ID,
-      Article_Number: i.Article_Number,
-      Gross_Weight: i.Gross_Weight,
-      Status: 'Received',
-    })));
-
+    // Same rule as /hide above — a visibility change only, never a
+    // tbl_stock_transfer "movement" row. Physical location and stock
+    // balances are untouched.
     await trx('tbl_ornament_master').whereIn('Ornament_ID', items.map(i => i.Ornament_ID)).update({
       Is_Hidden: false,
       Hidden_Location_ID: null,
@@ -381,12 +339,12 @@ router.post('/unhide', authenticate, requirePermission('tenant_management'), [
 
     await auditLog({
       tenantId, userId: req.user.userId, tableName: 'tbl_ornament_master',
-      recordId: transfer.Transfer_ID, actionType: 'UNHIDE',
-      description: `${items.length} item(s) restored to visible stock via voucher ${transferNumber} (${level}-level)`,
+      recordId: items[0].Ornament_ID, actionType: 'UNHIDE',
+      description: `${items.length} item(s) [${items.map(i => i.Article_Number).join(', ')}] shown on Sales Floor again (${level}-level)${reason ? ` — ${reason}` : ''}`,
       req,
     });
 
-    return sendSuccess(res, { transferNumber, count: items.length }, `${items.length} item(s) unhidden.`);
+    return sendSuccess(res, { count: items.length }, `${items.length} item(s) shown on Sales Floor again.`);
   } catch (err) {
     await trx.rollback();
     console.error('Unhide stock error:', err);

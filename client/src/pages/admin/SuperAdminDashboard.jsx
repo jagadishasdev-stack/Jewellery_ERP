@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  Row, Col, Card, Statistic, Typography, Table, Tag, Space, Input,
+  Row, Col, Card, Typography, Table, Tag, Space, Input,
   Button, Modal, Select, Descriptions, Alert, Badge, Tooltip, Divider,
   Tabs, Form, message, DatePicker, InputNumber,
 } from 'antd';
@@ -9,11 +9,13 @@ import {
   UserOutlined, WarningOutlined, CheckCircleOutlined,
   ClockCircleOutlined, BranchesOutlined, TeamOutlined,
   SolutionOutlined, UserAddOutlined, PlusOutlined, KeyOutlined,
+  SyncOutlined, ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { superAdminApi, tenantApi, licenseApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -163,7 +165,7 @@ export default function SuperAdminDashboard() {
       title: 'Store',
       render: (_, r) => (
         <Space>
-          <ShopOutlined style={{ color: '#B8860B' }} />
+          <ShopOutlined style={{ color: '#3FC6E8' }} />
           <div>
             <Text strong style={{ fontSize: 13 }}>{r.Company_Name}</Text>
             <br />
@@ -202,7 +204,7 @@ export default function SuperAdminDashboard() {
     {
       title: 'Stock Value',
       dataIndex: 'Stock_Value',
-      render: v => <Text style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text>,
+      render: v => <Text style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text>,
     },
     {
       title: 'Users',
@@ -235,11 +237,12 @@ export default function SuperAdminDashboard() {
 
   const renderDataList = (data) => (
     <Table
-            scroll={{ x: "max-content" }}
+      bordered
+      scroll={{ x: "max-content" }}
       columns={columns}
       dataSource={data}
       rowKey="Tenant_ID"
-      size="small"
+      size="middle"
       pagination={{ pageSize: 10 }}
       rowClassName={(r) => !r.Is_Active ? 'ant-table-row-selected' : ''}
     />
@@ -247,61 +250,72 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Space>
-          <Title level={4} style={{ margin: 0 }}>
-            🏢 Master Dashboard — All Stores
-          </Title>
-          <Tag color="gold">Super Admin View</Tag>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ShopOutlined />
+          </div>
+          <div>
+            <Space align="center">
+              <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Master Dashboard — All Stores</Title>
+              <Tag color="purple" style={{ fontWeight: 600 }}>Super Admin View</Tag>
+            </Space>
+            <br />
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Live, cross-tenant snapshot of every client store you manage</Text>
+          </div>
         </Space>
-        <Button icon={<SyncOutlined />} onClick={refetch} loading={isLoading}>
+        <Button size="large" icon={<SyncOutlined />} onClick={refetch} loading={isLoading}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
           Refresh Stats
         </Button>
       </div>
 
       {/* Global Summary */}
       <div ref={summaryRef}>
-      <Row gutter={[12, 12]} style={{ marginBottom: 20 }}>
-        {[
-          { title: 'Total Stores', value: summary.total_stores || 0, icon: <ShopOutlined />, color: '#B8860B' },
-          { title: 'Active Stores', value: summary.active_stores || 0, icon: <CheckCircleOutlined />, color: '#52c41a' },
-          { title: 'Expiring Soon', value: summary.expiring_soon || 0, icon: <WarningOutlined />, color: '#fa8c16' },
-          { title: 'Expired', value: summary.expired || 0, icon: <ClockCircleOutlined />, color: '#ff4d4f' },
-          { title: "Today's Total Sales", value: summary.today_total_sales || 0, formatter: formatCurrency, icon: <RiseOutlined />, color: '#1890ff' },
-          { title: 'Total Bills Today', value: summary.today_total_bills || 0, icon: <ShoppingCartOutlined />, color: '#722ed1', suffix: 'bills' },
-          { title: 'Total Stock Value', value: summary.total_stock_value || 0, formatter: formatCurrency, icon: <GoldOutlined />, color: '#B8860B' },
-          { title: 'Active Users Now', value: summary.total_active_users || 0, icon: <UserOutlined />, color: '#52c41a', suffix: 'online' },
-        ].map((s, i) => (
-          <Col xs={12} sm={8} md={6} lg={3} key={i}>
-            <Card bodyStyle={{ padding: '14px 12px' }}
-              style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-              <Statistic
-                title={<Text style={{ fontSize: 10, color: '#888' }}>{s.title}</Text>}
-                value={s.value}
-                formatter={s.formatter ? (v) => s.formatter(v) : undefined}
-                suffix={s.suffix}
-                valueStyle={{ color: s.color, fontSize: 16, fontWeight: 700 }}
-              />
-            </Card>
-          </Col>
-        ))}
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Stores" value={summary.total_stores || 0} icon={<ShopOutlined />} color="#3FC6E8"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={0} />
+        <KPICard title="Active Stores" value={summary.active_stores || 0} icon={<CheckCircleOutlined />} color="#52c41a"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={40} />
+        <KPICard title="Expiring Soon" value={summary.expiring_soon || 0} icon={<WarningOutlined />} color="#fa8c16"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={80} />
+        <KPICard title="Expired" value={summary.expired || 0} icon={<ClockCircleOutlined />} color="#ff4d4f"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={120} />
+        <KPICard title="Today's Total Sales" value={summary.today_total_sales || 0} formatter={formatCurrency} icon={<RiseOutlined />} color="#1890ff"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={160} />
+        <KPICard title="Total Bills Today" value={summary.today_total_bills || 0} suffix="bills" icon={<ShoppingCartOutlined />} color="#722ed1"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={200} />
+        <KPICard title="Total Stock Value" value={summary.total_stock_value || 0} formatter={formatCurrency} icon={<GoldOutlined />} color="#3FC6E8"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={240} />
+        <KPICard title="Active Users Now" value={summary.total_active_users || 0} suffix="online" icon={<UserOutlined />} color="#52c41a"
+          span={{ xs: 12, sm: 8, md: 6, lg: 3, xl: 3 }} animDelay={280} />
       </Row>
       </div>
 
       {/* Global Search */}
       <div ref={searchRef}>
-      <Card style={{ borderRadius: 8, marginBottom: 16 }} bodyStyle={{ padding: 16 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: 16 }}>
         <Space.Compact style={{ width: '100%' }}>
           <Input
             size="large"
             placeholder="Search by Store ID, Name, City, GST, Phone... (e.g. TULASI_BLR)"
-            prefix={<SearchOutlined style={{ color: '#B8860B' }} />}
+            prefix={<SearchOutlined style={{ color: '#3FC6E8' }} />}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onPressEnter={handleSearch}
           />
           <Button type="primary" size="large" loading={searching} onClick={handleSearch}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Search Store
           </Button>
           {searchResults && (
@@ -331,8 +345,9 @@ export default function SuperAdminDashboard() {
       {/* All Stores Table */}
       {!searchResults && (
         <Card
-          title={`All Client Stores (${tenants.length})`}
-          style={{ borderRadius: 8, border: 'none' }}
+          className="dash-panel-enter erp-card-elevated"
+          title={<Text strong style={{ fontSize: 15 }}>All Client Stores ({tenants.length})</Text>}
+          style={{ borderRadius: 12 }}
           bodyStyle={{ padding: 0 }}
         >
           {renderDataList(tenants)}
@@ -358,23 +373,14 @@ export default function SuperAdminDashboard() {
                 children: (
                   <div>
                     <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                      {[
-                        { label: "Today's Bills", value: detailTenant.today_sales?.bills || 0, color: '#1890ff' },
-                        { label: "Today's Revenue", value: detailTenant.today_sales?.revenue || 0, formatter: formatCurrency, color: '#52c41a' },
-                        { label: 'Stock Items', value: detailTenant.stock_count || 0, color: '#B8860B' },
-                        { label: 'Active Users', value: detailTenant.user_count || 0, color: '#722ed1' },
-                      ].map((s, i) => (
-                        <Col xs={12} md={6} key={i}>
-                          <Card bodyStyle={{ padding: 12 }} style={{ borderRadius: 8, textAlign: 'center' }}>
-                            <Statistic
-                              title={<Text style={{ fontSize: 11 }}>{s.label}</Text>}
-                              value={s.value}
-                              formatter={s.formatter ? (v) => s.formatter(v) : undefined}
-                              valueStyle={{ color: s.color, fontSize: 18, fontWeight: 700 }}
-                            />
-                          </Card>
-                        </Col>
-                      ))}
+                      <KPICard title="Today's Bills" value={detailTenant.today_sales?.bills || 0} color="#1890ff"
+                        span={{ xs: 12, md: 6 }} animDelay={0} />
+                      <KPICard title="Today's Revenue" value={detailTenant.today_sales?.revenue || 0} formatter={formatCurrency} color="#52c41a"
+                        span={{ xs: 12, md: 6 }} animDelay={40} />
+                      <KPICard title="Stock Items" value={detailTenant.stock_count || 0} color="#3FC6E8"
+                        span={{ xs: 12, md: 6 }} animDelay={80} />
+                      <KPICard title="Active Users" value={detailTenant.user_count || 0} color="#722ed1"
+                        span={{ xs: 12, md: 6 }} animDelay={120} />
                     </Row>
 
                     <Descriptions size="small" bordered column={2}>
@@ -439,39 +445,30 @@ export default function SuperAdminDashboard() {
                 children: (
                   <div>
                     <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                      {[
-                        { label: 'Active Members', value: savingsSummary?.activeMembers || 0, color: '#1890ff' },
-                        { label: 'Total Groups', value: savingsSummary?.totalGroups || 0, color: '#722ed1' },
-                        { label: 'Active Agents', value: savingsSummary?.activeAgents || 0, color: '#B8860B' },
-                        { label: "This Month's Collections", value: savingsSummary?.monthCollectionCount || 0, color: '#52c41a', suffix: 'txns' },
-                        { label: "This Month's Amount", value: savingsSummary?.monthCollectionAmount || 0, formatter: formatCurrency, color: '#fa8c16' },
-                      ].map((s, i) => (
-                        <Col xs={12} md={8} key={i}>
-                          <Card bodyStyle={{ padding: 12 }} style={{ borderRadius: 8, textAlign: 'center' }} loading={savingsLoading}>
-                            <Statistic
-                              title={<Text style={{ fontSize: 11 }}>{s.label}</Text>}
-                              value={s.value}
-                              formatter={s.formatter ? (v) => s.formatter(v) : undefined}
-                              suffix={s.suffix}
-                              valueStyle={{ color: s.color, fontSize: 18, fontWeight: 700 }}
-                            />
-                          </Card>
-                        </Col>
-                      ))}
+                      <KPICard title="Active Members" value={savingsSummary?.activeMembers || 0} color="#1890ff"
+                        span={{ xs: 12, md: 8 }} animDelay={0} />
+                      <KPICard title="Total Groups" value={savingsSummary?.totalGroups || 0} color="#722ed1"
+                        span={{ xs: 12, md: 8 }} animDelay={40} />
+                      <KPICard title="Active Agents" value={savingsSummary?.activeAgents || 0} color="#3FC6E8"
+                        span={{ xs: 12, md: 8 }} animDelay={80} />
+                      <KPICard title="This Month's Collections" value={savingsSummary?.monthCollectionCount || 0} suffix="txns" color="#52c41a"
+                        span={{ xs: 12, md: 8 }} animDelay={120} />
+                      <KPICard title="This Month's Amount" value={savingsSummary?.monthCollectionAmount || 0} formatter={formatCurrency} color="#fa8c16"
+                        span={{ xs: 12, md: 8 }} animDelay={160} />
                     </Row>
 
                     <Space>
                       <Button
                         type="primary"
                         icon={<UserAddOutlined />}
-                        style={{ background: '#B8860B', borderColor: '#B8860B' }}
+                        style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
                         onClick={() => setAgentModalOpen(true)}
                       >
                         Add Agent
                       </Button>
                       <Button
                         icon={<TeamOutlined />}
-                        style={{ borderColor: '#B8860B', color: '#B8860B' }}
+                        style={{ borderColor: '#3FC6E8', color: '#3FC6E8' }}
                         onClick={() => setUserModalOpen(true)}
                       >
                         Add Admin User
@@ -556,7 +553,7 @@ export default function SuperAdminDashboard() {
             block
             size="large"
             loading={createAgentMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}
           >
             Create Agent
           </Button>
@@ -649,7 +646,7 @@ export default function SuperAdminDashboard() {
             block
             size="large"
             loading={createUserMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}
           >
             Create Admin User
           </Button>
@@ -716,7 +713,7 @@ export default function SuperAdminDashboard() {
             block
             size="large"
             loading={createBranchMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}
           >
             Create Branch
           </Button>
@@ -784,7 +781,7 @@ export default function SuperAdminDashboard() {
               block
               size="large"
               loading={issueLicenseMutation.isPending}
-              style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}
             >
               Issue License Key
             </Button>
@@ -796,6 +793,3 @@ export default function SuperAdminDashboard() {
     </div>
   );
 }
-
-// Missing icon import
-import { SyncOutlined, ShoppingCartOutlined } from '@ant-design/icons';

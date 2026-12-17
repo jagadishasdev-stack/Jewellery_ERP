@@ -49,7 +49,7 @@ export default function NotificationBell() {
               renderItem={(item) => (
                 <List.Item style={{ cursor: 'pointer', padding: '8px 4px' }} onClick={() => { navigate(item.path); setOpen(false); }}>
                   <Text style={{ fontSize: 13 }}>{item.label}</Text>
-                  <Badge count={item.count} style={{ backgroundColor: '#B8860B' }} />
+                  <Badge count={item.count} style={{ backgroundColor: '#3FC6E8' }} />
                 </List.Item>
               )}
             />

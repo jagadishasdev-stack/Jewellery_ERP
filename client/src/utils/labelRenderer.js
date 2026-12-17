@@ -107,7 +107,7 @@ export function defaultLabelContent(type) {
     floor_location: { fontSize: 7, bold: false, align: 'left', prefix: '' },
     supplier_code: { fontSize: 7, bold: false, align: 'left', prefix: '' },
     huid: { fontSize: 6, bold: false, align: 'left', prefix: 'HUID: ' },
-    price: { fontSize: 9, bold: true, align: 'right', prefix: '₹', suffix: '', color: '#B8860B' },
+    price: { fontSize: 9, bold: true, align: 'right', prefix: '₹', suffix: '', color: '#3FC6E8' },
     text: { text: 'Text', fontSize: 7, bold: false, align: 'left', color: '#000000' },
   };
   return map[type] || { text: type };
@@ -253,7 +253,7 @@ export function renderLabelHTML(blocks, canvasWidthMm, canvasHeightMm, data = SA
 
     const textSpan = `<span style="font-weight:${c.bold ? 700 : 400};">${escapeHtml(text)}</span>`;
     const rendered = (b.type === 'purity' && c.badge)
-      ? `<span style="background:#B8860B; color:#fff; padding:0.4mm 1.5mm; border-radius:1mm; font-weight:${c.bold ? 700 : 400};">${escapeHtml(text)}</span>`
+      ? `<span style="background:#3FC6E8; color:#fff; padding:0.4mm 1.5mm; border-radius:1mm; font-weight:${c.bold ? 700 : 400};">${escapeHtml(text)}</span>`
       : textSpan;
 
     // Shop name is always a single line — long names get truncated with an

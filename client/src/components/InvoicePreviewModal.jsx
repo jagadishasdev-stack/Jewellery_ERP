@@ -12,12 +12,36 @@
  * the same hardcoded fallback layout the print pipeline always had.
  */
 import React, { useEffect, useState } from 'react';
-import { Modal, Button, Spin, Alert } from 'antd';
-import { PrinterOutlined } from '@ant-design/icons';
+import { Modal, Button, Spin, Alert, Dropdown } from 'antd';
+import { PrinterOutlined, CopyOutlined, DownOutlined } from '@ant-design/icons';
 import { invoiceStudioApi } from '../api/modules';
 import { PAPER_SIZES, buildInvoicePrintDocument, resolveInvoiceQrDataUrls } from '../utils/invoiceRenderer';
 
-export default function InvoicePreviewModal({ open, onClose, docType, data, docNumber, onConfirmPrint, printing }) {
+// `onPrintCopy` + `showCopyOptions`: for the post-sale checkout preview,
+// where staff pick Shop Copy / Customer Copy / Both rather than a single
+// generic "Print" (common jewellery-billing practice — see
+// CopyPrintButton.jsx, the same menu reused here). Existing callers
+// (reprint from Recent Bills/Bill Details) keep their plain single
+// onConfirmPrint button untouched — passing onPrintCopy is opt-in.
+const COPY_MENU_ITEMS = [
+  { key: 'Shop Copy', label: '🏪 Shop Copy' },
+  { key: 'Customer Copy', label: '🧾 Customer Copy' },
+  { key: 'both', label: '📑 Both Copies' },
+];
+
+// buildInvoicePrintDocument() sizes its <body> at the template's real canvas
+// width (e.g. 794px for A4) — correct for actual printing, but this modal's
+// iframe is never that wide, so the right edge of the invoice (and on a
+// thermal-width template, most of it) was silently clipped with no visible
+// scrollbar to reach it. Scaling the body down to the iframe's own runtime
+// width — inside the iframe's own document, never touching the print HTML
+// used elsewhere — fixes the preview without changing what actually prints.
+const injectPreviewAutoFit = (html, canvasWidthPx) => html.replace(
+  '</body>',
+  `<script>(function(){function fit(){var s=Math.min(1,window.innerWidth/${canvasWidthPx});document.body.style.transformOrigin='top left';document.body.style.transform='scale('+s+')';document.documentElement.style.height=(document.body.scrollHeight*s)+'px';}window.addEventListener('load',fit);window.addEventListener('resize',fit);fit();})();</script></body>`,
+);
+
+export default function InvoicePreviewModal({ open, onClose, docType, data, docNumber, onConfirmPrint, onPrintCopy, printing }) {
   const [html, setHtml] = useState(null);
   const [loading, setLoading] = useState(false);
   const [hasCustomTemplate, setHasCustomTemplate] = useState(true);
@@ -54,7 +78,8 @@ export default function InvoicePreviewModal({ open, onClose, docType, data, docN
       const paper = PAPER_SIZES[paperKey] || PAPER_SIZES.A4;
       const qrDataUrls = await resolveInvoiceQrDataUrls(blocks, data);
       if (cancelled) return;
-      setHtml(buildInvoicePrintDocument(blocks, paper.w, paper.h, data, qrDataUrls));
+      const printDoc = buildInvoicePrintDocument(blocks, paper.w, paper.h, data, qrDataUrls, { wMM: paper.wMM, hMM: paper.hMM });
+      setHtml(injectPreviewAutoFit(printDoc, paper.w));
       setLoading(false);
     })();
 
@@ -71,10 +96,26 @@ export default function InvoicePreviewModal({ open, onClose, docType, data, docN
       destroyOnClose
       footer={[
         <Button key="cancel" onClick={onClose} disabled={printing}>Cancel</Button>,
-        <Button key="print" type="primary" icon={<PrinterOutlined />} loading={printing} onClick={onConfirmPrint}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}>
-          Print
-        </Button>,
+        ...(onPrintCopy ? [
+          <Dropdown key="print-copy" trigger={['click']} disabled={printing}
+            menu={{
+              items: COPY_MENU_ITEMS,
+              onClick: async ({ key }) => {
+                if (key === 'both') { await onPrintCopy('Shop Copy'); await onPrintCopy('Customer Copy'); }
+                else await onPrintCopy(key);
+              },
+            }}>
+            <Button type="primary" icon={<PrinterOutlined />} loading={printing}
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
+              Print <CopyOutlined style={{ marginLeft: 4 }} /><DownOutlined style={{ fontSize: 10 }} />
+            </Button>
+          </Dropdown>,
+        ] : [
+          <Button key="print" type="primary" icon={<PrinterOutlined />} loading={printing} onClick={onConfirmPrint}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
+            Print
+          </Button>,
+        ]),
       ]}
     >
       {loading && (

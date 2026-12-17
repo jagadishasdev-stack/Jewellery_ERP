@@ -7,15 +7,16 @@
  * master data; this is the transaction log and settlement.
  */
 import React, { useState } from 'react';
-import { Table, Card, Button, Modal, Form, Input, InputNumber, Select, Space, Tag, Typography, message, Row, Col, Statistic, Popconfirm } from 'antd';
-import { PlusOutlined, CheckOutlined } from '@ant-design/icons';
+import { Table, Card, Button, Modal, Form, Input, InputNumber, Select, Space, Tag, Typography, message, Row, Col, Popconfirm } from 'antd';
+import { PlusOutlined, CheckOutlined, SwapOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { dealerTransactionApi, karigarApi } from '../../api/modules';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const TYPE_COLOR = { Issue: 'blue', Receipt: 'purple', Purchase: 'orange', Sale: 'green' };
 
@@ -86,32 +87,49 @@ export default function DealerTransactionPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Dealer Transaction</div>
-          <div className="page-header-sub">Issue, receipt, purchase, and sale between this shop and its dealers</div>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateOpen(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Dealer Transaction</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Issue, receipt, purchase, and sale between this shop and its dealers</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
+          onClick={() => setCreateOpen(true)}>
           New Transaction
         </Button>
       </div>
 
-      <Row gutter={[12, 12]} style={{ marginBottom: 14 }}>
-        <Col xs={12} md={6}><Card className="erp-card"><Statistic title="Payable to Dealers" value={formatCurrency(totalPayable)} valueStyle={{ color: '#ff4d4f', fontSize: 18 }} /></Card></Col>
-        <Col xs={12} md={6}><Card className="erp-card"><Statistic title="Receivable from Dealers" value={formatCurrency(totalReceivable)} valueStyle={{ color: '#52c41a', fontSize: 18 }} /></Card></Col>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Payable to Dealers" value={totalPayable} formatter={formatCurrency} color="#ff4d4f"
+          span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Receivable from Dealers" value={totalReceivable} formatter={formatCurrency} color="#52c41a"
+          span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={40} />
       </Row>
 
-      <Card className="erp-card" style={{ marginBottom: 12 }} bodyStyle={{ padding: '12px 16px' }}>
-        <Select allowClear showSearch placeholder="Filter by dealer" style={{ width: 260 }} value={dealerFilter} onChange={setDealerFilter}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
+        <Select allowClear showSearch size="large" placeholder="Filter by dealer" style={{ width: 280 }} value={dealerFilter} onChange={setDealerFilter}
           filterOption={(input, o) => (o?.label ?? '').toLowerCase().includes(input.toLowerCase())}
           options={(dealers || []).map((d) => ({ value: d.Vendor_ID, label: d.Vendor_Name }))} />
       </Card>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
-        <div className="table-responsive">
-          <Table className="erp-table" columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Transaction_ID"
-            pagination={{ pageSize: 20 }} size="small" scroll={{ x: 900 }} />
-        </div>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Transaction_ID"
+          pagination={{ pageSize: 20 }} size="middle" scroll={{ x: 900 }} />
       </Card>
 
       <Modal title="New Dealer Transaction" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} destroyOnClose>
@@ -143,7 +161,7 @@ export default function DealerTransactionPage() {
           <Form.Item name="Notes" label="Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Create Transaction
           </Button>
         </Form>

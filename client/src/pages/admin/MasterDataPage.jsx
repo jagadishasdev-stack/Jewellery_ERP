@@ -1,15 +1,15 @@
 import React, { useState, useRef } from 'react';
 import {
   Tabs, Table, Button, Modal, Form, Input, InputNumber,
-  Select, Switch, Typography, Card, message, Tag, Alert,
+  Select, Switch, Typography, Card, message, Tag, Alert, Space,
 } from 'antd';
 import { Link } from 'react-router-dom';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, DatabaseOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { masterApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 const { TabPane } = Tabs;
 const { Option } = Select;
 
@@ -39,10 +39,13 @@ function ItemTypesTab() {
     <>
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}>Add Item Type</Button>
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}>Add Item Type</Button>
       </div>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
       <Table
-            scroll={{ x: "max-content" }} columns={columns} dataSource={types || []} loading={isLoading} rowKey="Type_ID" size="small" pagination={false} />
+            bordered
+            scroll={{ x: "max-content" }} columns={columns} dataSource={types || []} loading={isLoading} rowKey="Type_ID" size="middle" pagination={false} />
+      </Card>
       <Modal title="Add Item Type" open={open} onCancel={() => setOpen(false)} footer={null}>
         <Form form={form} layout="vertical" onFinish={(v) => createMutation.mutate(v)}>
           <Form.Item name="Type_Code" label="Type Code" rules={[{ required: true }]}><Input placeholder="RING" style={{ textTransform: 'uppercase' }} /></Form.Item>
@@ -54,7 +57,7 @@ function ItemTypesTab() {
           <Form.Item name="HSN_Code" label="HSN Code"><Input /></Form.Item>
           <Form.Item name="GST_Percentage" label="GST %" initialValue={3}><InputNumber style={{ width: '100%' }} min={0} max={28} /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save</Button>
         </Form>
       </Modal>
     </>
@@ -64,13 +67,18 @@ function ItemTypesTab() {
 function PuritiesTab() {
   const { data: purities, isLoading } = useQuery({ queryKey: ['purities'], queryFn: () => masterApi.getPurities().then((r) => r.data.data) });
   const columns = [
-    { title: 'Code', dataIndex: 'Purity_Code', render: (v) => <Tag color="gold">{v}</Tag> },
+    { title: 'Code', dataIndex: 'Purity_Code', render: (v) => <Tag color="purple">{v}</Tag> },
     { title: 'Karat', dataIndex: 'Karat', render: (v) => `${v}K` },
     { title: 'Percentage', dataIndex: 'Percentage', render: (v) => `${v}%` },
     { title: 'Hallmark', dataIndex: 'Hallmark_Standard' },
   ];
-  return <Table
-            scroll={{ x: "max-content" }} columns={columns} dataSource={purities || []} loading={isLoading} rowKey="Purity_ID" size="small" pagination={false} />;
+  return (
+    <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+      <Table
+            bordered
+            scroll={{ x: "max-content" }} columns={columns} dataSource={purities || []} loading={isLoading} rowKey="Purity_ID" size="middle" pagination={false} />
+    </Card>
+  );
 }
 
 function GemstonesTab() {
@@ -98,10 +106,13 @@ function GemstonesTab() {
     <>
       <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}>Add Gemstone</Button>
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}>Add Gemstone</Button>
       </div>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
       <Table
-            scroll={{ x: "max-content" }} columns={columns} dataSource={stones || []} loading={isLoading} rowKey="Stone_ID" size="small" />
+            bordered
+            scroll={{ x: "max-content" }} columns={columns} dataSource={stones || []} loading={isLoading} rowKey="Stone_ID" size="middle" />
+      </Card>
       <Modal title="Add Gemstone" open={open} onCancel={() => setOpen(false)} footer={null}>
         <Form form={form} layout="vertical" onFinish={(v) => createMutation.mutate(v)}>
           <Form.Item name="Stone_Code" label="Stone Code" rules={[{ required: true }]}><Input /></Form.Item>
@@ -111,7 +122,7 @@ function GemstonesTab() {
           <Form.Item name="Stone_Cut" label="Cut"><Input placeholder="Round, Princess, Emerald" /></Form.Item>
           <Form.Item name="Price_Per_Carat" label="Price Per Carat (₹)"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save</Button>
         </Form>
       </Modal>
     </>
@@ -131,22 +142,38 @@ export default function MasterDataPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Master Data Management</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DatabaseOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Master Data Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>The basic building blocks used everywhere else — Item Types, Purities, and Gemstones</Text>
+          </div>
+        </Space>
       </div>
       <Alert
-        type="info" showIcon closable style={{ marginBottom: 12 }}
+        type="info" showIcon closable style={{ marginBottom: 16, borderRadius: 8 }}
         message={<span>⚙️ <Link to="/masters">Master Setup</Link> is now the main master screen — this page still works and nothing here has moved, use whichever you prefer.</span>}
       />
-      <Card style={{ borderRadius: 8 }}>
-        <div ref={tabsRef}>
-        <Tabs defaultActiveKey="types">
-          <TabPane tab="Item Types" key="types"><div ref={itemTypesRef}><ItemTypesTab /></div></TabPane>
-          <TabPane tab="Purities" key="purities"><PuritiesTab /></TabPane>
-          <TabPane tab="Gemstones" key="gemstones"><GemstonesTab /></TabPane>
-        </Tabs>
-        </div>
-      </Card>
+      <div ref={tabsRef}>
+      <Tabs defaultActiveKey="types" size="large">
+        <TabPane tab="Item Types" key="types"><div ref={itemTypesRef}><ItemTypesTab /></div></TabPane>
+        <TabPane tab="Purities" key="purities"><PuritiesTab /></TabPane>
+        <TabPane tab="Gemstones" key="gemstones"><GemstonesTab /></TabPane>
+      </Tabs>
+      </div>
 
       <PageTour steps={tourSteps} />
     </div>

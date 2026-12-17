@@ -9,7 +9,7 @@
  * context thinks the user is allowed to do.
  *
  * Unlike Data_Mode (sessionStorage, deliberately reset every browser
- * session so nobody stays in Unofficial mode by accident), a branch
+ * session so nobody stays in Full Inventory mode by accident), a branch
  * preference persists in localStorage — there's no equivalent "don't
  * leave me here by accident" risk for a branch selection, and re-picking
  * your branch every time you open the app is just friction.
@@ -21,6 +21,7 @@
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { branchesApi } from '../api/modules';
+import { useAuthStore } from '../store/authStore';
 
 export const BranchContext = createContext();
 
@@ -28,6 +29,7 @@ const STORAGE_KEY = 'erp_branch_id';
 export const ALL_BRANCHES = 'ALL';
 
 export const BranchProvider = ({ children }) => {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem(STORAGE_KEY) || null);
   const [allBranches, setAllBranches] = useState(false);
   const [branches, setBranches] = useState([]);
@@ -59,7 +61,10 @@ export const BranchProvider = ({ children }) => {
     }
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    refresh();
+  }, [isAuthenticated, refresh]);
 
   const switchBranch = useCallback((branchId) => {
     localStorage.setItem(STORAGE_KEY, branchId);

@@ -4,11 +4,13 @@ import {
   Form, Select, DatePicker, message, Avatar, Drawer, Descriptions,
   List, Row, Col,
 } from 'antd';
-import { PlusOutlined, UserOutlined, HistoryOutlined, EditOutlined } from '@ant-design/icons';
+import { PlusOutlined, UserOutlined, HistoryOutlined, EditOutlined, TeamOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customersApi } from '../../api/modules';
+import { customersApi, goldSavingsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
+import { decodeGstin } from '../../utils/gstin';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import { useActionShortcuts } from '../../hooks/useActionShortcuts';
 import dayjs from 'dayjs';
 
@@ -26,7 +28,42 @@ export default function CustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [page, setPage] = useState(1);
   const [form] = Form.useForm();
+  const [gstHint, setGstHint] = useState(null);
   const qc = useQueryClient();
+
+  // ── GSTIN auto-fill ──────────────────────────────────────────────────────────
+  // A GSTIN encodes its own state code + the business's PAN, so both can be
+  // filled in for free the moment a complete, valid GSTIN is typed — no
+  // external lookup needed (see utils/gstin.js for what it can't do: the
+  // registered company name/address aren't encoded in the GSTIN itself).
+  // Never overwrites a value the admin already typed into State/PAN.
+  // Runs on every keystroke AND on blur — the blur pass is a safety net for
+  // anything that lands the final character without a normal keystroke
+  // (paste, browser autofill, IME input), so the field still resolves even
+  // if one particular onChange event was somehow missed.
+  const checkGstin = (value) => {
+    if (value.length < 15) {
+      setGstHint(null);
+      form.setFields([{ name: 'GST_No', errors: [] }]);
+      return;
+    }
+    const decoded = decodeGstin(value);
+    if (!decoded?.valid) {
+      setGstHint(null);
+      form.setFields([{ name: 'GST_No', errors: [decoded?.error || 'Invalid GSTIN.'] }]);
+      return;
+    }
+    form.setFields([{ name: 'GST_No', errors: [] }]);
+    if (!form.getFieldValue('State')) form.setFieldValue('State', decoded.stateName);
+    if (!form.getFieldValue('PAN_No')) form.setFieldValue('PAN_No', decoded.pan);
+    setGstHint(`✓ ${decoded.stateName} · PAN ${decoded.pan}`);
+  };
+  const handleGstChange = (e) => {
+    const value = e.target.value.toUpperCase();
+    form.setFieldValue('GST_No', value);
+    checkGstin(value);
+  };
+  const handleGstBlur = () => checkGstin((form.getFieldValue('GST_No') || '').toUpperCase());
 
   // ── Walkthrough tour refs ───────────────────────────────────────────────────
   const searchRef = useRef(null);
@@ -52,6 +89,16 @@ export default function CustomersPage() {
     enabled: !!selectedCustomer,
   });
 
+  // Gold Savings App integration — informational only, never blocks the
+  // drawer: a customer with no GSA account, or GSA being unreachable, both
+  // just show nothing here (see goldSavingsIntegration.js's own fallback).
+  const { data: savings } = useQuery({
+    queryKey: ['customer-savings', selectedCustomer?.Mobile_1],
+    queryFn: () => goldSavingsApi.getCustomerSavings(selectedCustomer.Mobile_1).then((r) => r.data.data),
+    enabled: !!selectedCustomer?.Mobile_1,
+    retry: false,
+  });
+
   const createMutation = useMutation({
     mutationFn: (data) => customersApi.create(data),
     onSuccess: () => {
@@ -59,6 +106,7 @@ export default function CustomersPage() {
       qc.invalidateQueries(['customers']);
       setModalOpen(false);
       form.resetFields();
+      setGstHint(null);
     },
     onError: (err) => message.error(err.response?.data?.message || 'Failed to add customer.'),
   });
@@ -71,6 +119,7 @@ export default function CustomersPage() {
       setModalOpen(false);
       setEditingCustomer(null);
       form.resetFields();
+      setGstHint(null);
     },
     onError: (err) => message.error(err.response?.data?.message || 'Failed to update customer.'),
   });
@@ -87,12 +136,14 @@ export default function CustomersPage() {
       Date_Of_Birth: customer.Date_Of_Birth ? dayjs(customer.Date_Of_Birth) : null,
       Anniversary_Date: customer.Anniversary_Date ? dayjs(customer.Anniversary_Date) : null,
     });
+    setGstHint(null);
     setModalOpen(true);
   };
 
   const openAdd = () => {
     setEditingCustomer(null);
     form.resetFields();
+    setGstHint(null);
     setModalOpen(true);
   };
 
@@ -101,7 +152,7 @@ export default function CustomersPage() {
       title: 'Customer',
       render: (_, r) => (
         <Space>
-          <Avatar style={{ background: '#B8860B' }} icon={<UserOutlined />} />
+          <Avatar style={{ background: '#3FC6E8' }} icon={<UserOutlined />} />
           <div>
             <Text strong>{r.Customer_Name}</Text>
             <br />
@@ -127,7 +178,7 @@ export default function CustomersPage() {
     },
     { title: 'Purchases', dataIndex: 'Total_Purchase_Count', render: (v) => <Tag>{v || 0} bills</Tag> },
     { title: 'Total Value', dataIndex: 'Total_Purchase_Value', render: (v) => formatCurrency(v) },
-    { title: 'Loyalty Pts', dataIndex: 'Loyalty_Points', render: (v) => <Tag color="gold">{parseFloat(v || 0).toFixed(0)}</Tag> },
+    { title: 'Loyalty Pts', dataIndex: 'Loyalty_Points', render: (v) => <Tag color="purple">{parseFloat(v || 0).toFixed(0)}</Tag> },
     {
       title: 'Actions',
       render: (_, r) => (
@@ -154,26 +205,45 @@ export default function CustomersPage() {
 
   return (
     <div className="page-wrapper">
-      {/* Page header */}
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Customers</div>
-          <div className="page-header-sub">{data?.total || 0} total customers</div>
-        </div>
+      {/* Hero banner */}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TeamOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Customers</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every customer across billing, schemes and loyalty, in one place</Text>
+          </div>
+        </Space>
         <Button
           ref={addRef}
-          type="primary"
+          size="large"
           icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 600 }}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={openAdd}
         >
           Add Customer
         </Button>
       </div>
 
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Customers" value={data?.total || 0} icon={<TeamOutlined />} color="#3FC6E8" span={{ xs: 24, sm: 12, md: 8, lg: 6, xl: 6 }} animDelay={0} />
+      </Row>
+
       {/* Search */}
       <div ref={searchRef}>
-      <Card className="erp-card" style={{ marginBottom: 12 }} bodyStyle={{ padding: '12px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <Input.Search
           ref={searchInputRef}
           placeholder="Search by name or mobile number..."
@@ -188,10 +258,10 @@ export default function CustomersPage() {
 
       {/* Table */}
       <div ref={tableRef}>
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <div className="table-responsive">
           <Table
-            className="erp-table"
+            bordered
             columns={columns}
             dataSource={data?.items || []}
             loading={isLoading}
@@ -203,10 +273,9 @@ export default function CustomersPage() {
               current:   page,
               onChange:  setPage,
               showTotal: (t) => `${t} customers`,
-              size:      'small',
               showSizeChanger: false,
             }}
-            size="small"
+            size="middle"
           />
         </div>
       </Card>
@@ -215,9 +284,9 @@ export default function CustomersPage() {
       {/* Add / Edit Customer Modal — same form for both, differing only in
           which mutation onFinish routes to and the title/button text. */}
       <Modal
-        title={<Space><UserOutlined style={{ color: '#B8860B' }} /> {editingCustomer ? `Edit ${editingCustomer.Customer_Name}` : 'Add New Customer'}</Space>}
+        title={<Space><UserOutlined style={{ color: '#3FC6E8' }} /> {editingCustomer ? `Edit ${editingCustomer.Customer_Name}` : 'Add New Customer'}</Space>}
         open={modalOpen}
-        onCancel={() => { setModalOpen(false); setEditingCustomer(null); form.resetFields(); }}
+        onCancel={() => { setModalOpen(false); setEditingCustomer(null); form.resetFields(); setGstHint(null); }}
         footer={null}
         width={580}
         styles={{ body: { paddingTop: 16 } }}
@@ -316,9 +385,9 @@ export default function CustomersPage() {
               </Form.Item>
             </Col>
             <Col xs={24} sm={12}>
-              <Form.Item name="GST_No" label="GSTIN">
-                <Input placeholder="For business/wholesale customers" style={{ textTransform: 'uppercase' }}
-                  onChange={(e) => form.setFieldValue('GST_No', e.target.value.toUpperCase())} />
+              <Form.Item name="GST_No" label="GSTIN" extra={gstHint ? <Text type="success" style={{ fontSize: 11.5 }}>{gstHint}</Text> : null}>
+                <Input placeholder="For business/wholesale customers" maxLength={15} style={{ textTransform: 'uppercase' }}
+                  onChange={handleGstChange} onBlur={handleGstBlur} />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12}>
@@ -345,7 +414,7 @@ export default function CustomersPage() {
             block
             size="large"
             loading={editingCustomer ? updateMutation.isPending : createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 600, marginTop: 4 }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600, marginTop: 4 }}
           >
             {editingCustomer ? 'Update Customer' : 'Save Customer'}
           </Button>
@@ -365,13 +434,24 @@ export default function CustomersPage() {
             <Descriptions size="small" column={2} bordered style={{ marginBottom: 16, borderRadius: 8, overflow: 'hidden' }}>
               <Descriptions.Item label="Mobile">{selectedCustomer.Mobile_1}</Descriptions.Item>
               <Descriptions.Item label="Loyalty Pts">
-                <Tag color="gold">{parseFloat(selectedCustomer.Loyalty_Points || 0).toFixed(0)} pts</Tag>
+                <Tag color="purple">{parseFloat(selectedCustomer.Loyalty_Points || 0).toFixed(0)} pts</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Purchases">{selectedCustomer.Total_Purchase_Count} bills</Descriptions.Item>
               <Descriptions.Item label="Total Value">
-                <Text strong style={{ color: '#B8860B' }}>{formatCurrency(selectedCustomer.Total_Purchase_Value)}</Text>
+                <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(selectedCustomer.Total_Purchase_Value)}</Text>
               </Descriptions.Item>
             </Descriptions>
+            {savings?.found && (
+              <Card size="small" style={{ marginBottom: 16, background: '#FFFBEB', borderColor: '#F5D061' }}>
+                <Space align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+                  <div>
+                    <Text style={{ fontSize: 12, color: '#8A6D1D' }}>Gold Savings App balance</Text>
+                    <div><Text strong style={{ fontSize: 16, color: '#8A6D1D' }}>{formatCurrency(savings.currentBalance)}</Text></div>
+                  </div>
+                  <Tag color="gold">{savings.activeEnrollments} active plan{savings.activeEnrollments === 1 ? '' : 's'}</Tag>
+                </Space>
+              </Card>
+            )}
             <List
               dataSource={history || []}
               locale={{ emptyText: 'No purchase history found' }}
@@ -382,7 +462,7 @@ export default function CustomersPage() {
                     description={<Text style={{ fontSize: 11, color: '#888' }}>{dayjs(h.Sale_Date).format('DD-MMM-YYYY HH:mm')}</Text>}
                   />
                   <Space direction="vertical" align="end" size={2}>
-                    <Text strong style={{ color: '#B8860B', fontSize: 13 }}>{formatCurrency(h.Net_Payable_Amount)}</Text>
+                    <Text strong style={{ color: '#3FC6E8', fontSize: 13 }}>{formatCurrency(h.Net_Payable_Amount)}</Text>
                     <Tag color={h.Payment_Status === 'Paid' ? 'green' : 'orange'} style={{ margin: 0 }}>{h.Payment_Status}</Tag>
                   </Space>
                 </List.Item>

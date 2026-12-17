@@ -15,6 +15,7 @@ import {
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { catalogApi } from '../../api/modules';
+import { useImageSettings } from '../../hooks/useImageSettings';
 
 const { Text } = Typography;
 const { Dragger } = Upload;
@@ -28,6 +29,36 @@ const IMAGE_TYPES = [
   { key: 'other',  label: '📎 Other' },
 ];
 
+// Re-encodes the image at the Image Settings' quality level before
+// upload — real compression (migrated from the Image App's own "upload
+// optimization"), not just a stored-but-unused preference. Falls back to
+// the original file if canvas decoding fails for any reason (e.g. an
+// unusual format) rather than blocking the upload entirely.
+function compressImage(file, qualityPercent) {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        canvas.toBlob((blob) => {
+          URL.revokeObjectURL(objectUrl);
+          if (!blob) return resolve(file);
+          resolve(new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }));
+        }, 'image/jpeg', Math.min(1, Math.max(0.3, qualityPercent / 100)));
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(file); };
+    img.src = objectUrl;
+  });
+}
+
 export default function ImageUploadPanel({
   ornamentId, articleNumber, tenantId, compact = false,
   images: imagesProp, onChanged,
@@ -35,6 +66,7 @@ export default function ImageUploadPanel({
   const qc = useQueryClient();
   const [selectedType, setSelectedType] = useState('front');
   const [previewSrc, setPreviewSrc] = useState(null);
+  const { settings: { uploadImageQuality } } = useImageSettings();
 
   // When a parent already has the images (e.g. batch-fetched for a whole list),
   // it passes them via `images` and we skip our own per-item network call.
@@ -95,7 +127,7 @@ export default function ImageUploadPanel({
     const ok = /image\/(jpeg|png|webp|gif)/.test(file.type);
     if (!ok) { message.error('Only JPG, PNG, WEBP allowed.'); return false; }
     if (file.size > 20 * 1024 * 1024) { message.error('Max 20MB.'); return false; }
-    uploadMutation.mutate(file);
+    compressImage(file, uploadImageQuality).then((compressed) => uploadMutation.mutate(compressed));
     return false; // prevent default upload
   };
 
@@ -137,7 +169,7 @@ export default function ImageUploadPanel({
         <div style={{ padding: '12px 0' }}>
           {uploadMutation.isPending
             ? <Spin tip="Uploading..." />
-            : <><CameraOutlined style={{ fontSize: 28, color: '#B8860B' }} />
+            : <><CameraOutlined style={{ fontSize: 28, color: '#3FC6E8' }} />
                 <p style={{ margin: '6px 0 0', fontSize: 12, color: '#888' }}>
                   Click or drag image here · JPG/PNG/WEBP · Max 20MB
                 </p></>
@@ -152,7 +184,7 @@ export default function ImageUploadPanel({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 8 }}>
           {images.map(img => (
             <div key={img.Image_ID} style={{ position: 'relative' }}>
-              <Card bodyStyle={{ padding: 4 }} style={{ borderRadius: 6, border: img.Is_Primary ? '2px solid #B8860B' : '1px solid #f0f0f0' }}>
+              <Card bodyStyle={{ padding: 4 }} style={{ borderRadius: 6, border: img.Is_Primary ? '2px solid #3FC6E8' : '1px solid #f0f0f0' }}>
                 <Image src={img.Image_URL} width="100%" height={90}
                   style={{ objectFit: 'cover', borderRadius: 4 }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
@@ -163,7 +195,7 @@ export default function ImageUploadPanel({
                     <Tooltip title={img.Is_Primary ? 'Primary image' : 'Set as primary'}>
                       <Button type="text" size="small" style={{ padding: 0, height: 18 }}
                         icon={img.Is_Primary
-                          ? <StarFilled style={{ color: '#B8860B', fontSize: 12 }} />
+                          ? <StarFilled style={{ color: '#3FC6E8', fontSize: 12 }} />
                           : <StarOutlined style={{ fontSize: 12 }} />}
                         onClick={() => !img.Is_Primary && setPrimaryMutation.mutate(img.Image_ID)} />
                     </Tooltip>

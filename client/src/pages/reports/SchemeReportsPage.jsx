@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { savingsApi, reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -81,7 +82,7 @@ export default function SchemeReportsPage() {
   const modeCols = [
     { title: 'Payment Mode', dataIndex: 'Payment_Mode', render: v => <Tag color="blue">{v}</Tag> },
     { title: 'Count', dataIndex: 'count', width: 80 },
-    { title: 'Total Amount', dataIndex: 'total', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+    { title: 'Total Amount', dataIndex: 'total', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
   ];
 
   const maturityCols = [
@@ -123,7 +124,7 @@ export default function SchemeReportsPage() {
     { title: 'Old Gold', dataIndex: 'Old_Gold_Exchange_Amount', render: v => parseFloat(v) > 0 ? formatCurrency(v) : '—' },
     { title: 'Scheme', dataIndex: 'Scheme_Adjustment_Amount', render: v => parseFloat(v) > 0 ? formatCurrency(v) : '—' },
     { title: 'Bonus', dataIndex: 'Bonus_Adjustment_Amount', render: v => parseFloat(v) > 0 ? formatCurrency(v) : '—' },
-    { title: 'Final Payable', dataIndex: 'Net_Payable_Amount', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+    { title: 'Final Payable', dataIndex: 'Net_Payable_Amount', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
     { title: 'Status', dataIndex: 'Payment_Status', render: v => <Tag color={v==='Paid'?'green':'orange'}>{v}</Tag> },
   ];
 
@@ -132,42 +133,37 @@ export default function SchemeReportsPage() {
       key: 'collection', label: <span>💰 Scheme Collection</span>,
       children: (
         <>
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
-              {title:'Total Collections',value:parseInt(s.total_count||0),color:'#B8860B'},
+              {title:'Total Collections',value:parseInt(s.total_count||0),color:'#3FC6E8'},
               {title:'Total Amount',value:parseFloat(s.total_amount||0),color:'#52c41a',fmt:formatCurrency},
               {title:'Penalty Collected',value:parseFloat(s.total_penalty||0),color:'#fa8c16',fmt:formatCurrency},
               {title:'Net Amount',value:parseFloat(s.total_amount||0)+parseFloat(s.total_penalty||0),color:'#1890ff',fmt:formatCurrency},
             ].map((c,i)=>(
-              <Col xs={12} md={6} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={c.value} formatter={c.fmt?v=>c.fmt(v):undefined}
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.fmt} color={c.color}
+                span={{ xs: 12, md: 6 }} animDelay={i*40} />
             ))}
           </Row>
           <Row gutter={[14,14]}>
             <Col xs={24} lg={14}>
-              <Card title="Daily Collection Trend" bodyStyle={{padding:0}} style={{borderRadius:8}}
+              <Card className="dash-panel-enter erp-card-elevated" title="Daily Collection Trend" bodyStyle={{padding:0}} style={{borderRadius:12}}
                 extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(daily,'scheme_collection_daily')}>CSV</Button>}>
                 <Table
-            scroll={{ x: "max-content" }} columns={collectionCols} dataSource={daily} rowKey="date" size="small" loading={isLoading} pagination={{pageSize:15}} />
+            bordered scroll={{ x: "max-content" }} columns={collectionCols} dataSource={daily} rowKey="date" size="middle" loading={isLoading} pagination={{pageSize:15}} />
               </Card>
             </Col>
             <Col xs={24} lg={10}>
-              <Card title="By Payment Mode" bodyStyle={{padding:0}} style={{borderRadius:8,marginBottom:12}}>
+              <Card className="erp-card-elevated" title="By Payment Mode" bodyStyle={{padding:0}} style={{borderRadius:12,marginBottom:12,border:'1px solid var(--ink-300, #d1d5db)'}}>
                 <Table
-            scroll={{ x: "max-content" }} columns={modeCols} dataSource={byMode} rowKey="Payment_Mode" size="small" pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={modeCols} dataSource={byMode} rowKey="Payment_Mode" size="middle" pagination={false} />
               </Card>
-              <Card title="By Collection Source" bodyStyle={{padding:0}} style={{borderRadius:8}}>
+              <Card className="erp-card-elevated" title="By Collection Source" bodyStyle={{padding:0}} style={{borderRadius:12,border:'1px solid var(--ink-300, #d1d5db)'}}>
                 <Table
-            scroll={{ x: "max-content" }} columns={[
+            bordered scroll={{ x: "max-content" }} columns={[
                   {title:'Source',dataIndex:'Collection_Source',render:v=><Tag color={v==='App'?'purple':'blue'}>{v}</Tag>},
                   {title:'Count',dataIndex:'count',width:80},
                   {title:'Total',dataIndex:'total',render:v=>formatCurrency(v)},
-                ]} dataSource={bySource} rowKey="Collection_Source" size="small" pagination={false} />
+                ]} dataSource={bySource} rowKey="Collection_Source" size="middle" pagination={false} />
               </Card>
             </Col>
           </Row>
@@ -179,19 +175,19 @@ export default function SchemeReportsPage() {
       children: (
         <Row gutter={[14,14]}>
           <Col xs={24} md={8}>
-            <Card title="App vs Counter Split" style={{borderRadius:8}}>
+            <Card className="dash-panel-enter erp-card-elevated" title="App vs Counter Split" style={{borderRadius:12}}>
               <Statistic title="App Collections" value={parseFloat(appCollections?.total||0)} formatter={v=>formatCurrency(v)} valueStyle={{color:'#722ed1',fontSize:20,fontWeight:700}} />
-              <Statistic title="Counter Collections" value={parseFloat(counterCollections?.total||0)} formatter={v=>formatCurrency(v)} valueStyle={{color:'#B8860B',fontSize:20,fontWeight:700}} style={{marginTop:12}} />
+              <Statistic title="Counter Collections" value={parseFloat(counterCollections?.total||0)} formatter={v=>formatCurrency(v)} valueStyle={{color:'#3FC6E8',fontSize:20,fontWeight:700}} style={{marginTop:12}} />
             </Card>
           </Col>
           <Col xs={24} md={16}>
-            <Card title="Collection by Source Detail" bodyStyle={{padding:0}} style={{borderRadius:8}}>
+            <Card className="dash-panel-enter erp-card-elevated" title="Collection by Source Detail" bodyStyle={{padding:0}} style={{borderRadius:12}}>
               <Table
-            scroll={{ x: "max-content" }} columns={[
+            bordered scroll={{ x: "max-content" }} columns={[
                 {title:'Source',dataIndex:'Collection_Source',render:v=><Tag color={v==='App'?'purple':'blue'}>{v}</Tag>},
                 {title:'Count',dataIndex:'count'},
                 {title:'Total Amount',dataIndex:'total',render:v=>formatCurrency(v)},
-              ]} dataSource={bySource} rowKey="Collection_Source" size="small" pagination={false} />
+              ]} dataSource={bySource} rowKey="Collection_Source" size="middle" pagination={false} />
             </Card>
           </Col>
         </Row>
@@ -200,10 +196,10 @@ export default function SchemeReportsPage() {
     {
       key: 'adjustment', label: <span>🔄 Scheme Adjustments</span>,
       children: (
-        <Card title="Scheme Adjustments in Sales Bills" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Scheme Adjustments in Sales Bills" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(adjustmentData||[],'scheme_adjustments')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={adjCols} dataSource={adjustmentData||[]} rowKey="Sale_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={adjCols} dataSource={adjustmentData||[]} rowKey="Sale_ID" size="middle" pagination={{pageSize:20}} />
         </Card>
       ),
     },
@@ -211,19 +207,14 @@ export default function SchemeReportsPage() {
       key: 'oldgold', label: <span>🟡 Old Gold Adjustments</span>,
       children: (
         <>
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
-            <Col xs={12} md={6}>
-              <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:'3px solid #fa8c16'}}>
-                <Statistic title={<Text style={{fontSize:11,color:'#888'}}>Total Exchange Value</Text>}
-                  value={parseFloat(oldGoldData?.totalValue||0)} formatter={v=>formatCurrency(v)}
-                  valueStyle={{color:'#fa8c16',fontSize:17,fontWeight:700}} />
-              </Card>
-            </Col>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
+            <KPICard title="Total Exchange Value" value={parseFloat(oldGoldData?.totalValue||0)} formatter={formatCurrency} color="#fa8c16"
+              span={{ xs: 12, md: 6 }} />
           </Row>
-          <Card title="Old Gold Exchanges Applied to Bills" bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title="Old Gold Exchanges Applied to Bills" bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(oldGoldData?.items||[],'old_gold_adjustments')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={oldGoldCols} dataSource={oldGoldData?.items||[]} rowKey="Exchange_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={oldGoldCols} dataSource={oldGoldData?.items||[]} rowKey="Exchange_ID" size="middle" pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -232,26 +223,21 @@ export default function SchemeReportsPage() {
       key: 'combined', label: <span>🧾 Combined Adjustments</span>,
       children: (
         <>
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
               {title:'Old Gold',value:parseFloat(combinedData?.totals?.oldGold||0),color:'#fa8c16'},
               {title:'Scheme',value:parseFloat(combinedData?.totals?.scheme||0),color:'#52c41a'},
               {title:'Bonus',value:parseFloat(combinedData?.totals?.bonus||0),color:'#722ed1'},
-              {title:'Net Payable Total',value:parseFloat(combinedData?.totals?.netPayable||0),color:'#B8860B'},
+              {title:'Net Payable Total',value:parseFloat(combinedData?.totals?.netPayable||0),color:'#3FC6E8'},
             ].map((c,i)=>(
-              <Col xs={12} md={6} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={c.value} formatter={v=>formatCurrency(v)}
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={formatCurrency} color={c.color}
+                span={{ xs: 12, md: 6 }} animDelay={i*40} />
             ))}
           </Row>
-          <Card title="Invoice / Old Gold / Scheme / Bonus / Final Payable" bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title="Invoice / Old Gold / Scheme / Bonus / Final Payable" bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(combinedData?.items||[],'combined_adjustments')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={combinedCols} dataSource={combinedData?.items||[]} rowKey="Sale_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={combinedCols} dataSource={combinedData?.items||[]} rowKey="Sale_ID" size="middle" pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -260,24 +246,19 @@ export default function SchemeReportsPage() {
       key: 'maturity', label: <span>✅ Scheme Maturity</span>,
       children: (
         <>
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
-              {title:'Members Due',value:parseInt(maturityReport?.total||0),color:'#B8860B'},
+              {title:'Members Due',value:parseInt(maturityReport?.total||0),color:'#3FC6E8'},
               {title:'Total Maturity Value',value:parseFloat(maturityReport?.total_value||0),color:'#52c41a',fmt:formatCurrency},
             ].map((c,i)=>(
-              <Col xs={12} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={c.value} formatter={c.fmt?v=>c.fmt(v):undefined}
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.fmt} color={c.color}
+                span={{ xs: 12 }} animDelay={i*40} />
             ))}
           </Row>
-          <Card title="Maturity Due Members" bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title="Maturity Due Members" bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(maturityReport?.members||[],'scheme_maturity')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={maturityCols} dataSource={maturityReport?.members||[]} rowKey="Member_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={maturityCols} dataSource={maturityReport?.members||[]} rowKey="Member_ID" size="middle" pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -286,14 +267,35 @@ export default function SchemeReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{margin:0}}><GoldOutlined style={{color:'#fa8c16',marginRight:8}} />Scheme Reports</Title>
-        <div ref={dateRangeRef}>
-        <RangePicker value={dateRange} onChange={d=>d&&setDateRange(d)} format="DD-MMM-YYYY" />
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Scheme Reports</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Collections, app vs counter split, adjustments and maturity</Text>
+          </div>
+        </Space>
       </div>
+
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 20, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
+        <div ref={dateRangeRef}>
+        <RangePicker size="large" value={dateRange} onChange={d=>d&&setDateRange(d)} format="DD-MMM-YYYY" />
+        </div>
+      </Card>
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
       </div>
 
       <PageTour steps={tourSteps} />

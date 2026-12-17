@@ -79,20 +79,38 @@ export default function NonTagReceivePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><UndoOutlined style={{ color: '#B8860B', marginRight: 8 }} />Non-Tagged Approval Receive</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <UndoOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Non-Tagged Approval Receive</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Record non-tagged items bought or returned against a voucher</Text>
+          </div>
+        </Space>
       </div>
 
       <ApprovalNavTabs />
 
       <div ref={searchCardRef}>
-      <Card size="small" style={{ borderRadius: 8, marginBottom: 14 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14 }}>
         <Space.Compact style={{ width: '100%' }}>
           <Input size="large" placeholder="Enter Non-Tag Approval Issue Voucher Number (e.g. NTA-ISS-TENANT-20260719-0001)"
             value={voucherNumber} onChange={e => setVoucherNumber(e.target.value)}
             onPressEnter={() => voucherNumber.trim() && searchMutation.mutate(voucherNumber.trim())} />
           <Button type="primary" size="large" icon={<SearchOutlined />} loading={searchMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
             onClick={() => voucherNumber.trim() && searchMutation.mutate(voucherNumber.trim())}>
             Search
           </Button>
@@ -104,29 +122,29 @@ export default function NonTagReceivePage() {
         <Row gutter={14}>
           <Col xs={24} lg={16}>
             <div ref={tableCardRef}>
-            <Card size="small"
+            <Card size="small" className="dash-panel-enter erp-card-elevated"
               title={<span>Pending Items — {issue.Voucher_Number} <Tag color={issue.Status === 'Partial' ? 'blue' : 'orange'} style={{ marginLeft: 8 }}>{issue.Status}</Tag></span>}
-              style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+              style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
               {pendingItems.length === 0
                 ? <Empty description="No pending items — everything on this voucher has been received." style={{ padding: '24px 0' }} />
-                : <Table scroll={{ x: 'max-content' }} columns={columns} dataSource={pendingItems} rowKey="NTA_Issue_Item_ID" size="small" pagination={false}
+                : <Table bordered scroll={{ x: 'max-content' }} columns={columns} dataSource={pendingItems} rowKey="NTA_Issue_Item_ID" size="middle" pagination={false}
                     rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }} />}
             </Card>
             </div>
           </Col>
           <Col xs={24} lg={8}>
-            <Card size="small" title="Party" style={{ borderRadius: 8, marginBottom: 14 }}>
+            <Card size="small" title="Party" className="erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <Text strong>{issue.Party_Name || 'Walk-in / Unregistered'}</Text><br />
               {issue.Shop_Name && <Text type="secondary">{issue.Shop_Name}</Text>}<br />
               {issue.Party_Mobile && <Text type="secondary">{issue.Party_Mobile}</Text>}
             </Card>
-            <Card size="small" title="Receive Details" style={{ borderRadius: 8, marginBottom: 14 }}>
+            <Card size="small" title="Receive Details" className="erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <Text style={{ fontSize: 12, color: '#888' }}>Receive Date</Text>
               <DatePicker style={{ width: '100%', marginBottom: 10 }} value={receiveDate} onChange={setReceiveDate} format="DD-MMM-YYYY" />
               <Text style={{ fontSize: 12, color: '#888' }}>Remarks</Text>
               <Input.TextArea rows={2} value={remarks} onChange={e => setRemarks(e.target.value)} />
             </Card>
-            <Card size="small" title="Selected for Receive" style={{ borderRadius: 8 }}>
+            <Card size="small" title="Selected for Receive" className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                 <Text type="secondary">Items</Text><Text strong>{selectedRowKeys.length}</Text>
               </div>
@@ -134,7 +152,7 @@ export default function NonTagReceivePage() {
                 <Text type="secondary">Weight</Text><Text strong>{formatWeight(selectedTotals.weight)}</Text>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-                <Text type="secondary">Value</Text><Text strong style={{ color: '#B8860B' }}>{formatCurrency(selectedTotals.value)}</Text>
+                <Text type="secondary">Value</Text><Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(selectedTotals.value)}</Text>
               </div>
               {selectedRowKeys.length < pendingItems.length && selectedRowKeys.length > 0 && (
                 <Alert type="info" showIcon style={{ marginBottom: 10, fontSize: 11 }}
@@ -159,7 +177,7 @@ export default function NonTagReceivePage() {
               <Button icon={<PrinterOutlined />} onClick={() => printNonTagReceiveVoucher(createdReceive.receive, createdReceive.issue, createdReceive.items)}>
                 Print Voucher
               </Button>
-              <Button type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreatedReceive(null)}>
+              <Button type="primary" style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => setCreatedReceive(null)}>
                 Done
               </Button>
             </Space>

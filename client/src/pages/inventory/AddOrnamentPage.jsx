@@ -3,7 +3,7 @@ import {
   Form, Input, InputNumber, Select, Button, Card, Row, Col,
   Divider, Typography, Space, message, Alert, Table, Tag, Tooltip,
 } from 'antd';
-import { SaveOutlined, CalculatorOutlined, BarcodeOutlined, DeleteOutlined } from '@ant-design/icons';
+import { SaveOutlined, CalculatorOutlined, BarcodeOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ornamentsApi, masterApi, karigarApi } from '../../api/modules';
@@ -245,13 +245,31 @@ export default function AddOrnamentPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>{editId ? 'Edit Ornament' : 'Add New Ornament'}</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <PlusOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>{editId ? 'Edit Ornament' : 'Add New Ornament'}</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Classification, weight, pricing and supplier details for a new piece of stock</Text>
+          </div>
+        </Space>
         <Space>
-          <Button onClick={() => navigate('/inventory')}>Cancel</Button>
-          <Button ref={saveRef} type="primary" icon={<SaveOutlined />} loading={saveMutation.isPending}
+          <Button size="large" onClick={() => navigate('/inventory')}>Cancel</Button>
+          <Button ref={saveRef} size="large" icon={<SaveOutlined />} loading={saveMutation.isPending}
             onClick={() => form.submit()}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
             Save Ornament
           </Button>
         </Space>
@@ -262,7 +280,7 @@ export default function AddOrnamentPage() {
           {/* Classification */}
           <Col xs={24} lg={16}>
             <div ref={classificationRef}>
-            <Card title="Classification" style={{ borderRadius: 8, marginBottom: 16 }}>
+            <Card className="erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Classification</Text>} style={{ borderRadius: 12, marginBottom: 16, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <Row gutter={16}>
                 <Col xs={12} md={8}>
                   <Form.Item name="Metal_Type" label="Metal Type (F2 to browse)" rules={[{ required: true, message: 'Select the metal type' }]} initialValue="Gold">
@@ -331,7 +349,7 @@ export default function AddOrnamentPage() {
 
             {/* Weight */}
             <div ref={weightRef}>
-            <Card title="Weight Details (in grams)" style={{ borderRadius: 8, marginBottom: 16 }}>
+            <Card className="erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Weight Details (in grams)</Text>} style={{ borderRadius: 12, marginBottom: 16, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <Row gutter={16}>
                 <Col xs={12} md={6}>
                   <Form.Item name="Gross_Weight" label="Gross Weight" rules={[{ required: true }]}>
@@ -377,7 +395,7 @@ export default function AddOrnamentPage() {
 
             {/* Pricing */}
             <div ref={pricingRef}>
-            <Card title="Pricing" style={{ borderRadius: 8, marginBottom: 16 }}>
+            <Card className="erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Pricing</Text>} style={{ borderRadius: 12, marginBottom: 16, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <Row gutter={16}>
                 <Col xs={12} md={6}>
                   <Form.Item name="Current_Gold_Rate" label="Gold Rate (₹/g)" initialValue={isDiamond ? 0 : undefined} rules={[{ required: !isDiamond }]}>
@@ -404,7 +422,7 @@ export default function AddOrnamentPage() {
             </div>
 
             {/* Supplier / Karigar */}
-            <Card title="Supplier & Karigar" style={{ borderRadius: 8 }}>
+            <Card className="erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Supplier & Karigar</Text>} style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
               <Row gutter={16}>
                 <Col xs={12}>
                   <Form.Item name="Supplier_ID" label="Supplier">
@@ -435,8 +453,9 @@ export default function AddOrnamentPage() {
           <Col xs={24} lg={8}>
             <div ref={calcRef}>
             <Card
-              title={<Space><CalculatorOutlined style={{ color: '#B8860B' }} />Price Calculator</Space>}
-              style={{ borderRadius: 8, position: 'sticky', top: 80 }}
+              className="dash-panel-enter erp-card-elevated"
+              title={<Space><CalculatorOutlined style={{ color: '#3FC6E8' }} /><Text strong style={{ fontSize: 15 }}>Price Calculator</Text></Space>}
+              style={{ borderRadius: 12, position: 'sticky', top: 80 }}
             >
               {priceCalc ? (
                 <Space direction="vertical" style={{ width: '100%' }} size={6}>
@@ -463,7 +482,7 @@ export default function AddOrnamentPage() {
                   <Divider style={{ margin: '8px 0' }} />
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Text strong style={{ fontSize: 15 }}>Total Price (MRP)</Text>
-                    <Text strong style={{ fontSize: 17, color: '#B8860B' }}>
+                    <Text strong style={{ fontSize: 17, color: '#3FC6E8' }}>
                       {formatCurrency(priceCalc.totalPrice)}
                     </Text>
                   </div>
@@ -483,13 +502,15 @@ export default function AddOrnamentPage() {
           go find the row on the /inventory grid and print it separately. */}
       {!editId && recentlyAdded.length > 0 && (
         <Card
-          title={`Added This Session (${recentlyAdded.length})`}
-          size="small"
-          style={{ borderRadius: 8, marginTop: 16 }}
-          extra={<Button size="small" icon={<DeleteOutlined />} onClick={() => setRecentlyAdded([])}>Clear list</Button>}
+          className="dash-panel-enter erp-card-elevated"
+          title={<Text strong style={{ fontSize: 15 }}>Added This Session ({recentlyAdded.length})</Text>}
+          style={{ borderRadius: 12, marginTop: 20 }}
+          bodyStyle={{ padding: 0 }}
+          extra={<Button icon={<DeleteOutlined />} onClick={() => setRecentlyAdded([])}>Clear list</Button>}
         >
           <Table
-            size="small"
+            bordered
+            size="middle"
             rowKey="Ornament_ID"
             dataSource={recentlyAdded}
             columns={recentColumns}

@@ -19,7 +19,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Typography, Card, Steps, Button, Select, Upload, Table, Tag, Space, Progress,
-  Descriptions, Alert, Checkbox, message, Spin, Empty, InputNumber,
+  Descriptions, Alert, Checkbox, message, Spin,
 } from 'antd';
 import { UploadOutlined, CheckCircleOutlined, SwapOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -134,8 +134,28 @@ export default function NewMigrationWizard() {
   if (!id) {
     return (
       <div className="page-wrapper">
-        <div className="page-header"><Title level={4} style={{ margin: 0 }}><SwapOutlined style={{ color: '#B8860B', marginRight: 8 }} />New Data Migration</Title></div>
-        <Card style={{ borderRadius: 8, maxWidth: 520 }}>
+        <div style={{
+          background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+          borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          flexWrap: 'wrap', gap: 16,
+          boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+        }}>
+          <Space size={14} align="center">
+            <div style={{
+              width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+              background: 'rgba(255,255,255,0.22)', display: 'flex',
+              alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+            }}>
+              <SwapOutlined />
+            </div>
+            <div>
+              <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>New Data Migration</Title>
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Pick the tenant and import scope to begin</Text>
+            </div>
+          </Space>
+        </div>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, maxWidth: 520 }}>
           <Text strong style={{ fontSize: 12 }}>Client / Tenant</Text>
           <Select style={{ width: '100%', marginTop: 6, marginBottom: 16 }} showSearch optionFilterProp="children" placeholder="Select the tenant to migrate data into" value={tenantId} onChange={setTenantId}>
             {(tenants || []).map((t) => <Option key={t.Tenant_ID} value={t.Tenant_ID}>{t.Company_Name} ({t.Tenant_ID})</Option>)}
@@ -146,7 +166,7 @@ export default function NewMigrationWizard() {
             <Option value="Master">Master Migration — Customers, Suppliers, Products only</Option>
             <Option value="Transaction">Transaction Migration — Purchases, Sales, Payments only</Option>
           </Select>
-          <Button type="primary" block disabled={!tenantId} loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => createMutation.mutate()}>
+          <Button type="primary" block disabled={!tenantId} loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => createMutation.mutate()}>
             Continue
           </Button>
         </Card>
@@ -160,27 +180,44 @@ export default function NewMigrationWizard() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}><SwapOutlined style={{ color: '#B8860B', marginRight: 8 }} />{migration.Migration_ID}</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>{migration.Tenant_ID} · {migration.Migration_Type} · <Tag>{migration.Status}</Tag></Text>
-        </div>
-        <Button onClick={() => navigate('/admin/data-migration')}>Back to Dashboard</Button>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>{migration.Migration_ID}</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>{migration.Tenant_ID} · {migration.Migration_Type} · <Tag>{migration.Status}</Tag></Text>
+          </div>
+        </Space>
+        <Button size="large" style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={() => navigate('/admin/data-migration')}>Back to Dashboard</Button>
       </div>
 
-      <Steps current={activeStep} items={STEP_TITLES.map((t) => ({ title: t }))} style={{ marginBottom: 24 }} />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 20 }}>
+        <Steps current={activeStep} items={STEP_TITLES.map((t) => ({ title: t }))} />
+      </Card>
 
       {/* ── Step 0: Upload + Analyze ── */}
       {activeStep === 0 && (
-        <Card title="Upload Old ERP Data" style={{ borderRadius: 8 }}>
+        <Card className="dash-panel-enter erp-card-elevated" title="Upload Old ERP Data" style={{ borderRadius: 12 }}>
           <Text type="secondary" style={{ fontSize: 12 }}>.xlsx, .csv, or .zip — multiple files allowed. Max 500MB per file.</Text>
           <Dragger multiple beforeUpload={(file) => { setFileList((prev) => [...prev, file]); return false; }}
             onRemove={(file) => setFileList((prev) => prev.filter((f) => f !== file))} fileList={fileList} style={{ marginTop: 12, marginBottom: 12 }}>
-            <p className="ant-upload-drag-icon"><UploadOutlined style={{ color: '#B8860B' }} /></p>
+            <p className="ant-upload-drag-icon"><UploadOutlined style={{ color: '#3FC6E8' }} /></p>
             <p>Drag & drop files here, or click to browse</p>
           </Dragger>
           <Space>
-            <Button type="primary" disabled={!fileList.length} loading={uploadMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => uploadMutation.mutate()}>
+            <Button type="primary" disabled={!fileList.length} loading={uploadMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => uploadMutation.mutate()}>
               Upload
             </Button>
             {migration.files?.length > 0 && (
@@ -191,7 +228,8 @@ export default function NewMigrationWizard() {
           </Space>
           {migration.files?.length > 0 && (
             <Table
-              style={{ marginTop: 16 }} size="small" pagination={false} rowKey="File_ID" dataSource={migration.files}
+              bordered
+              style={{ marginTop: 16 }} size="middle" pagination={false} rowKey="File_ID" dataSource={migration.files}
               columns={[{ title: 'File', dataIndex: 'File_Name' }, { title: 'Type', dataIndex: 'File_Type' }, { title: 'Size', dataIndex: 'File_Size', render: (v) => `${(v / 1024).toFixed(1)} KB` }]}
             />
           )}
@@ -200,13 +238,14 @@ export default function NewMigrationWizard() {
 
       {/* ── Step 1: Mapping ── */}
       {activeStep === 1 && (
-        <Card title="Column Mapping" style={{ borderRadius: 8 }}
-          extra={<Button type="primary" loading={validateMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => validateMutation.mutate()}>Looks Good — Validate</Button>}>
-          <Alert type="info" showIcon style={{ marginBottom: 12 }} message="Auto-suggested mappings above 90% confidence are pre-approved. Review anything lower before validating." />
+        <Card className="dash-panel-enter erp-card-elevated" title="Column Mapping" style={{ borderRadius: 12 }}
+          extra={<Button type="primary" loading={validateMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => validateMutation.mutate()}>Looks Good — Validate</Button>}>
+          <Alert type="info" showIcon style={{ marginBottom: 12, borderRadius: 10 }} message="Auto-suggested mappings above 90% confidence are pre-approved. Review anything lower before validating." />
           {(mappingGroups || []).map((g) => (
-            <Card key={`${g.entityType}-${g.sourceFile}-${g.sourceSheet}`} type="inner" title={`${g.sourceSheet} (${g.entityType}) — ${g.sourceFile}`} style={{ marginBottom: 12 }}>
+            <Card key={`${g.entityType}-${g.sourceFile}-${g.sourceSheet}`} type="inner" title={`${g.sourceSheet} (${g.entityType}) — ${g.sourceFile}`} style={{ marginBottom: 12, borderRadius: 10 }}>
               <Table
-                size="small" pagination={false} rowKey="sourceField" dataSource={g.fields}
+                bordered
+                size="middle" pagination={false} rowKey="sourceField" dataSource={g.fields}
                 columns={[
                   { title: 'Source Column', dataIndex: 'sourceField' },
                   { title: 'Maps To', dataIndex: 'targetField', render: (v) => v || <Text type="secondary">(unmapped)</Text> },
@@ -222,9 +261,10 @@ export default function NewMigrationWizard() {
       {/* ── Step 2: Validation summary + Duplicates + Approve ── */}
       {activeStep === 2 && (
         <>
-          <Card title="Validation Summary" style={{ borderRadius: 8, marginBottom: 16 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title="Validation Summary" style={{ borderRadius: 12, marginBottom: 16 }}>
             <Table
-              size="small" pagination={false} rowKey="entity" dataSource={Object.entries(preview?.byEntity || {}).map(([entity, c]) => ({ entity, ...c }))}
+              bordered
+              size="middle" pagination={false} rowKey="entity" dataSource={Object.entries(preview?.byEntity || {}).map(([entity, c]) => ({ entity, ...c }))}
               columns={[
                 { title: 'Entity', dataIndex: 'entity' }, { title: 'Total', dataIndex: 'total' },
                 { title: 'Valid', dataIndex: 'Valid', render: (v) => <Tag color="green">{v || 0}</Tag> },
@@ -235,9 +275,10 @@ export default function NewMigrationWizard() {
           </Card>
 
           {duplicates?.length > 0 && (
-            <Card title={`Duplicates Found (${duplicates.length})`} style={{ borderRadius: 8, marginBottom: 16 }}>
+            <Card className="dash-panel-enter erp-card-elevated" title={`Duplicates Found (${duplicates.length})`} style={{ borderRadius: 12, marginBottom: 16 }}>
               <Table
-                size="small" pagination={{ pageSize: 10 }} rowKey="Staging_ID" dataSource={duplicates}
+                bordered
+                size="middle" pagination={{ pageSize: 10 }} rowKey="Staging_ID" dataSource={duplicates}
                 columns={[
                   { title: 'Row', dataIndex: 'Source_Row' }, { title: 'Entity', dataIndex: 'Entity_Type' },
                   { title: 'Data', dataIndex: 'Mapped_Data', render: (v) => JSON.stringify(v) },
@@ -255,12 +296,12 @@ export default function NewMigrationWizard() {
             </Card>
           )}
 
-          <Card title="Approval" style={{ borderRadius: 8 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title="Approval" style={{ borderRadius: 12 }}>
             {migration.Status === 'READY' ? (
               <>
                 <Alert type="warning" showIcon message="Production Database Operation"
                   description={`This will insert ${preview ? Object.values(preview.byEntity).reduce((s, e) => s + (e.total || 0), 0) : '...'} records into ${migration.Tenant_ID}'s live database.`}
-                  style={{ marginBottom: 12 }} />
+                  style={{ marginBottom: 12, borderRadius: 10 }} />
                 <Checkbox checked={approveChecked} onChange={(e) => setApproveChecked(e.target.checked)} style={{ marginBottom: 12 }}>
                   I have reviewed the mapping, validation, and duplicate resolutions above.
                 </Checkbox>
@@ -279,7 +320,7 @@ export default function NewMigrationWizard() {
 
       {/* ── Step 3: Running ── */}
       {activeStep === 3 && (
-        <Card title="Migration In Progress" style={{ borderRadius: 8 }}>
+        <Card className="dash-panel-enter erp-card-elevated" title="Migration In Progress" style={{ borderRadius: 12 }}>
           <Progress percent={migration.Total_Records ? Math.round(((migration.Success_Records + migration.Warning_Records + migration.Error_Records) / migration.Total_Records) * 100) : 0} status="active" />
           <Descriptions size="small" column={3} style={{ marginTop: 16 }}>
             <Descriptions.Item label="Success">{migration.Success_Records || 0}</Descriptions.Item>
@@ -292,22 +333,24 @@ export default function NewMigrationWizard() {
       {/* ── Step 4: Complete / Failed ── */}
       {activeStep === 4 && (
         <>
-          {migration.Status === 'FAILED' && <Alert type="error" showIcon message="Migration Failed" description={migration.Failure_Reason} style={{ marginBottom: 16 }} />}
-          {migration.Status === 'COMPLETED' && <Alert type="success" showIcon icon={<CheckCircleOutlined />} message="Migration Complete" style={{ marginBottom: 16 }} />}
+          {migration.Status === 'FAILED' && <Alert type="error" showIcon message="Migration Failed" description={migration.Failure_Reason} style={{ marginBottom: 16, borderRadius: 10 }} />}
+          {migration.Status === 'COMPLETED' && <Alert type="success" showIcon icon={<CheckCircleOutlined />} message="Migration Complete" style={{ marginBottom: 16, borderRadius: 10 }} />}
 
           {report && (
-            <Card title="Migration Report" style={{ borderRadius: 8, marginBottom: 16 }}>
+            <Card className="dash-panel-enter erp-card-elevated" title="Migration Report" style={{ borderRadius: 12, marginBottom: 16 }}>
               <Table
-                size="small" pagination={false} rowKey="entity" dataSource={Object.entries(report.byEntity || {}).map(([entity, c]) => ({ entity, ...c }))}
+                bordered
+                size="middle" pagination={false} rowKey="entity" dataSource={Object.entries(report.byEntity || {}).map(([entity, c]) => ({ entity, ...c }))}
                 columns={[{ title: 'Entity', dataIndex: 'entity' }, { title: 'Imported', dataIndex: 'Imported' }, { title: 'Skipped', dataIndex: 'Skipped' }, { title: 'Failed', dataIndex: 'Failed' }]}
               />
             </Card>
           )}
 
           {reconciliation && (
-            <Card title="Reconciliation" style={{ borderRadius: 8 }}>
+            <Card className="dash-panel-enter erp-card-elevated" title="Reconciliation" style={{ borderRadius: 12 }}>
               <Table
-                size="small" pagination={false} rowKey="entityType" dataSource={reconciliation.rows}
+                bordered
+                size="middle" pagination={false} rowKey="entityType" dataSource={reconciliation.rows}
                 columns={[
                   { title: 'Entity', dataIndex: 'entityType' }, { title: 'Staged', dataIndex: 'staged' }, { title: 'Imported', dataIndex: 'imported' },
                   { title: 'Difference', dataIndex: 'difference', render: (v) => v === 0 ? <Tag color="green">0</Tag> : <Tag color="orange">{v}</Tag> },

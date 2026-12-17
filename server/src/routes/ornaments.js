@@ -9,13 +9,14 @@ const { modeFilter, modeVal, applyStockVisibility } = require('../utils/dataMode
 const { requireValidBranch, withBranch, resolveBranchForInsert } = require('../utils/branchAccess');
 const { isValidMetalType, getMetalTypes } = require('../utils/metalTypes');
 const { attachOrnamentStatus } = require('../utils/ornamentStatus');
+const goldSavingsBridge = require('../services/goldSavingsBridge');
 
 // ─── GET /api/ornaments  (with filters) ───────────────────────────────────────
 router.get('/', authenticate, requireValidBranch, async (req, res) => {
   const {
     typeId, designId, purityId, metalType, isAvailable, isSold,
     minPrice, maxPrice, search, page = 1, limit = 50,
-    classification, floorId, counterId, trayId,
+    classification, floorId, counterId, trayId, fromDate, toDate, rfidTag,
   } = req.query;
 
   try {
@@ -41,7 +42,7 @@ router.get('/', authenticate, requireValidBranch, async (req, res) => {
         'o.*',
         't.Type_Name', 't.Type_Code',
         'd.Design_Name', 'd.Design_Code',
-        'p.Purity_Code', 'p.Percentage as Purity_Percentage',
+        'p.Purity_Code', 'p.Percentage as Purity_Percentage', 'p.Metal_Type as Purity_Metal_Type',
         'fl.Floor_Name', 'fl.Floor_Code',
         'v.Vendor_Code as Supplier_Code', 'v.Vendor_Name as Supplier_Name',
         // Stone value has no stored total anywhere — this is a computed
@@ -79,6 +80,11 @@ router.get('/', authenticate, requireValidBranch, async (req, res) => {
     if (floorId) qb = qb.where('o.Floor_ID', floorId);
     if (counterId) qb = qb.where('o.Counter_ID', counterId);
     if (trayId) qb = qb.where('o.Tray_ID', trayId);
+    if (rfidTag) qb = qb.where('o.RFID_Tag', rfidTag);
+    // Date-windowed by when the row last changed (e.g. when marked sold) — old
+    // PHP backend's get_flagwisestock; GDSTagPlus's Sold Items report.
+    if (fromDate) qb = qb.whereRaw('DATE("o"."Last_Updated_Date") >= ?', [fromDate]);
+    if (toDate) qb = qb.whereRaw('DATE("o"."Last_Updated_Date") <= ?', [toDate]);
     if (search) {
       qb = qb.where(function () {
         this.where('o.Article_Number', 'ilike', `%${search}%`)
@@ -121,7 +127,7 @@ router.get('/barcode/:code', authenticate, async (req, res) => {
       .leftJoin('tbl_design_master as d', 'o.Design_ID', 'd.Design_ID')
       .where('o.Article_Number', req.params.code)
       .where('o.Tenant_ID', req.user.tenantId)
-      .select('o.*', 't.Type_Name', 'p.Purity_Code', 'd.Design_Name',
+      .select('o.*', 't.Type_Name', 'p.Purity_Code', 'p.Percentage as Purity_Percentage', 'p.Metal_Type as Purity_Metal_Type', 'd.Design_Name',
         db.raw('ROUND((o."Net_Gold_Weight" * COALESCE(p."Percentage", 100) / 100)::numeric, 3) as "Fine_Weight"'));
     // POS scans a barcode to ADD it to a bill — Hidden/Special stock must
     // still be findable here (it's real, billable inventory, just kept
@@ -163,7 +169,7 @@ router.get('/:id', authenticate, async (req, res) => {
     // user of ANY tenant could fetch any OTHER tenant's ornament (cost,
     // supplier, hallmark, hidden location — everything) just by trying
     // numeric IDs. applyStockVisibility also keeps a hidden item's detail
-    // out of Official/Practice mode, matching the list/search/barcode
+    // out of Sales Floor/Practice mode, matching the list/search/barcode
     // routes above (Super Admin keeps the cross-tenant view, same
     // bypass the list route already uses).
     let qb = db('tbl_ornament_master as o')
@@ -267,6 +273,18 @@ router.post('/', authenticate, requireValidBranch, [
     }).returning('*');
 
     await auditLog({ tenantId, userId: req.user.userId, tableName: 'tbl_ornament_master', recordId: ornament.Ornament_ID, actionType: 'INSERT', newData: ornament, req });
+
+    // Gold Savings App integration (SA_MASTER only — see goldSavingsBridge.js).
+    // Fire-and-forget: GSA being briefly unreachable must never fail or
+    // delay adding stock for the person at the counter.
+    if (ornament.Is_Stock_Available && !ornament.Is_Hidden) {
+      const [itemType, purity] = await Promise.all([
+        ornament.Type_ID ? db('tbl_item_type_master').where({ Type_ID: ornament.Type_ID }).first('Type_Name') : null,
+        ornament.Purity_ID ? db('tbl_purity_master').where({ Purity_ID: ornament.Purity_ID }).first('Purity_Code') : null,
+      ]);
+      goldSavingsBridge.syncOrnamentStock(tenantId, { ...ornament, Type_Name: itemType?.Type_Name, Purity_Code: purity?.Purity_Code }, true)
+        .catch((err) => console.error('[GoldSavingsBridge] stock sync failed:', err.message));
+    }
 
     return sendSuccess(res, ornament, 'Ornament added successfully.', 201);
   } catch (err) {

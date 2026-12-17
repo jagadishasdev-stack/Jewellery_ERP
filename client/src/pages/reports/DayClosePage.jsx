@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
-  Row, Col, Card, Statistic, Typography, Table, Button, Space,
+  Row, Col, Card, Typography, Table, Button, Space,
   Input, Form, InputNumber, Modal, Tag, Alert, message,
 } from 'antd';
 import { LockOutlined, CheckCircleOutlined, HistoryOutlined } from '@ant-design/icons';
@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { dayCloseApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -77,13 +78,29 @@ export default function DayClosePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><LockOutlined style={{ color: '#B8860B' }} />Day Close — {dayjs().format('DD-MMM-YYYY (dddd)')}</Space>
-        </Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <LockOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Day Close</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>{dayjs().format('DD-MMM-YYYY (dddd)')}</Text>
+          </div>
+        </Space>
         {!isClosed && (
-          <Button ref={closeBtnRef} type="primary" size="large" icon={<LockOutlined />}
-            style={{ background: '#ff4d4f', borderColor: '#ff4d4f', fontWeight: 700 }}
+          <Button ref={closeBtnRef} size="large" icon={<LockOutlined />}
+            style={{ background: '#ff4d4f', borderColor: '#ff4d4f', color: '#fff', fontWeight: 700 }}
             onClick={() => setCloseModal(true)}>
             Close Day
           </Button>
@@ -98,26 +115,17 @@ export default function DayClosePage() {
       {/* Today Summary */}
       {today && (
         <div ref={summaryRef}>
-        <Row gutter={[12, 12]} style={{ marginBottom: 20 }}>
+        <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
           {[
-            { label: "Today's Total Sales", value: today.Total_Sales, color: '#B8860B' },
+            { label: "Today's Total Sales", value: today.Total_Sales, color: '#3FC6E8' },
             { label: 'Cash Sales', value: today.Cash_Sales, color: '#52c41a' },
             { label: 'UPI Sales', value: today.UPI_Sales, color: '#1890ff' },
             { label: 'Card Sales', value: today.Card_Sales, color: '#722ed1' },
             { label: 'Cash in Hand', value: today.Cash_In_Hand, color: '#fa8c16' },
             { label: 'Difference', value: Math.abs(today.Difference || 0), color: difference === 0 ? '#52c41a' : '#ff4d4f' },
           ].map((s, i) => (
-            <Col xs={12} md={8} lg={4} key={i}>
-              <Card bodyStyle={{ padding: '14px 16px' }}
-                style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-                <Statistic
-                  title={<Text style={{ fontSize: 11, color: '#888' }}>{s.label}</Text>}
-                  value={s.value}
-                  formatter={v => formatCurrency(v)}
-                  valueStyle={{ color: s.color, fontSize: 16, fontWeight: 700 }}
-                />
-              </Card>
-            </Col>
+            <KPICard key={i} title={s.label} value={s.value} formatter={formatCurrency} color={s.color}
+              span={{ xs: 12, md: 8, lg: 4 }} animDelay={i * 40} />
           ))}
         </Row>
         </div>
@@ -126,10 +134,11 @@ export default function DayClosePage() {
       {/* History */}
       <div ref={historyRef}>
       <Card title={<Space><HistoryOutlined />Day Close History (Last 30 Days)</Space>}
-        style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+        className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }} columns={historyColumns} dataSource={history || []} rowKey="Close_ID"
-          size="small" pagination={{ pageSize: 15 }} />
+          size="middle" pagination={{ pageSize: 15 }} />
       </Card>
       </div>
 

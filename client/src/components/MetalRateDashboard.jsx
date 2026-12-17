@@ -1,21 +1,25 @@
 /**
- * MetalRateDashboard — Premium "wow" metal rate section
+ * MetalRateDashboard — Premium metal rate section, light theme.
  * Used at the top of DashboardPage.
  * Zero backend changes. Uses same useGoldRate hook.
  *
+ * Rewritten from a near-black/gold-on-black theme that was genuinely hard
+ * to read the rates on — this is light-surface throughout (white cards,
+ * dark ink numbers), with gold reserved for accents/icons/borders rather
+ * than carrying the actual rate text.
+ *
  * Features:
- * - Glassmorphism cards per metal (24K / 22K / 18K / Silver)
+ * - Clean white cards per metal (24K / 22K / 18K / Silver)
  * - Count-up animation on load
  * - Flash effect on rate change
  * - Trend indicator (▲▼)
  * - Sparkline mini-chart (visual only — uses rate as seed)
- * - Live marquee ticker
  * - Edit button (same modal, same API)
  * - Fully responsive (4 col → 2 col → 1 col)
  */
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Row, Col, Typography, Space, Button, Modal, Form, InputNumber, message, Tooltip, Tag, Grid } from 'antd';
-import { ReloadOutlined, EditOutlined, RiseOutlined, FallOutlined } from '@ant-design/icons';
+import React, { useState, useEffect, useRef } from 'react';
+import { Row, Col, Typography, Space, Button, Modal, Form, InputNumber, message, Tooltip, Grid, Alert } from 'antd';
+import { ReloadOutlined, EditOutlined, CloudDownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { useGoldRate } from '../hooks/useGoldRate';
 import { useAuthStore } from '../store/authStore';
@@ -66,16 +70,17 @@ function Sparkline({ rate, color }) {
   const ys = pts.map(p => H - ((p - min) / range) * (H - 4) - 2);
   const d  = xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x},${ys[i]}`).join(' ');
   const fill = `${d} L${W},${H} L0,${H} Z`;
+  const gid = `sg-${color.replace('#', '')}`;
 
   return (
-    <svg width={W} height={H} style={{ display: 'block', opacity: 0.7 }}>
+    <svg width={W} height={H} style={{ display: 'block' }}>
       <defs>
-        <linearGradient id={`sg-${color.replace('#','')}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.4" />
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.35" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path d={fill} fill={`url(#sg-${color.replace('#','')})`} />
+      <path d={fill} fill={`url(#${gid})`} />
       <path d={d} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -98,49 +103,42 @@ function MetalCard({ metal, onEdit, canEdit }) {
   const diff   = metal.rate && metal.prevRate ? metal.rate - metal.prevRate : 0;
   const isUp   = diff > 0;
   const isDown = diff < 0;
-  const isFlat = diff === 0;
 
   return (
     <div
       className="metal-rate-card"
       style={{
         position:     'relative',
-        background:   metal.glassBg,
-        border:       `1px solid ${metal.borderColor}`,
+        background:   '#fff',
+        border:       `1px solid ${isFlash ? metal.accent : 'var(--ink-100)'}`,
         borderRadius: 16,
-        padding:      '20px 22px',
+        padding:      '18px 20px',
         overflow:     'hidden',
         transition:   'all 0.3s cubic-bezier(.4,0,.2,1)',
         boxShadow:    isFlash
-          ? `0 0 30px ${metal.glow}, 0 4px 20px rgba(0,0,0,0.3)`
-          : `0 4px 20px rgba(0,0,0,0.25), 0 1px 4px rgba(0,0,0,0.15)`,
+          ? `0 0 0 3px ${metal.accent}22, var(--shadow-md)`
+          : 'var(--shadow-sm)',
         cursor:       canEdit ? 'pointer' : 'default',
       }}
       onClick={canEdit ? onEdit : undefined}
     >
-      {/* Background glow orb */}
-      <div style={{
-        position:     'absolute',
-        top:          -30,
-        right:        -20,
-        width:        100,
-        height:       100,
-        borderRadius: '50%',
-        background:   metal.orbColor,
-        filter:       'blur(35px)',
-        opacity:      0.25,
-        pointerEvents:'none',
-      }} />
+      {/* Top accent bar — carries the metal's identity without needing a dark surface */}
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: metal.gradient }} />
 
       {/* Top row: icon + label + trend badge */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-        <Space size={8}>
-          <span style={{ fontSize: 22 }}>{metal.icon}</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, marginTop: 4 }}>
+        <Space size={10}>
+          <div style={{
+            width: 36, height: 36, borderRadius: 10, flexShrink: 0,
+            background: metal.iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17,
+          }}>
+            {metal.icon}
+          </div>
           <div>
-            <Text style={{ color: metal.labelColor, fontSize: 11, fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', display: 'block' }}>
+            <Text style={{ color: 'var(--ink-900)', fontSize: 12.5, fontWeight: 700, letterSpacing: '0.3px', display: 'block' }}>
               {metal.purity}
             </Text>
-            <Text style={{ color: '#888', fontSize: 10 }}>{metal.name}</Text>
+            <Text style={{ color: 'var(--ink-500)', fontSize: 10.5 }}>{metal.name}</Text>
           </div>
         </Space>
 
@@ -148,31 +146,30 @@ function MetalCard({ metal, onEdit, canEdit }) {
           display:      'flex',
           alignItems:   'center',
           gap:          4,
-          background:   isUp ? 'rgba(74,222,128,0.12)' : isDown ? 'rgba(248,113,113,0.12)' : 'rgba(255,255,255,0.06)',
-          border:       `1px solid ${isUp ? 'rgba(74,222,128,0.3)' : isDown ? 'rgba(248,113,113,0.3)' : 'rgba(255,255,255,0.1)'}`,
+          background:   isUp ? 'var(--success-bg)' : isDown ? 'var(--danger-bg)' : 'var(--ink-100)',
           borderRadius: 20,
           padding:      '3px 8px',
           fontSize:     10,
           fontWeight:   700,
-          color:        isUp ? '#4ade80' : isDown ? '#f87171' : '#666',
+          color:        isUp ? 'var(--success)' : isDown ? 'var(--danger)' : 'var(--ink-500)',
         }}>
           {isUp ? '▲' : isDown ? '▼' : '—'}
           {diff !== 0 ? ` ₹${Math.abs(diff).toLocaleString('en-IN')}` : ' Stable'}
         </div>
       </div>
 
-      {/* Rate — large animated */}
-      <div style={{ marginBottom: 6 }}>
+      {/* Rate — large animated, dark ink for maximum readability */}
+      <div style={{ marginBottom: 8 }}>
         <Text style={{
-          fontSize:     'clamp(22px, 3vw, 28px)',
+          fontSize:     'clamp(22px, 3vw, 27px)',
           fontWeight:   800,
-          color:        isFlash ? (isUp ? '#4ade80' : '#f87171') : metal.rateColor,
+          color:        isFlash ? metal.accent : 'var(--ink-900)',
           letterSpacing:'-0.5px',
           transition:   'color 0.4s',
           display:      'block',
         }}>
           ₹{animatedRate.toLocaleString('en-IN')}
-          <span style={{ fontSize: 12, fontWeight: 500, color: '#666', marginLeft: 3 }}>/g</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-500)', marginLeft: 3 }}>/g</span>
         </Text>
       </div>
 
@@ -180,25 +177,13 @@ function MetalCard({ metal, onEdit, canEdit }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <div>
           {metal.prevRate > 0 && (
-            <Text style={{ color: '#555', fontSize: 10 }}>
+            <Text style={{ color: 'var(--ink-500)', fontSize: 10 }}>
               Prev: ₹{parseFloat(metal.prevRate).toLocaleString('en-IN')}
             </Text>
           )}
         </div>
-        <Sparkline rate={metal.rate} color={metal.sparkColor} />
+        <Sparkline rate={metal.rate} color={metal.accent} />
       </div>
-
-      {/* Flash overlay */}
-      {isFlash && (
-        <div style={{
-          position:     'absolute',
-          inset:        0,
-          borderRadius: 16,
-          background:   isUp ? 'rgba(74,222,128,0.06)' : 'rgba(248,113,113,0.06)',
-          animation:    'flashPulse 1.5s ease-out',
-          pointerEvents:'none',
-        }} />
-      )}
     </div>
   );
 }
@@ -207,75 +192,29 @@ function MetalCard({ metal, onEdit, canEdit }) {
 export default function MetalRateDashboard() {
   const { rates, loading, refetch, updatedAt, isBranchSpecific } = useGoldRate();
   const [modalOpen, setModalOpen] = useState(false);
+  const [fetchedInfo, setFetchedInfo] = useState(null);
   const [form] = Form.useForm();
   const { user } = useAuthStore();
   const screens  = useBreakpoint();
 
   const isMobile = !screens.sm;
-  const canEdit  = user?.permissions?.global_master || user?.permissions?.tenant_management;
+  // Must mirror the backend's own check (POST /api/gold-rate/set) exactly —
+  // that route deliberately allows sales/inventory/accounts staff to set
+  // the rate, not just admins, since rate changes happen many times a day
+  // at a real counter. This was only checking global_master/tenant_management,
+  // hiding the button from every billing/inventory staffer the backend
+  // already intended to let through.
+  const perms = user?.permissions || {};
+  const canEdit = perms.global_master || perms.tenant_management || perms.sales || perms.inventory || perms.accounts;
 
-  // Build metal configs
+  // Build metal configs — each carries one accent hue used consistently for
+  // its icon chip, top bar, trend/flash color and sparkline; the rate text
+  // itself always stays dark ink, never the accent, for readability.
   const metals = [
-    {
-      key:        'rate_24k',
-      purity:     '24K',
-      name:       'Pure Gold',
-      icon:       '🏅',
-      rate:       parseFloat(rates.rate_24k || 0),
-      prevRate:   0,
-      glassBg:    'linear-gradient(135deg, rgba(255,215,0,0.08) 0%, rgba(20,15,0,0.95) 100%)',
-      borderColor:'rgba(255,215,0,0.2)',
-      orbColor:   '#FFD700',
-      glow:       'rgba(255,215,0,0.4)',
-      labelColor: '#FFD700',
-      rateColor:  '#FFD700',
-      sparkColor: '#FFD700',
-    },
-    {
-      key:        'rate_22k',
-      purity:     '22K',
-      name:       'Standard Gold',
-      icon:       '✨',
-      rate:       parseFloat(rates.rate_22k || 0),
-      prevRate:   0,
-      glassBg:    'linear-gradient(135deg, rgba(255,165,0,0.08) 0%, rgba(20,10,0,0.95) 100%)',
-      borderColor:'rgba(255,165,0,0.2)',
-      orbColor:   '#FFA500',
-      glow:       'rgba(255,165,0,0.4)',
-      labelColor: '#FFA500',
-      rateColor:  '#FFA500',
-      sparkColor: '#FFA500',
-    },
-    {
-      key:        'rate_18k',
-      purity:     '18K',
-      name:       'Rose Gold',
-      icon:       '💍',
-      rate:       parseFloat(rates.rate_18k || 0),
-      prevRate:   0,
-      glassBg:    'linear-gradient(135deg, rgba(205,127,50,0.08) 0%, rgba(20,8,0,0.95) 100%)',
-      borderColor:'rgba(205,127,50,0.2)',
-      orbColor:   '#CD7F32',
-      glow:       'rgba(205,127,50,0.4)',
-      labelColor: '#CD7F32',
-      rateColor:  '#E8A87C',
-      sparkColor: '#CD7F32',
-    },
-    {
-      key:        'rate_silver',
-      purity:     'AG',
-      name:       'Silver',
-      icon:       '🥈',
-      rate:       parseFloat(rates.rate_silver || 0),
-      prevRate:   0,
-      glassBg:    'linear-gradient(135deg, rgba(192,192,192,0.08) 0%, rgba(10,10,15,0.95) 100%)',
-      borderColor:'rgba(192,192,192,0.2)',
-      orbColor:   '#C0C0C0',
-      glow:       'rgba(192,192,192,0.3)',
-      labelColor: '#C0C0C0',
-      rateColor:  '#D4D4D4',
-      sparkColor: '#C0C0C0',
-    },
+    { key: 'rate_24k',    purity: '24K', name: 'Pure Gold',     icon: '🏅', rate: parseFloat(rates.rate_24k || 0),    prevRate: 0, accent: '#3FC6E8', gradient: 'linear-gradient(90deg,#6FD4EE,#3FC6E8)', iconBg: 'rgba(63,198,232,.12)' },
+    { key: 'rate_22k',    purity: '22K', name: 'Standard Gold', icon: '✨', rate: parseFloat(rates.rate_22k || 0),    prevRate: 0, accent: '#C98A1E', gradient: 'linear-gradient(90deg,#E0A530,#C98A1E)', iconBg: 'rgba(201,138,30,.12)' },
+    { key: 'rate_18k',    purity: '18K', name: 'Rose Gold',     icon: '💍', rate: parseFloat(rates.rate_18k || 0),    prevRate: 0, accent: '#B57355', gradient: 'linear-gradient(90deg,#CD7F32,#B57355)', iconBg: 'rgba(205,127,50,.12)' },
+    { key: 'rate_silver', purity: 'AG',  name: 'Silver',        icon: '🥈', rate: parseFloat(rates.rate_silver || 0), prevRate: 0, accent: '#8A8A8A', gradient: 'linear-gradient(90deg,#B0B0B0,#8A8A8A)', iconBg: 'rgba(138,138,138,.12)' },
   ];
 
   const updateMutation = useMutation({
@@ -288,7 +227,25 @@ export default function MetalRateDashboard() {
     onError: () => message.error('Failed to update rate.'),
   });
 
+  // Optional convenience — pulls a reference rate from goodreturns.in and
+  // pre-fills the form below. It never saves anything itself; staff still
+  // review the numbers and press "Update & Broadcast" same as always.
+  const fetchExternalMutation = useMutation({
+    mutationFn: () => goldRateApi.getExternalLive(),
+    onSuccess: (res) => {
+      const d = res.data.data;
+      form.setFieldsValue({
+        rate_22k: d.rate_22k, rate_24k: d.rate_24k,
+        rate_18k: d.rate_18k, rate_silver: d.rate_silver,
+      });
+      setFetchedInfo(d);
+      message.success('Fetched from GoodReturns — review below and Update to apply.');
+    },
+    onError: (err) => message.error(err.response?.data?.message || 'Could not fetch live rate from GoodReturns.'),
+  });
+
   const handleEditClick = () => {
+    setFetchedInfo(null);
     form.setFieldsValue({
       rate_22k:    rates.rate_22k,
       rate_24k:    rates.rate_24k,
@@ -301,116 +258,67 @@ export default function MetalRateDashboard() {
   return (
     <>
       <style>{`
-        @keyframes flashPulse {
-          0%   { opacity: 1; }
-          100% { opacity: 0; }
-        }
-        @keyframes headerShimmer {
-          0%   { background-position: -200% center; }
-          100% { background-position: 200% center; }
-        }
         .metal-rate-card:hover {
-          transform: translateY(-3px) !important;
-          box-shadow: 0 8px 32px rgba(184,134,11,0.25), 0 2px 8px rgba(0,0,0,0.3) !important;
+          transform: translateY(-2px) !important;
+          box-shadow: var(--shadow-lg) !important;
         }
+        @keyframes metalLivePulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
       `}</style>
 
-      {/* Hero header */}
+      {/* Header strip — light surface, gold used only as a thin accent */}
       <div style={{
-        background:    'linear-gradient(135deg, #0d0d0d 0%, #1a1200 40%, #0d0800 70%, #0d0d0d 100%)',
+        background:    'linear-gradient(135deg, var(--gold-pale), #fff)',
         borderRadius:  14,
-        padding:       isMobile ? '18px 16px 14px' : '20px 24px 16px',
+        padding:       isMobile ? '14px 16px' : '16px 22px',
         marginBottom:  16,
-        position:      'relative',
-        overflow:      'hidden',
-        border:        '1px solid rgba(184,134,11,0.2)',
+        border:        '1px solid rgba(63,198,232,.18)',
       }}>
-        {/* Background shimmer line */}
-        <div style={{
-          position:         'absolute',
-          top:              0,
-          left:             0,
-          right:            0,
-          height:           1,
-          background:       'linear-gradient(90deg, transparent, #B8860B, #FFD700, #B8860B, transparent)',
-          backgroundSize:   '200% 100%',
-          animation:        'headerShimmer 3s linear infinite',
-        }} />
-
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          {/* Title */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-              <span style={{ fontSize: isMobile ? 18 : 22 }}>💎</span>
-              <Title level={isMobile ? 5 : 4} style={{
-                margin:       0,
-                color:        'transparent',
-                background:   'linear-gradient(90deg, #FFD700, #FFA500, #FFD700)',
-                backgroundClip:'text',
-                WebkitBackgroundClip:'text',
-                fontWeight:   800,
-                letterSpacing:isMobile ? '1px' : '2px',
-                fontSize:     isMobile ? 14 : undefined,
-              }}>
-                TODAY'S LIVE METAL RATES
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 2 }}>
+              <span style={{ fontSize: isMobile ? 17 : 19 }}>💎</span>
+              <Title level={isMobile ? 5 : 4} style={{ margin: 0, color: 'var(--ink-900)', fontWeight: 800, letterSpacing: '0.3px', fontSize: isMobile ? 14 : undefined }}>
+                Today's Live Metal Rates
               </Title>
             </div>
-            <Text style={{ color: '#555', fontSize: 11 }}>
+            <Text style={{ color: 'var(--ink-500)', fontSize: 11.5 }}>
               {updatedAt
                 ? `Last updated ${dayjs(updatedAt).format('hh:mm A')} · ${dayjs(updatedAt).fromNow()}`
                 : 'Loading latest rates...'}
               {updatedAt && (
-                <span style={{ marginLeft: 8, color: isBranchSpecific ? '#B8860B' : '#888', fontWeight: 600 }}>
+                <span style={{ marginLeft: 8, color: isBranchSpecific ? 'var(--gold)' : 'var(--ink-500)', fontWeight: 600 }}>
                   {isBranchSpecific ? '· This branch\'s own rate' : '· Tenant-wide default'}
                 </span>
               )}
             </Text>
           </div>
 
-          {/* Actions */}
           <Space size={8}>
             <div style={{
-              background:   'rgba(255,255,255,0.04)',
-              border:       '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 8,
-              padding:      '4px 10px',
-              display:      'flex',
-              alignItems:   'center',
-              gap:          6,
+              background: '#fff', border: '1px solid var(--ink-100)', borderRadius: 8,
+              padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6,
             }}>
               <div style={{
-                width:        6, height: 6,
-                borderRadius: '50%',
-                background:   loading ? '#666' : '#4ade80',
-                boxShadow:    loading ? 'none' : '0 0 6px #4ade80',
-                animation:    loading ? 'none' : 'pulse 2s infinite',
+                width: 6, height: 6, borderRadius: '50%',
+                background: loading ? 'var(--ink-300)' : 'var(--success)',
+                animation: loading ? 'none' : 'metalLivePulse 2s infinite',
               }} />
-              <Text style={{ color: loading ? '#555' : '#4ade80', fontSize: 10, fontWeight: 600 }}>
-                {loading ? 'UPDATING...' : 'LIVE'}
+              <Text style={{ color: loading ? 'var(--ink-500)' : 'var(--success)', fontSize: 10, fontWeight: 700 }}>
+                {loading ? 'UPDATING…' : 'LIVE'}
               </Text>
             </div>
             <Tooltip title="Refresh rates">
               <Button
-                type="text"
-                icon={<ReloadOutlined spin={loading} style={{ color: '#B8860B' }} />}
-                onClick={refetch}
-                size="small"
-                style={{ color: '#B8860B', border: '1px solid rgba(184,134,11,0.3)', borderRadius: 8 }}
+                type="text" icon={<ReloadOutlined spin={loading} />}
+                onClick={refetch} size="small"
+                style={{ color: 'var(--gold)', border: '1px solid rgba(63,198,232,.3)', borderRadius: 8, background: '#fff' }}
               />
             </Tooltip>
             {canEdit && (
               <Tooltip title="Update today's rates">
                 <Button
-                  size="small"
-                  icon={<EditOutlined />}
-                  onClick={handleEditClick}
-                  style={{
-                    background:   '#B8860B',
-                    border:       'none',
-                    color:        '#fff',
-                    borderRadius: 8,
-                    fontWeight:   600,
-                  }}
+                  size="small" icon={<EditOutlined />} onClick={handleEditClick}
+                  style={{ background: 'var(--gold)', border: 'none', color: '#fff', borderRadius: 8, fontWeight: 600 }}
                 >
                   {!isMobile && 'Update Rates'}
                 </Button>
@@ -424,29 +332,42 @@ export default function MetalRateDashboard() {
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         {metals.map((m) => (
           <Col key={m.key} xs={12} sm={12} md={6}>
-            <MetalCard
-              metal={m}
-              onEdit={handleEditClick}
-              canEdit={canEdit}
-            />
+            <MetalCard metal={m} onEdit={handleEditClick} canEdit={canEdit} />
           </Col>
         ))}
       </Row>
 
       {/* EDIT MODAL — functionality UNCHANGED */}
       <Modal
-        title={
-          <Space>
-            <span style={{ fontSize: 18 }}>💰</span>
-            <span style={{ fontWeight: 700 }}>Set Today's Metal Rates</span>
-          </Space>
-        }
+        title={<Space><span style={{ fontSize: 18 }}>💰</span><span style={{ fontWeight: 700 }}>Set Today's Metal Rates</span></Space>}
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         footer={null}
         width={440}
         styles={{ body: { paddingTop: 16 } }}
       >
+        <Button
+          block icon={<CloudDownloadOutlined />}
+          loading={fetchExternalMutation.isPending}
+          onClick={() => fetchExternalMutation.mutate()}
+          style={{ marginBottom: 14, borderColor: 'var(--gold)', color: 'var(--gold)', fontWeight: 600 }}
+        >
+          Fetch from GoodReturns
+        </Button>
+
+        {fetchedInfo && (
+          <Alert
+            type={fetchedInfo.is_national_fallback ? 'warning' : 'success'}
+            showIcon
+            style={{ marginBottom: 14, fontSize: 12 }}
+            message={
+              fetchedInfo.is_national_fallback
+                ? `Your city isn't on GoodReturns — showing the national rate (as of ${fetchedInfo.source_date}).`
+                : `${fetchedInfo.city_used} rate as of ${fetchedInfo.source_date}.`
+            }
+          />
+        )}
+
         <Form form={form} layout="vertical" onFinish={(v) => updateMutation.mutate(v)}>
           <Form.Item name="rate_22k" label="22K Gold Rate (₹/g)" rules={[{ required: true }]}>
             <InputNumber style={{ width: '100%' }} size="large" min={1000} step={10} prefix="₹" />
@@ -461,12 +382,9 @@ export default function MetalRateDashboard() {
             <InputNumber style={{ width: '100%' }} size="large" min={10} step={1} prefix="₹" />
           </Form.Item>
           <Button
-            type="primary"
-            htmlType="submit"
-            block
-            size="large"
+            type="primary" htmlType="submit" block size="large"
             loading={updateMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700, height: 46 }}
+            style={{ background: 'var(--gold)', borderColor: 'var(--gold)', fontWeight: 700, height: 46 }}
           >
             Update & Broadcast to All Displays
           </Button>

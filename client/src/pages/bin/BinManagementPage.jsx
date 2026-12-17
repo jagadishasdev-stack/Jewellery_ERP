@@ -7,7 +7,7 @@ import React, { useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Tabs, Table, Button, Input, Select, Tag, Space, Card, Row, Col,
-  Statistic, Modal, Form, InputNumber, DatePicker, message, Popconfirm,
+  Modal, Form, InputNumber, DatePicker, message, Popconfirm,
   Drawer, Descriptions, Badge, Typography, Tooltip, Alert, Steps,
 } from 'antd';
 import {
@@ -19,8 +19,11 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { binApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import { useModules } from '../../hooks/useModules';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
+import { useAuthStore } from '../../store/authStore';
+import { printSalesReturnReceipt, printOrderCancellationReceipt } from '../../utils/thermalReceipt';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -41,7 +44,7 @@ const STATUS_COLOR = {
 
 // ── Voucher ID badge ─────────────────────────────────────────────────────────
 const VoucherBadge = ({ id }) => (
-  <Text code style={{ fontSize: 11, color: '#B8860B', fontWeight: 700 }}>{id}</Text>
+  <Text code style={{ fontSize: 11, color: '#3FC6E8', fontWeight: 700 }}>{id}</Text>
 );
 
 // ── Dashboard summary cards ───────────────────────────────────────────────────
@@ -60,26 +63,16 @@ function BinDashboard({ enabled }) {
   const pg = data?.pure_gold    || {};
 
   const cards = [
-    { key: 'bin_purchase',     title: 'Purchase Bin', icon: '📦', total: p.total, sub: `${p.pending} pending · ${p.stocked} stocked`, color: '#B8860B' },
+    { key: 'bin_purchase',     title: 'Purchase Bin', icon: '📦', total: p.total, sub: `${p.pending} pending · ${p.stocked} stocked`, color: '#3FC6E8' },
     { key: 'bin_sales_return', title: 'Sales Return', icon: '↩️', total: sr.total, sub: `${sr.pending} received · ${sr.stocked} stocked`, color: '#1890ff' },
     { key: 'bin_orders',       title: 'Order Bin',    icon: '📋', total: o.total,  sub: `${o.pending} pending · ${o.ready} ready`, color: '#722ed1' },
     { key: 'bin_pure_gold',    title: 'Pure Gold',    icon: '🥇', total: pg.total, sub: `${fmtW(pg.holding_weight)} holding`, color: '#52c41a' },
   ].filter(c => enabled[c.key]);
   return (
-    <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+    <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
       {cards.map((c, i) => (
-        <Col xs={12} sm={6} key={i}>
-          <Card className="kpi-card" bodyStyle={{ padding: '14px 16px' }}
-            style={{ borderRadius: 10, borderTop: `3px solid ${c.color}`, boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <Text style={{ fontSize: 11, color: '#888' }}>{c.icon} {c.title}</Text>
-                <div style={{ fontSize: 22, fontWeight: 800, color: c.color }}>{c.total || 0}</div>
-                <Text style={{ fontSize: 11, color: '#aaa' }}>{c.sub}</Text>
-              </div>
-            </div>
-          </Card>
-        </Col>
+        <KPICard key={c.key} title={`${c.icon} ${c.title}`} value={parseInt(c.total || 0)} color={c.color}
+          secondary={c.sub} span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={i * 40} />
       ))}
     </Row>
   );
@@ -104,22 +97,23 @@ function VoucherSearch() {
   };
 
   return (
-    <Card className="erp-card" style={{ marginBottom: 16 }} bodyStyle={{ padding: '14px 16px' }}>
+    <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 20, borderRadius: 12 }} bodyStyle={{ padding: 16 }}>
       <Space.Compact style={{ width: '100%', maxWidth: 480 }}>
         <Input
-          prefix={<SearchOutlined style={{ color: '#B8860B' }} />}
+          size="large"
+          prefix={<SearchOutlined style={{ color: '#3FC6E8' }} />}
           placeholder="Search by Voucher ID  e.g. PUR-20260709-00001"
           value={q}
           onChange={e => setQ(e.target.value.toUpperCase())}
           onPressEnter={search}
           style={{ fontFamily: 'monospace' }}
         />
-        <Button type="primary" loading={loading} onClick={search}
-          style={{ background: '#B8860B', border: 'none' }}>Search</Button>
+        <Button type="primary" size="large" loading={loading} onClick={search}
+          style={{ background: '#3FC6E8', border: 'none' }}>Search</Button>
       </Space.Compact>
 
       {result && (
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 16 }}>
           <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
             <Descriptions.Item label="Voucher ID"><VoucherBadge id={result.voucher?.Voucher_ID} /></Descriptions.Item>
             <Descriptions.Item label="Type"><Tag>{result.voucher?.Voucher_Type}</Tag></Descriptions.Item>
@@ -219,16 +213,18 @@ function PurchaseBinTab() {
         <Select value={filter.status} onChange={v => setFilter(f => ({ ...f, status: v, page: 1 }))} style={{ width: 150 }}
           options={[{ value: '', label: 'All Status' }, ...['Pending','Inspected','Approved','Moved_To_Stock','Rejected'].map(s => ({ value: s, label: s }))]} />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditRow(null); form.resetFields(); setModalOpen(true); }}
-          style={{ background: '#B8860B', border: 'none' }}>Add Purchase</Button>
+          style={{ background: '#3FC6E8', border: 'none' }}>Add Purchase</Button>
         <Button icon={<ReloadOutlined />} onClick={() => qc.invalidateQueries(['bin-purchase'])} />
       </Space>
 
-      <div className="table-responsive">
-        <Table className="erp-table" columns={columns} dataSource={data?.items || []} rowKey="Bin_ID"
-          loading={isLoading} size="small" scroll={{ x: 900 }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          columns={columns} dataSource={data?.items || []} rowKey="Bin_ID"
+          loading={isLoading} size="middle" scroll={{ x: 900 }}
           pagination={{ total: data?.total, pageSize: 50, current: filter.page,
             onChange: p => setFilter(f => ({ ...f, page: p })), showTotal: t => `${t} entries` }} />
-      </div>
+      </Card>
 
       {/* Add/Edit Modal */}
       <Modal title={editRow ? `Edit — ${editRow.Voucher_ID}` : '📦 New Purchase Bin Entry'}
@@ -308,7 +304,7 @@ function PurchaseBinTab() {
             </Col>
           </Row>
           <Button type="primary" htmlType="submit" block size="large" loading={saveMut.isPending}
-            style={{ background: '#B8860B', border: 'none', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', border: 'none', fontWeight: 700 }}>
             {editRow ? 'Update Entry' : 'Create Purchase Bin Entry'}
           </Button>
         </Form>
@@ -341,6 +337,8 @@ function PurchaseBinTab() {
 function SalesReturnBinTab() {
   const qc = useQueryClient();
   const { metalTypes } = useMetalTypes();
+  const { user } = useAuthStore();
+  const tenant = { Company_Name: user?.companyName, GST_No: user?.gstNo, Phone: user?.phone, Address: user?.address, City: user?.city, Logo_URL: user?.logoUrl };
   const [filter, setFilter] = useState({ status: '', search: '', page: 1 });
   const [modalOpen, setModalOpen] = useState(false);
   const [editRow, setEditRow] = useState(null);
@@ -348,17 +346,70 @@ function SalesReturnBinTab() {
   const [moveForm] = Form.useForm();
   const [form] = Form.useForm();
 
+  // ── Original-invoice lookup — optional. Picking a real item here is what
+  // lets the refund actually reverse the right revenue/GST; the fields
+  // below stay freely editable for a genuinely untraceable walk-in return,
+  // exactly like before this was added.
+  const [invoiceInput, setInvoiceInput] = useState('');
+  const [lookupResult, setLookupResult] = useState(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+
+  // Customer_Name/Mobile are set once, straight from the lookup response,
+  // at the call sites below — never read back off `lookupResult` state
+  // here, which would still be stale (pre-update) the moment this runs
+  // synchronously right after the single-item auto-select.
+  const applyItemToForm = (item) => {
+    if (!item) return;
+    form.setFieldsValue({
+      Original_Ornament_ID: item.Ornament_ID,
+      Item_Category: item.Type_Name || undefined,
+      Metal_Type: item.Metal_Type || undefined,
+      Purity: item.Purity_Code || undefined,
+      Gross_Weight: item.Gross_Weight ? parseFloat(item.Gross_Weight) : undefined,
+      Refund_Amount: parseFloat(item.Total_Line_Price || 0) || undefined,
+    });
+  };
+
+  const runInvoiceLookup = async () => {
+    if (!invoiceInput.trim()) return;
+    setLookupLoading(true);
+    setLookupResult(null);
+    form.setFieldsValue({ Original_Ornament_ID: undefined });
+    try {
+      const res = await binApi.lookupSalesReturn(invoiceInput.trim());
+      const resData = res.data.data;
+      setLookupResult(resData);
+      form.setFieldsValue({ Customer_Name: resData.Customer_Name, Customer_Mobile: resData.Customer_Mobile });
+      if (resData.items.length === 1) applyItemToForm(resData.items[0]);
+    } catch (err) {
+      message.error(err.response?.data?.message || 'Invoice not found.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const onPickOrnament = (ornamentId) => {
+    applyItemToForm((lookupResult?.items || []).find((i) => i.Ornament_ID === ornamentId));
+  };
+
   const { data, isLoading } = useQuery({
     queryKey: ['bin-sales-return', filter],
     queryFn: () => binApi.getSalesReturn(filter).then(r => r.data.data),
   });
 
   const saveMut = useMutation({
-    mutationFn: d => editRow ? binApi.updateSalesReturn(editRow.Return_ID, d) : binApi.createSalesReturn(d),
+    mutationFn: d => editRow ? binApi.updateSalesReturn(editRow.Return_ID, d) : binApi.createSalesReturn({ ...d, Original_Invoice_Number: invoiceInput.trim() || d.Original_Invoice_Number }),
     onSuccess: (res) => {
-      message.success(editRow ? 'Updated.' : `Return logged. Voucher: ${res.data.data?.Voucher_ID}`);
+      const row = res.data.data;
+      message.success(editRow ? 'Updated.' : `Return logged. Voucher: ${row?.Voucher_ID}`);
       qc.invalidateQueries(['bin-sales-return']); qc.invalidateQueries(['bin-dashboard']);
+      if (!editRow && row) {
+        printSalesReturnReceipt(row, tenant).then((printResult) => {
+          if (!printResult?.success) message.warning(`Return ${row.Voucher_ID} saved, but the receipt failed to print.`);
+        });
+      }
       setModalOpen(false); form.resetFields(); setEditRow(null);
+      setInvoiceInput(''); setLookupResult(null);
     },
     onError: e => message.error(e.response?.data?.message || 'Failed.'),
   });
@@ -382,12 +433,19 @@ function SalesReturnBinTab() {
     { title: 'Invoice',     dataIndex: 'Original_Invoice_Number', width: 120, render: v => <Text code style={{ fontSize: 11 }}>{v || '-'}</Text> },
     { title: 'Reason',      dataIndex: 'Return_Reason',           width: 90 },
     { title: 'Gross Wt',    dataIndex: 'Gross_Weight',            width: 90,  render: v => fmtW(v) },
+    { title: 'Refund',      dataIndex: 'Refund_Amount',           width: 100, render: v => v > 0 ? fmt(v) : '-' },
     { title: 'Inspection',  dataIndex: 'Inspection_Status',       width: 100, render: v => <Tag color={v==='Passed'?'green':v==='Failed'?'red':'orange'}>{v}</Tag> },
     { title: 'Status',      dataIndex: 'Status',                  width: 130, render: v => <Tag color={STATUS_COLOR[v]}>{v}</Tag> },
     {
-      title: 'Actions', width: 130, render: (_, r) => (
+      title: 'Actions', width: 170, render: (_, r) => (
         <Space size={4}>
           <Tooltip title="Edit"><Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
+          <Tooltip title="Print return receipt">
+            <Button size="small" icon={<PrinterOutlined />}
+              onClick={() => printSalesReturnReceipt(r, tenant).then((res) => {
+                if (!res?.success) message.warning('Receipt failed to print — check the printer.');
+              })} />
+          </Tooltip>
           {r.Status !== 'Moved_To_Stock' && (
             <Tooltip title="Re-stock">
               <Button size="small" type="primary" icon={<ArrowRightOutlined />}
@@ -408,33 +466,68 @@ function SalesReturnBinTab() {
           onChange={e => !e.target.value && setFilter(f => ({ ...f, search: '' }))} />
         <Select value={filter.status} onChange={v => setFilter(f => ({ ...f, status: v, page: 1 }))} style={{ width: 160 }}
           options={[{ value: '', label: 'All Status' }, ...['Received','Inspected','Barcode_Generated','Moved_To_Stock','Refunded','Exchanged'].map(s => ({ value: s, label: s }))]} />
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditRow(null); form.resetFields(); setModalOpen(true); }}
-          style={{ background: '#B8860B', border: 'none' }}>Log Return</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditRow(null); form.resetFields(); setInvoiceInput(''); setLookupResult(null); setModalOpen(true); }}
+          style={{ background: '#3FC6E8', border: 'none' }}>Log Return</Button>
         <Button icon={<ReloadOutlined />} onClick={() => qc.invalidateQueries(['bin-sales-return'])} />
       </Space>
 
-      <div className="table-responsive">
-        <Table className="erp-table" columns={columns} dataSource={data?.items || []} rowKey="Return_ID"
-          loading={isLoading} size="small" scroll={{ x: 900 }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          columns={columns} dataSource={data?.items || []} rowKey="Return_ID"
+          loading={isLoading} size="middle" scroll={{ x: 900 }}
           pagination={{ total: data?.total, pageSize: 50, current: filter.page,
             onChange: p => setFilter(f => ({ ...f, page: p })), showTotal: t => `${t} entries` }} />
-      </div>
+      </Card>
 
       <Modal title={editRow ? `Edit Return — ${editRow.Voucher_ID}` : '↩️ Log Sales Return'}
-        open={modalOpen} onCancel={() => { setModalOpen(false); setEditRow(null); form.resetFields(); }}
+        open={modalOpen} onCancel={() => { setModalOpen(false); setEditRow(null); form.resetFields(); setInvoiceInput(''); setLookupResult(null); }}
         footer={null} width={600} destroyOnClose>
         <Form form={form} layout="vertical" onFinish={saveMut.mutate} style={{ marginTop: 12 }}>
+          {!editRow && (
+            <>
+              <Form.Item label="Original Sale Invoice Number (optional — look it up if you know it)">
+                <Space.Compact style={{ width: '100%' }}>
+                  <Input placeholder="e.g. INV-DLJ-20260801-0012" value={invoiceInput}
+                    onChange={(e) => setInvoiceInput(e.target.value)} onPressEnter={runInvoiceLookup} />
+                  <Button loading={lookupLoading} onClick={runInvoiceLookup}>Find</Button>
+                </Space.Compact>
+              </Form.Item>
+              <Form.Item name="Original_Ornament_ID" hidden><Input /></Form.Item>
+              {lookupResult && (
+                <Card size="small" style={{ marginBottom: 16, background: '#fafafa' }}>
+                  <Text style={{ fontSize: 12, color: '#888' }}>
+                    Sold {dayjs(lookupResult.Sale_Date).format('DD-MMM-YYYY')} to {lookupResult.Customer_Name || 'Walk-in'}
+                  </Text>
+                  {lookupResult.items.length > 0 ? (
+                    <Select style={{ width: '100%', marginTop: 8 }} placeholder="Which item is being returned?"
+                      value={form.getFieldValue('Original_Ornament_ID')} onChange={onPickOrnament}>
+                      {lookupResult.items.map((i) => (
+                        <Option key={i.Ornament_ID} value={i.Ornament_ID}>
+                          {i.Article_Number} — {i.Type_Name || 'Item'} — {fmt(i.Total_Line_Price)}
+                        </Option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <div style={{ marginTop: 8 }}><Text type="secondary">Nothing left on this invoice to return.</Text></div>
+                  )}
+                </Card>
+              )}
+            </>
+          )}
           <Row gutter={[12, 0]}>
             <Col xs={24} sm={12}>
-              <Form.Item name="Return_Date" label="Return Date" rules={[{ required: true }]}>
+              <Form.Item name="Return_Date" label="Return Date" rules={[{ required: true }]} initialValue={dayjs()}>
                 <DatePicker style={{ width: '100%' }} format="DD-MMM-YYYY" />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={12}>
-              <Form.Item name="Original_Invoice_Number" label="Original Invoice No">
-                <Input placeholder="e.g. INV-2026-00123" />
-              </Form.Item>
-            </Col>
+            {editRow && (
+              <Col xs={24} sm={12}>
+                <Form.Item name="Original_Invoice_Number" label="Original Invoice No">
+                  <Input disabled />
+                </Form.Item>
+              </Col>
+            )}
             <Col xs={24} sm={12}>
               <Form.Item name="Customer_Name" label="Customer Name" rules={[{ required: true }]}>
                 <Input />
@@ -475,6 +568,16 @@ function SalesReturnBinTab() {
                 <Select options={['Pending','Passed','Failed'].map(s => ({ value: s, label: s }))} />
               </Form.Item>
             </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="Refund_Mode" label="Refund Mode" initialValue="Cash">
+                <Select options={['Cash','UPI','Bank Transfer','Cheque','Credit Note'].map(s => ({ value: s, label: s }))} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="Refund_Amount" label="Refund Amount (₹)">
+                <InputNumber style={{ width: '100%' }} min={0} prefix="₹" />
+              </Form.Item>
+            </Col>
             <Col xs={24}>
               <Form.Item name="Return_Notes" label="Notes">
                 <Input.TextArea rows={2} />
@@ -482,7 +585,7 @@ function SalesReturnBinTab() {
             </Col>
           </Row>
           <Button type="primary" htmlType="submit" block size="large" loading={saveMut.isPending}
-            style={{ background: '#B8860B', border: 'none', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', border: 'none', fontWeight: 700 }}>
             {editRow ? 'Update Return' : 'Log Return Entry'}
           </Button>
         </Form>
@@ -514,10 +617,14 @@ function SalesReturnBinTab() {
 function OrderBinTab() {
   const qc = useQueryClient();
   const { metalTypes } = useMetalTypes();
+  const { user } = useAuthStore();
+  const tenant = { Company_Name: user?.companyName, GST_No: user?.gstNo, Phone: user?.phone, Address: user?.address, City: user?.city, Logo_URL: user?.logoUrl };
   const [filter, setFilter] = useState({ status: '', order_type: '', search: '', page: 1 });
   const [modalOpen, setModalOpen] = useState(false);
   const [editRow, setEditRow] = useState(null);
   const [form] = Form.useForm();
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelForm] = Form.useForm();
 
   const { data, isLoading } = useQuery({
     queryKey: ['bin-orders', filter],
@@ -556,6 +663,22 @@ function OrderBinTab() {
     onError: (e) => message.error(e.response?.data?.message || 'Failed to link purchase.'),
   });
 
+  // Cancelling an order that collected an advance — picking "Cancelled" on
+  // one of these opens this modal instead of firing statusMut directly, so
+  // the refund (mode, amount, any cancellation fee kept back) is actually
+  // recorded against the ledger rather than just flipping a status label.
+  const cancelMut = useMutation({
+    mutationFn: ({ id, data }) => binApi.cancelOrder(id, data),
+    onSuccess: (res) => {
+      message.success(res.data.message || 'Order cancelled.');
+      qc.invalidateQueries(['bin-orders']); qc.invalidateQueries(['bin-dashboard']);
+      const printRow = { ...cancelTarget, ...res.data.data, Refund_Mode: cancelForm.getFieldValue('Refund_Mode') };
+      printOrderCancellationReceipt(printRow, tenant).catch(() => {});
+      setCancelTarget(null); cancelForm.resetFields();
+    },
+    onError: (e) => message.error(e.response?.data?.message || 'Failed to cancel order.'),
+  });
+
   const openEdit = (row) => {
     setEditRow(row);
     form.setFieldsValue({ ...row, Order_Date: dayjs(row.Order_Date), Due_Date: row.Due_Date ? dayjs(row.Due_Date) : null });
@@ -575,7 +698,15 @@ function OrderBinTab() {
     { title: 'Status',     dataIndex: 'Status',      width: 130,
       render: (v, r) => (
         <Select size="small" value={v} style={{ width: 130 }}
-          onChange={s => s === 'Ready' ? markReadyMut.mutate(r.Order_ID) : statusMut.mutate({ id: r.Order_ID, status: s })}
+          onChange={s => {
+            if (s === 'Ready') return markReadyMut.mutate(r.Order_ID);
+            if (s === 'Cancelled' && parseFloat(r.Advance_Amount || 0) > 0) {
+              setCancelTarget(r);
+              cancelForm.setFieldsValue({ Refund_Amount: parseFloat(r.Advance_Amount || 0), Cancellation_Fee: 0, Refund_Mode: r.Payment_Mode || 'Cash' });
+              return;
+            }
+            statusMut.mutate({ id: r.Order_ID, status: s });
+          }}
           options={ORDER_STATUS.map(s => ({ value: s, label: <Tag color={STATUS_COLOR[s]}>{s}</Tag> }))} />
       ),
     },
@@ -588,7 +719,7 @@ function OrderBinTab() {
           </Tooltip>
           <Tooltip title={r.Related_Purchase_ID ? `Linked to Purchase #${r.Related_Purchase_ID}` : 'Link a procurement Purchase to this order'}>
             <Button size="small" icon={<LinkOutlined />} type={r.Related_Purchase_ID ? 'primary' : 'default'}
-              style={r.Related_Purchase_ID ? { background: '#B8860B', borderColor: '#B8860B' } : undefined}
+              style={r.Related_Purchase_ID ? { background: '#3FC6E8', borderColor: '#3FC6E8' } : undefined}
               onClick={() => setLinkPurchaseTarget(r)} />
           </Tooltip>
         </Space>
@@ -607,16 +738,18 @@ function OrderBinTab() {
         <Select value={filter.order_type} onChange={v => setFilter(f => ({ ...f, order_type: v, page: 1 }))} style={{ width: 130 }}
           options={[{ value: '', label: 'All Types' }, ...['Customer','Karigar','Supplier'].map(s => ({ value: s, label: s }))]} />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditRow(null); form.resetFields(); setModalOpen(true); }}
-          style={{ background: '#B8860B', border: 'none' }}>New Order</Button>
+          style={{ background: '#3FC6E8', border: 'none' }}>New Order</Button>
         <Button icon={<ReloadOutlined />} onClick={() => qc.invalidateQueries(['bin-orders'])} />
       </Space>
 
-      <div className="table-responsive">
-        <Table className="erp-table" columns={columns} dataSource={data?.items || []} rowKey="Order_ID"
-          loading={isLoading} size="small" scroll={{ x: 950 }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          columns={columns} dataSource={data?.items || []} rowKey="Order_ID"
+          loading={isLoading} size="middle" scroll={{ x: 950 }}
           pagination={{ total: data?.total, pageSize: 50, current: filter.page,
             onChange: p => setFilter(f => ({ ...f, page: p })), showTotal: t => `${t} orders` }} />
-      </div>
+      </Card>
 
       <Modal title={editRow ? `Edit Order — ${editRow.Voucher_ID}` : '📋 Create New Order'}
         open={modalOpen} onCancel={() => { setModalOpen(false); setEditRow(null); form.resetFields(); }}
@@ -690,7 +823,7 @@ function OrderBinTab() {
             </Col>
           </Row>
           <Button type="primary" htmlType="submit" block size="large" loading={saveMut.isPending}
-            style={{ background: '#B8860B', border: 'none', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', border: 'none', fontWeight: 700 }}>
             {editRow ? 'Update Order' : 'Create Order'}
           </Button>
         </Form>
@@ -706,8 +839,48 @@ function OrderBinTab() {
             initialValue={linkPurchaseTarget?.Related_Purchase_ID}>
             <InputNumber style={{ width: '100%' }} min={1} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={linkPurchaseMut.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={linkPurchaseMut.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Link
+          </Button>
+        </Form>
+      </Modal>
+
+      <Modal title={`❌ Cancel Order — ${cancelTarget?.Voucher_ID || ''}`}
+        open={!!cancelTarget} onCancel={() => { setCancelTarget(null); cancelForm.resetFields(); }} footer={null} destroyOnClose width={480}>
+        <Alert
+          type="warning" showIcon style={{ marginBottom: 16 }}
+          message={`This order collected an advance of ${fmt(cancelTarget?.Advance_Amount || 0)}.`}
+          description="Cancelling it reverses that liability on the books and records a real refund — it won't just sit there uncollected."
+        />
+        <Form form={cancelForm} layout="vertical" onFinish={(v) => cancelMut.mutate({ id: cancelTarget.Order_ID, data: v })}>
+          <Row gutter={12}>
+            <Col xs={12}>
+              <Form.Item name="Cancellation_Fee" label="Cancellation Fee Kept Back (₹)">
+                <InputNumber style={{ width: '100%' }} min={0} max={cancelTarget?.Advance_Amount || 0} prefix="₹"
+                  onChange={(fee) => {
+                    const advance = parseFloat(cancelTarget?.Advance_Amount || 0);
+                    cancelForm.setFieldsValue({ Refund_Amount: Math.max(0, advance - (parseFloat(fee) || 0)) });
+                  }} />
+              </Form.Item>
+            </Col>
+            <Col xs={12}>
+              <Form.Item name="Refund_Amount" label="Refund Amount (₹)" rules={[{ required: true }]}>
+                <InputNumber style={{ width: '100%' }} min={0} max={cancelTarget?.Advance_Amount || 0} prefix="₹" />
+              </Form.Item>
+            </Col>
+            <Col xs={24}>
+              <Form.Item name="Refund_Mode" label="Refund Mode" rules={[{ required: true }]}>
+                <Select options={['Cash','UPI','NEFT','Card','Cheque'].map(s => ({ value: s, label: s }))} />
+              </Form.Item>
+            </Col>
+            <Col xs={24}>
+              <Form.Item name="Remarks" label="Reason for Cancellation">
+                <Input.TextArea rows={2} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Button type="primary" danger htmlType="submit" block size="large" loading={cancelMut.isPending}>
+            Cancel Order & Record Refund
           </Button>
         </Form>
       </Modal>
@@ -768,7 +941,7 @@ function PureGoldBinTab() {
         <Select size="small" value={v} style={{ width: 140 }}
           onChange={m => disposeMut.mutate({ id: r.Gold_ID, method: m })}
           options={[
-            { value: 'Holding', label: <Tag color="gold">Holding</Tag> },
+            { value: 'Holding', label: <Tag color="purple">Holding</Tag> },
             { value: 'Manufacturing', label: 'For Manufacturing' },
             { value: 'Direct_Sale', label: 'Direct Sale' },
             { value: 'Transfer', label: 'Transfer' },
@@ -786,27 +959,13 @@ function PureGoldBinTab() {
   return (
     <>
       {/* Holdings summary */}
-      <Row gutter={[10, 10]} style={{ marginBottom: 12 }}>
-        <Col xs={12} sm={6}>
-          <Card bodyStyle={{ padding: '10px 14px' }} style={{ borderRadius: 10, borderTop: '3px solid #FFD700' }}>
-            <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Total Pieces</Text>}
-              value={parseInt(s.count || 0)} valueStyle={{ color: '#FFD700', fontSize: 20, fontWeight: 700 }} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card bodyStyle={{ padding: '10px 14px' }} style={{ borderRadius: 10, borderTop: '3px solid #52c41a' }}>
-            <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Holding Weight</Text>}
-              value={parseFloat(s.total_weight || 0).toFixed(3)} suffix="g"
-              valueStyle={{ color: '#52c41a', fontSize: 20, fontWeight: 700 }} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card bodyStyle={{ padding: '10px 14px' }} style={{ borderRadius: 10, borderTop: '3px solid #B8860B' }}>
-            <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Holding Value</Text>}
-              value={parseFloat(s.total_value || 0)} formatter={v => fmt(v)}
-              valueStyle={{ color: '#B8860B', fontSize: 20, fontWeight: 700 }} />
-          </Card>
-        </Col>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Pieces" value={parseInt(s.count || 0)} color="#8CDDF1"
+          span={{ xs: 12, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+        <KPICard title="Holding Weight" value={parseFloat(s.total_weight || 0)} formatter={(v) => parseFloat(v).toFixed(3)} suffix="g" color="#52c41a"
+          span={{ xs: 12, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+        <KPICard title="Holding Value" value={parseFloat(s.total_value || 0)} formatter={fmt} color="#3FC6E8"
+          span={{ xs: 12, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
       </Row>
 
       <Space style={{ marginBottom: 12 }} wrap>
@@ -816,16 +975,18 @@ function PureGoldBinTab() {
         <Select value={filter.status} onChange={v => setFilter(f => ({ ...f, status: v, page: 1 }))} style={{ width: 160 }}
           options={[{ value: '', label: 'All Status' }, ...['Holding','For_Manufacturing','Sold','Transferred','Audited'].map(s => ({ value: s, label: s }))]} />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditRow(null); form.resetFields(); setModalOpen(true); }}
-          style={{ background: '#B8860B', border: 'none' }}>Add Gold</Button>
+          style={{ background: '#3FC6E8', border: 'none' }}>Add Gold</Button>
         <Button icon={<ReloadOutlined />} onClick={() => qc.invalidateQueries(['bin-pure-gold'])} />
       </Space>
 
-      <div className="table-responsive">
-        <Table className="erp-table" columns={columns} dataSource={data?.items || []} rowKey="Gold_ID"
-          loading={isLoading} size="small" scroll={{ x: 1000 }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          columns={columns} dataSource={data?.items || []} rowKey="Gold_ID"
+          loading={isLoading} size="middle" scroll={{ x: 1000 }}
           pagination={{ total: data?.total, pageSize: 50, current: filter.page,
             onChange: p => setFilter(f => ({ ...f, page: p })), showTotal: t => `${t} entries` }} />
-      </div>
+      </Card>
 
       <Modal title={editRow ? `Edit — ${editRow.Voucher_ID}` : '🥇 Add Pure Gold Entry'}
         open={modalOpen} onCancel={() => { setModalOpen(false); setEditRow(null); form.resetFields(); }}
@@ -889,7 +1050,7 @@ function PureGoldBinTab() {
             </Col>
           </Row>
           <Button type="primary" htmlType="submit" block size="large" loading={saveMut.isPending}
-            style={{ background: '#B8860B', border: 'none', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', border: 'none', fontWeight: 700 }}>
             {editRow ? 'Update Entry' : 'Add Pure Gold Entry'}
           </Button>
         </Form>
@@ -940,26 +1101,41 @@ export default function BinManagementPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">🗄️ Master Bin Management</div>
-          <div className="page-header-sub">Centralized holding area — Purchase · Sales Return · Orders · Pure Gold</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            🗄️
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Master Bin Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Centralized holding area — Purchase · Sales Return · Orders · Pure Gold</Text>
+          </div>
+        </Space>
       </div>
 
       <div ref={dashboardRef}><BinDashboard enabled={enabled} /></div>
       <div ref={voucherSearchRef}><VoucherSearch /></div>
 
       <div ref={tabsRef}>
-      <Card className="erp-card" bodyStyle={{ padding: '0 16px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: tabItems.length ? '0 16px 16px' : 16 }}>
         {tabItems.length ? (
-          <Tabs activeKey={activeTab} onChange={handleTabChange} items={tabItems} type="card" />
+          <Tabs activeKey={activeTab} onChange={handleTabChange} items={tabItems} type="card" size="large" />
         ) : (
           <Alert
             type="info" showIcon
             message="No bins are enabled for your account"
             description="Ask your admin to turn on the bins you need from Module Management."
-            style={{ margin: '16px 0' }}
+            style={{ borderRadius: 8 }}
           />
         )}
       </Card>

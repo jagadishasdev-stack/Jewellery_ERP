@@ -4,9 +4,8 @@ const bcrypt = require('bcryptjs');
 const db = require('../db/knex');
 const { sendSuccess, sendError, sendValidationError } = require('../utils/response');
 const { authenticate, requireSuperAdmin, requirePermission } = require('../middleware/auth');
-const { STANDARD_ACCOUNTS } = require('../utils/standardChartOfAccounts');
 const { resolveShortcuts } = require('../utils/shortcuts');
-const { provisionTenantDatabase, dropDatabase, prepareLocalMySqlTemplate } = require('../utils/tenantProvisioning');
+const { provisionTenantDatabase, dropDatabase, prepareLocalMySqlTemplate, seedTenantRecords } = require('../utils/tenantProvisioning');
 
 // ─── GET /api/tenant/branches ─────────────────────────────────────────────────
 // includeInactive=true (Super Admin only) also returns deactivated branches,
@@ -136,7 +135,7 @@ router.get('/settings', authenticate, async (req, res) => {
       .where({ Tenant_ID: req.user.tenantId })
       .select('Company_Name', 'Brand_Code', 'Address_Line1', 'Address_Line2', 'City', 'State', 'Pincode',
         'Phone', 'Email', 'GST_No', 'PAN_No', 'Business_Type', 'Loyalty_Point_Value',
-        'Monthly_Sales_Target', 'Monthly_Collection_Target', 'TDS_Percentage')
+        'Monthly_Sales_Target', 'Monthly_Collection_Target', 'TDS_Percentage', 'Logo_URL')
       .first();
     if (!tenant) return sendError(res, 404, 'Tenant not found.');
     return sendSuccess(res, tenant);
@@ -226,122 +225,17 @@ router.post('/create', authenticate, requireSuperAdmin, [
     // (migrations create a full tbl_tenant_master table in every database,
     // including this new dedicated one). The authoritative tenant record
     // only ever lives in the control plane (inserted further below, once
-    // this database is fully seeded and ready) — this local copy exists
-    // solely to satisfy that same-database foreign key check on every
-    // tenant-scoped insert that follows; nothing ever reads it back out.
-    await trx('tbl_tenant_master').insert({ ...tenantData, Is_Active: true, Created_By: req.user.username });
-
-    // Create head office branch
-    await trx('tbl_branch_master').insert({
-      Branch_ID: `${tenantData.Tenant_ID}_001`,
-      Tenant_ID: tenantData.Tenant_ID,
-      Branch_Name: 'Main Branch',
-      Branch_Code: '001',
-      Is_Head_Office: true,
-      City: tenantData.City || 'Bangalore',
+    // this database is fully seeded and ready) — this local copy (written
+    // by seedTenantRecords below) exists solely to satisfy that
+    // same-database foreign key check on every tenant-scoped insert that
+    // follows; nothing ever reads it back out. globalDb: db (the control
+    // plane) is where the role list and global invoice templates actually
+    // live for a cloud-dedicated tenant like this one — see
+    // utils/localShopSetup.js for the other caller, where there is no
+    // separate control plane at all.
+    await seedTenantRecords({
+      trx, globalDb: db, tenantData, adminUsername, adminPassword, createdBy: req.user.username,
     });
-
-    // Create admin user. Role_ID comes from the control-plane's own role
-    // list (role permissions are always resolved from there — see
-    // auth.js's "Control-plane connection ... tbl_role_master ... always
-    // live here" comment) — it resolves to the same Role_ID value that
-    // was just copied into this tenant's own local tbl_role_master by
-    // provisionTenantDatabase, satisfying tbl_user_master.Role_ID's real
-    // foreign key within this new database.
-    const salt = await bcrypt.genSalt(12);
-    const hash = await bcrypt.hash(adminPassword, salt);
-    const adminRole = await db('tbl_role_master').where({ Role_Name: 'Client Admin' }).first();
-
-    await trx('tbl_user_master').insert({
-      Tenant_ID: tenantData.Tenant_ID,
-      Username: adminUsername,
-      Password_Hash: hash,
-      Password_Salt: salt,
-      // Default_Password intentionally not written — see auth.js's note near
-      // its own Default_Password write for why storing plaintext passwords
-      // was stopped (flagged as a real security exposure; old rows are left
-      // as-is, this just stops the column from growing further).
-      Role_ID: adminRole.Role_ID,
-      Full_Name: `${tenantData.Company_Name} Admin`,
-      Is_Active: true,
-      Is_Admin: true,
-      // Multi-Branch Management — this IS the tenant's own owner/admin
-      // account, created with the single Main Branch above; defaults to
-      // seeing every branch (can still be narrowed later per-user, same as
-      // any other Client Admin — see utils/branchAccess.js).
-      All_Branch_Access: true,
-      Created_By: req.user.username,
-    });
-
-    // Create default display settings
-    await trx('tbl_customer_display_settings').insert({
-      Tenant_ID: tenantData.Tenant_ID,
-      Header_Message: `Welcome to ${tenantData.Company_Name}`,
-      Footer_Message: '100% BIS Hallmarked Gold',
-      Created_By: req.user.username,
-    });
-
-    // Standard Chart of Accounts — same list every existing tenant was
-    // backfilled with (see the seed migration + utils/standardChartOfAccounts.js).
-    // Without this, a brand-new tenant's first sale would still work (the
-    // posting engine auto-creates any account it doesn't find), but only
-    // the handful of accounts actually used would ever exist, with
-    // auto-generated codes instead of the real, complete standard set.
-    await trx('tbl_chart_of_accounts').insert(
-      STANDARD_ACCOUNTS.map((a) => ({
-        Tenant_ID: tenantData.Tenant_ID,
-        Account_Code: a.code,
-        Account_Name: a.name,
-        Account_Group: a.group,
-        Account_Sub_Group: a.sub,
-        Is_System: true,
-      }))
-    );
-
-    // Copy global invoice templates from the control plane — serialize
-    // JSON columns explicitly.
-    const globalTemplates = await db('tbl_invoice_template_master').whereNull('Tenant_ID');
-    if (globalTemplates.length > 0) {
-      const JSON_COLS = ['Field_Visibility', 'Field_Order', 'Field_Labels', 'Slideshow_Image_URLs'];
-      // Sync_UUID must be stripped too — leaving it in copies the GLOBAL
-      // template's own UUID onto every cloned tenant row, which collides
-      // with the unique constraint the moment more than one tenant is ever
-      // created (found by actually testing tenant creation end-to-end;
-      // every clone was reusing the same UUID as the row it was copied
-      // from instead of getting its own fresh one from the column's
-      // gen_random_uuid() default).
-      const tenantTemplates = globalTemplates.map(({ Template_ID, Tenant_ID, Sync_UUID, Created_Date, Last_Updated_Date, Last_Updated_By, ...tmpl }) => {
-        // Ensure JSONB columns are passed as JSON strings, not plain objects
-        const row = { ...tmpl };
-        JSON_COLS.forEach(col => {
-          if (row[col] !== null && row[col] !== undefined && typeof row[col] === 'object') {
-            row[col] = JSON.stringify(row[col]);
-          }
-        });
-        row.Tenant_ID = tenantData.Tenant_ID;
-        row.Created_By = req.user.username;
-        return row;
-      });
-      await trx('tbl_invoice_template_master').insert(tenantTemplates);
-    }
-
-    // Auto-provision modules based on business type — tbl_erp_modules
-    // itself was already copied into this tenant's own database by
-    // provisionTenantDatabase (it's genuinely global reference data), so
-    // read it from there rather than the control plane.
-    const businessType = tenantData.Business_Type || 'HYBRID';
-    const btColMap = { RETAILER: 'Default_Retailer', WHOLESALER: 'Default_Wholesaler', MANUFACTURER: 'Default_Manufacturer', HYBRID: 'Default_Hybrid' };
-    const btCol = btColMap[businessType] || 'Default_Hybrid';
-    const allModules = await trx('tbl_erp_modules');
-    if (allModules.length > 0) {
-      const moduleRows = allModules.map(m => ({
-        Tenant_ID: tenantData.Tenant_ID,
-        Module_Key: m.Module_Key,
-        Is_Enabled: m.Is_Core ? true : !!m[btCol],
-        Enabled_By: req.user.username,
-      }));
-      await trx('tbl_tenant_modules').insert(moduleRows).onConflict(['Tenant_ID', 'Module_Key']).ignore();
-    }
 
     await trx.commit();
 
@@ -353,10 +247,16 @@ router.post('/create', authenticate, requireSuperAdmin, [
     // written to the control plane at all — the tenant simply doesn't
     // exist from the registry's perspective, and the catch block below
     // drops the orphaned database.
+    // Short numeric Login_Code for this tenant — next unused integer, so
+    // users can log in with "7" instead of typing the full Tenant_ID.
+    const { max: maxCode } = await db('tbl_tenant_master').max('Login_Code as max').first();
+    const loginCode = (maxCode || 0) + 1;
+
     await db('tbl_tenant_master').insert({
       ...tenantData,
       Is_Active: true,
       Created_By: req.user.username,
+      Login_Code: loginCode,
       DB_Host: connection.host, DB_Port: connection.port, DB_Name: connection.database,
       DB_User: connection.user, DB_Password: connection.password, DB_SSL: connection.ssl,
       DB_Provisioned_At: new Date(),
@@ -755,8 +655,9 @@ router.get('/ui-theme', authenticate, async (req, res) => {
   try {
     const theme = await db('tbl_tenant_ui_theme').where({ Tenant_ID: req.user.tenantId }).first();
     return sendSuccess(res, theme || {
-      Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#B8860B', Text_Case: 'none',
-      Logo_URL: null, Logo_Size: 100,
+      Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#3FC6E8', Text_Case: 'none',
+      Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e',
+      Menu_Help_Top: false, Menu_Pawnbroking_Top: false,
     });
   } catch (err) {
     return sendError(res, 500, 'Failed to load theme settings.');
@@ -768,27 +669,42 @@ router.get('/ui-theme', authenticate, async (req, res) => {
 router.put('/ui-theme', authenticate, requirePermission('tenant_management'), [
   body('Font_Weight').optional().isInt({ min: 100, max: 900 }),
   body('Primary_Color').optional().matches(/^#[0-9A-Fa-f]{6}$/),
+  body('Font_Color').optional().matches(/^#[0-9A-Fa-f]{6}$/),
   body('Text_Case').optional().isIn(['none', 'uppercase', 'lowercase']),
   body('Logo_Size').optional().isInt({ min: 50, max: 200 }),
   body('Logo_URL').optional({ nullable: true }).isString(),
+  body('Menu_Help_Top').optional().isBoolean(),
+  body('Menu_Pawnbroking_Top').optional().isBoolean(),
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return sendValidationError(res, errors.array());
 
-  const { Font_Family, Font_Weight, Primary_Color, Text_Case, Logo_URL, Logo_Size } = req.body;
+  const { Font_Family, Font_Weight, Primary_Color, Font_Color, Text_Case, Logo_URL, Logo_Size, Menu_Help_Top, Menu_Pawnbroking_Top } = req.body;
   try {
     const tenantId = req.user.tenantId;
     const existing = await db('tbl_tenant_ui_theme').where({ Tenant_ID: tenantId }).first();
     const payload = {
       Font_Family: Font_Family || 'Inter',
       Font_Weight: Font_Weight || 400,
-      Primary_Color: Primary_Color || '#B8860B',
+      Primary_Color: Primary_Color || '#3FC6E8',
       Text_Case: Text_Case || 'none',
       Logo_URL: Logo_URL || null,
       Logo_Size: Logo_Size || 100,
+      Menu_Help_Top: !!Menu_Help_Top,
+      Menu_Pawnbroking_Top: !!Menu_Pawnbroking_Top,
       Updated_By: req.user.username,
       Updated_Date: new Date(),
     };
+    // Font_Color is a SA_MASTER-only control (see ThemeSettingsPage.jsx) —
+    // enforced here too, not just by hiding the UI, so another tenant can't
+    // set it via a direct API call. Silently dropped rather than erroring
+    // the whole save, since every other field in this same request is
+    // still legitimate for a regular tenant admin.
+    if (Font_Color && tenantId === 'SA_MASTER') {
+      payload.Font_Color = Font_Color;
+    } else if (existing?.Font_Color) {
+      payload.Font_Color = existing.Font_Color;
+    }
     let row;
     if (existing) {
       [row] = await db('tbl_tenant_ui_theme').where({ Tenant_ID: tenantId }).update(payload).returning('*');

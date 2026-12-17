@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Input, InputNumber, Select, DatePicker, Row, Col, message,
-  Tabs, Descriptions, Progress, Statistic, Divider, Alert, Badge,
+  Tabs, Descriptions, Progress, Divider, Alert,
 } from 'antd';
 import { PlusOutlined, EyeOutlined, TeamOutlined, FileTextOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -176,7 +176,7 @@ export default function MembersPage() {
       const pct = r.Total_Installments > 0 ? Math.round((r.Installments_Paid / r.Total_Installments) * 100) : 0;
       return (
         <div>
-          <Progress percent={pct} size="small" strokeColor="#B8860B" showInfo={false} />
+          <Progress percent={pct} size="small" strokeColor="#3FC6E8" showInfo={false} />
           <Text style={{ fontSize: 10 }}>{r.Installments_Paid}/{r.Total_Installments} paid</Text>
         </div>
       );
@@ -209,15 +209,30 @@ export default function MembersPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>
-            <TeamOutlined style={{ color: '#B8860B', marginRight: 8 }} />
-            Scheme Members ({data?.total || 0})
-          </Title>
-        </div>
-        <Button ref={enrollBtnRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TeamOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Scheme Members ({data?.total || 0})</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Every customer enrolled in a savings scheme, with progress and balance
+            </Text>
+          </div>
+        </Space>
+        <Button ref={enrollBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={() => { setEnrollModal(true); form.resetFields(); setSelectedSchemeId(null); setSelectedGroup(null); }}>
           Enroll Member
         </Button>
@@ -225,11 +240,11 @@ export default function MembersPage() {
 
       {/* Filters */}
       <div ref={filtersRef}>
-      <Card style={{ borderRadius: 8, marginBottom: 12 }} bodyStyle={{ padding: 12 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '16px 20px' }}>
         <Space wrap>
-          <Input.Search placeholder="Name / mobile / member no" style={{ width: 280 }} allowClear
+          <Input.Search placeholder="Name / mobile / member no" size="large" style={{ width: 280 }} allowClear
             onSearch={v => setSearch(v)} onChange={e => !e.target.value && setSearch('')} />
-          <Select placeholder="Filter by status" style={{ width: 150 }} allowClear onChange={v => setFilterStatus(v || '')}>
+          <Select placeholder="Filter by status" size="large" style={{ width: 170 }} allowClear onChange={v => setFilterStatus(v || '')}>
             {['Active','Matured','Redeemed','Closed','Defaulter','Suspended'].map(s => <Option key={s} value={s}>{s}</Option>)}
           </Select>
         </Space>
@@ -237,10 +252,11 @@ export default function MembersPage() {
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={data?.items || []} loading={isLoading}
-          rowKey="Member_ID" size="small"
+          rowKey="Member_ID" size="middle"
           pagination={{ total: data?.total, pageSize: 50, showTotal: t => `${t} members` }} />
       </Card>
       </div>
@@ -255,7 +271,7 @@ export default function MembersPage() {
         <Form form={form} layout="vertical" onFinish={onEnrollFinish}>
 
           {/* ── Customer Details ──────────────────────────────── */}
-          <Text strong style={{ fontSize: 13, color: '#B8860B' }}>👤 Customer Details</Text>
+          <Text strong style={{ fontSize: 13, color: '#3FC6E8' }}>👤 Customer Details</Text>
           <Divider style={{ margin: '6px 0 12px' }} />
           <Row gutter={14}>
             <Col xs={12}><Form.Item name="Member_Name" label="Full Name" rules={[{ required: true }]}><Input placeholder="Customer full name" /></Form.Item></Col>
@@ -280,7 +296,7 @@ export default function MembersPage() {
           </Row>
 
           {/* ── Scheme & Group ────────────────────────────────── */}
-          <Text strong style={{ fontSize: 13, color: '#B8860B' }}>🪙 Scheme Enrollment</Text>
+          <Text strong style={{ fontSize: 13, color: '#3FC6E8' }}>🪙 Scheme Enrollment</Text>
           <Divider style={{ margin: '6px 0 12px' }} />
           <Row gutter={14}>
             <Col xs={10}>
@@ -382,7 +398,7 @@ export default function MembersPage() {
           </Row>
 
           {/* ── Nominee ──────────────────────────────────────── */}
-          <Text strong style={{ fontSize: 13, color: '#B8860B' }}>👥 Nominee Details</Text>
+          <Text strong style={{ fontSize: 13, color: '#3FC6E8' }}>👥 Nominee Details</Text>
           <Divider style={{ margin: '6px 0 12px' }} />
           <Row gutter={14}>
             <Col xs={8}><Form.Item name="Nominee_Name" label="Nominee Name"><Input /></Form.Item></Col>
@@ -393,7 +409,7 @@ export default function MembersPage() {
           <Button type="primary" htmlType="submit" block size="large"
             loading={createMutation.isPending}
             disabled={requiresGroup(selectedScheme?.Scheme_Name) && !!(selectedGroup?.Member_Limit > 0 && selectedGroup?.Current_Members >= selectedGroup?.Member_Limit)}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700, height: 46 }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700, height: 46 }}>
             ✅ Enroll Member & Generate Account Number
           </Button>
         </Form>
@@ -415,20 +431,20 @@ export default function MembersPage() {
                       {[
                         { label: 'Paid', value: `${memberDetail.member.Installments_Paid}/${memberDetail.member.Total_Installments}`, color: '#1890ff' },
                         { label: 'Total Paid', value: formatCurrency(memberDetail.member.Total_Amount_Paid), color: '#52c41a' },
-                        { label: 'Maturity Value', value: formatCurrency(memberDetail.member.Maturity_Value), color: '#B8860B' },
+                        { label: 'Maturity Value', value: formatCurrency(memberDetail.member.Maturity_Value), color: '#3FC6E8' },
                         { label: 'Gold Balance', value: `${memberDetail.member.Gold_Balance_Grams || 0}g`, color: '#fa8c16' },
                       ].map((s, i) => (
                         <Col xs={6} key={i}>
-                          <Card size="small" style={{ borderRadius: 6, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
-                            <Statistic title={<Text style={{ fontSize: 11 }}>{s.label}</Text>}
-                              value={s.value} valueStyle={{ color: s.color, fontSize: 16, fontWeight: 700 }} />
+                          <Card size="small" style={{ borderRadius: 8, border: '1px solid var(--ink-100, #f3f4f6)', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
+                            <Text style={{ fontSize: 11, color: '#888' }}>{s.label}</Text>
+                            <div style={{ color: s.color, fontSize: 16, fontWeight: 700, marginTop: 2 }}>{s.value}</div>
                           </Card>
                         </Col>
                       ))}
                     </Row>
                     <Progress
                       percent={memberDetail.member.Total_Installments > 0 ? Math.round((memberDetail.member.Installments_Paid / memberDetail.member.Total_Installments) * 100) : 0}
-                      strokeColor="#B8860B" style={{ marginBottom: 14 }} />
+                      strokeColor="#3FC6E8" style={{ marginBottom: 14 }} />
                     <Descriptions size="small" bordered column={2}>
                       <Descriptions.Item label="Name">{memberDetail.member.Member_Name}</Descriptions.Item>
                       <Descriptions.Item label="Mobile">{memberDetail.member.Mobile}</Descriptions.Item>
@@ -443,7 +459,7 @@ export default function MembersPage() {
                     {['Active', 'Matured'].includes(memberDetail.member.Status) && (
                       <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #f0f0f0' }}>
                         <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
-                          Available balance: <Text strong style={{ color: '#B8860B' }}>
+                          Available balance: <Text strong style={{ color: '#3FC6E8' }}>
                             {formatCurrency(Math.max(0, parseFloat(memberDetail.member.Total_Amount_Paid || 0) - parseFloat(memberDetail.member.Amount_Redeemed || 0)))}
                           </Text>
                         </Text>
@@ -474,7 +490,7 @@ export default function MembersPage() {
                       { title: 'Amount', dataIndex: 'Net_Amount', render: v => <Text strong style={{ color: '#52c41a' }}>{formatCurrency(v)}</Text> },
                       { title: 'Penalty', dataIndex: 'Penalty_Amount', render: v => parseFloat(v||0) > 0 ? <Text style={{ color: '#ff4d4f' }}>{formatCurrency(v)}</Text> : '-' },
                       { title: 'Mode', dataIndex: 'Payment_Mode', render: v => <Tag color={v === 'Scheme Adjustment' ? 'gold' : 'blue'}>{v}</Tag> },
-                      { title: 'Bill / Invoice No', dataIndex: 'Payment_Reference', render: v => v ? <Text code style={{ fontSize: 10, color: '#B8860B' }}>{v}</Text> : '-' },
+                      { title: 'Bill / Invoice No', dataIndex: 'Payment_Reference', render: v => v ? <Text code style={{ fontSize: 10, color: '#3FC6E8' }}>{v}</Text> : '-' },
                       { title: 'Source', dataIndex: 'Collection_Source', render: v => <Tag style={{ fontSize: 10 }}>{v}</Tag> },
                     ]} />
                 ),
@@ -537,7 +553,7 @@ export default function MembersPage() {
           <Form.Item name="Reason" label="Reason / Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={adjustInvoiceMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={adjustInvoiceMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Apply Adjustment
           </Button>
         </Form>

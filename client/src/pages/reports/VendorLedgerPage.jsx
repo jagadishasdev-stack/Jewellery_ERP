@@ -10,14 +10,15 @@
  * unified, splitting the UI in two would be artificial.
  */
 import React, { useState } from 'react';
-import { Card, Select, Table, Row, Col, Statistic, Typography, Tag, Button, message } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
+import { Card, Select, Table, Row, Space, Typography, Tag, Button, message } from 'antd';
+import { DownloadOutlined, BookOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { karigarApi, reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const exportCSV = (data, filename) => {
   if (!data?.length) { message.warning('No data.'); return; }
@@ -46,16 +47,31 @@ export default function VendorLedgerPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Vendor Ledger</div>
-          <div className="page-header-sub">Per-supplier / karigar purchase history and running balance</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BookOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Vendor Ledger</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Per-supplier / karigar purchase history and running balance</Text>
+          </div>
+        </Space>
       </div>
 
-      <Card className="erp-card" style={{ marginBottom: 12 }} bodyStyle={{ padding: '12px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <Select
-          showSearch placeholder="Search supplier / karigar by name..."
+          showSearch size="large" placeholder="Search supplier / karigar by name..."
           style={{ width: 340 }}
           value={vendorId} onChange={setVendorId}
           filterOption={(input, option) => (option?.label ?? '').toLowerCase().includes(input.toLowerCase())}
@@ -65,19 +81,20 @@ export default function VendorLedgerPage() {
 
       {vendorId && (
         <>
-          <Row gutter={[12, 12]} style={{ marginBottom: 14 }}>
-            <Col xs={12} md={6}><Card className="erp-card"><Statistic title="Purchases" value={totals.total_purchases || 0} /></Card></Col>
-            <Col xs={12} md={6}><Card className="erp-card"><Statistic title="Total Value" value={formatCurrency(totals.total_value || 0)} valueStyle={{ fontSize: 18 }} /></Card></Col>
-            <Col xs={12} md={6}><Card className="erp-card"><Statistic title="Paid" value={formatCurrency(totals.total_paid || 0)} valueStyle={{ fontSize: 18, color: '#52c41a' }} /></Card></Col>
-            <Col xs={12} md={6}><Card className="erp-card"><Statistic title="Outstanding" value={formatCurrency(totals.total_outstanding || 0)} valueStyle={{ fontSize: 18, color: totals.total_outstanding > 0 ? '#ff4d4f' : undefined }} /></Card></Col>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+            <KPICard title="Purchases" value={totals.total_purchases || 0} color="#3FC6E8" span={{ xs: 12, md: 6 }} animDelay={0} />
+            <KPICard title="Total Value" value={totals.total_value || 0} formatter={formatCurrency} color="#1890ff" span={{ xs: 12, md: 6 }} animDelay={40} />
+            <KPICard title="Paid" value={totals.total_paid || 0} formatter={formatCurrency} color="#52c41a" span={{ xs: 12, md: 6 }} animDelay={80} />
+            <KPICard title="Outstanding" value={totals.total_outstanding || 0} formatter={formatCurrency} color={totals.total_outstanding > 0 ? '#ff4d4f' : '#3FC6E8'} span={{ xs: 12, md: 6 }} animDelay={120} />
           </Row>
 
-          <Card className="erp-card" bodyStyle={{ padding: 0 }}
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
             title={data?.supplier?.Vendor_Name}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(data?.purchases, 'vendor_ledger')}>CSV</Button>}
           >
             <Table
-              size="small"
+              bordered
+              size="middle"
               loading={isLoading}
               dataSource={data?.purchases || []}
               rowKey="Purchase_ID"

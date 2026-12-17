@@ -31,8 +31,8 @@ exports.up = async function (knex) {
     t.string('Orientation', 10).defaultTo('Portrait');
 
     // Design
-    t.string('Primary_Color', 7).defaultTo('#B8860B');
-    t.string('Secondary_Color', 7).defaultTo('#1A1A1A');
+    t.string('Primary_Color', 7).defaultTo('#3FC6E8');
+    t.string('Secondary_Color', 7).defaultTo('#0D2630');
     t.string('Background_Color', 7).defaultTo('#FFFFFF');
     t.string('Font_Family', 50).defaultTo('Arial');
     t.integer('Base_Font_Size').defaultTo(10);

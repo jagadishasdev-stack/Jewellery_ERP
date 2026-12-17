@@ -7,7 +7,7 @@
  * shows a clear message instead of an empty/broken table when it doesn't apply.
  */
 import React, { useEffect, useState } from 'react';
-import { Row, Col, Card, Typography, Table, Tag, Space, Statistic, Alert, List, Badge } from 'antd';
+import { Row, Col, Card, Typography, Table, Tag, Space, Alert, List, Badge } from 'antd';
 import {
   ApartmentOutlined, TrophyOutlined, GoldOutlined, ShoppingOutlined,
   RiseOutlined, FallOutlined,
@@ -22,10 +22,11 @@ import { formatCurrency, formatWeight } from '../../utils/calculations';
 import { useBranch } from '../../contexts/BranchContext';
 import { useSocket } from '../../hooks/useSocket';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 
 // A branch's own gold-tone identity color, reused consistently across every
 // chart on this page so "HSR Layout" is always the same slice/bar color.
-const PALETTE = ['#B8860B', '#1890ff', '#52c41a', '#722ed1', '#fa8c16', '#eb2f96', '#13c2c2', '#faad14'];
+const PALETTE = ['#3FC6E8', '#1890ff', '#52c41a', '#722ed1', '#fa8c16', '#eb2f96', '#13c2c2', '#faad14'];
 const colorFor = (i) => PALETTE[i % PALETTE.length];
 
 const chartTooltipStyle = { borderRadius: 8, border: '1px solid #f0f0f0', boxShadow: '0 2px 8px rgba(0,0,0,.1)', fontSize: 12 };
@@ -87,7 +88,7 @@ export default function BranchPerformancePage() {
   const columns = [
     {
       title: 'Branch', dataIndex: 'Branch_Name',
-      render: (v, r) => <Space>{v}{r.Is_Head_Office && <Tag color="gold" style={{fontSize:10}}>HO</Tag>}</Space>,
+      render: (v, r) => <Space>{v}{r.Is_Head_Office && <Tag color="purple" style={{fontSize:10}}>HO</Tag>}</Space>,
     },
     { title: "Today's Sales", dataIndex: 'today_sales', render: v => <Text strong style={{color:'#52c41a'}}>{formatCurrency(v)}</Text>, sorter: (a,b) => a.today_sales - b.today_sales },
     { title: "Today's Bills", dataIndex: 'today_bills', width: 100 },
@@ -114,14 +115,30 @@ export default function BranchPerformancePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space>
-            <ApartmentOutlined style={{ color: '#B8860B' }} />Branch Performance
-            <Badge status={socket?.connected ? 'success' : 'default'} text={<Text style={{ fontSize: 11, color: '#888' }}>{socket?.connected ? 'Live' : 'Offline'}</Text>} />
-            {justUpdated && <Tag color="green" style={{ fontSize: 10 }}>Updated</Tag>}
-          </Space>
-        </Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ApartmentOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>
+              Branch Performance
+              <Badge status={socket?.connected ? 'success' : 'default'} style={{ marginLeft: 10 }} text={<Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>{socket?.connected ? 'Live' : 'Offline'}</Text>} />
+              {justUpdated && <Tag color="green" style={{ fontSize: 10, marginLeft: 6 }}>Updated</Tag>}
+            </Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Consolidated KPIs, comparison, and ranking across every branch you can see</Text>
+          </div>
+        </Space>
       </div>
 
       {allBranches && (
@@ -129,25 +146,19 @@ export default function BranchPerformancePage() {
       )}
 
       {/* KPI cards — spec §9 */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         {[
           { title: "Today's Sales", value: combined.today_sales, color: '#52c41a', fmt: formatCurrency },
           { title: 'Monthly Sales', value: combined.month_sales, color: '#1890ff', fmt: formatCurrency },
-          { title: 'Total Stock Value', value: combined.stock_value, color: '#B8860B', fmt: formatCurrency },
+          { title: 'Total Stock Value', value: combined.stock_value, color: '#3FC6E8', fmt: formatCurrency },
           { title: 'Gold Stock', value: combined.gold_weight, color: '#d4af37', fmt: v => formatWeight(v) },
           { title: 'Silver Stock', value: combined.silver_weight, color: '#9ca3af', fmt: v => formatWeight(v) },
           { title: 'Total Pieces', value: combined.stock_pieces, color: '#722ed1', fmt: v => `${v || 0} pcs` },
           { title: 'Approval Stock', value: combined.approval_pieces, color: '#fa8c16', fmt: v => `${v || 0} pcs` },
           { title: 'Outstanding Payments', value: combined.outstanding, color: '#ff4d4f', fmt: formatCurrency },
         ].map((c, i) => (
-          <Col xs={12} md={6} key={i}>
-            <Card loading={isLoading} bodyStyle={{ padding: '12px 14px' }}
-              style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${c.color}` }}>
-              <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                value={c.value || 0} formatter={c.fmt}
-                valueStyle={{ color: c.color, fontSize: 16, fontWeight: 700 }} />
-            </Card>
-          </Col>
+          <KPICard key={i} title={c.title} value={c.value || 0} formatter={c.fmt} color={c.color}
+            span={{ xs: 12, md: 6 }} animDelay={i * 40} />
         ))}
       </Row>
 
@@ -155,7 +166,7 @@ export default function BranchPerformancePage() {
           table/rankings below just made instantly scannable at a glance. */}
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col xs={24} lg={14}>
-          <Card size="small" title="Sales by Branch — Today vs This Month" loading={isLoading} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
+          <Card size="small" title="Sales by Branch — Today vs This Month" loading={isLoading} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={chartRows} margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
@@ -170,7 +181,7 @@ export default function BranchPerformancePage() {
           </Card>
         </Col>
         <Col xs={24} lg={10}>
-          <Card size="small" title="Stock Value Share by Branch" loading={isLoading} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
+          <Card size="small" title="Stock Value Share by Branch" loading={isLoading} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie data={stockPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
@@ -184,14 +195,15 @@ export default function BranchPerformancePage() {
       </Row>
 
       {/* Branch comparison table — spec §10/38 */}
-      <Card title="Branch Performance Comparison" style={{ borderRadius: 8, border: 'none', marginBottom: 16 }} bodyStyle={{ padding: 0 }}>
+      <Card title="Branch Performance Comparison" className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: 0 }}>
         <Table
+          bordered
           scroll={{ x: 'max-content' }}
           columns={columns}
           dataSource={rows}
           loading={isLoading}
           rowKey="Branch_ID"
-          size="small"
+          size="middle"
           pagination={false}
         />
       </Card>
@@ -199,7 +211,7 @@ export default function BranchPerformancePage() {
       {/* Ranking — spec §11/33 */}
       <Row gutter={[12, 12]}>
         <Col xs={24} md={8}>
-          <Card size="small" title={<Space><TrophyOutlined style={{color:'#B8860B'}} />Today's Sales Ranking</Space>} style={{ borderRadius: 8 }}>
+          <Card size="small" title={<Space><TrophyOutlined style={{color:'#3FC6E8'}} />Today's Sales Ranking</Space>} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <List
               size="small"
               dataSource={data?.ranking?.byTodaySales || []}
@@ -217,7 +229,7 @@ export default function BranchPerformancePage() {
           </Card>
         </Col>
         <Col xs={24} md={8}>
-          <Card size="small" title={<Space><ShoppingOutlined style={{color:'#1890ff'}} />Monthly Sales Ranking</Space>} style={{ borderRadius: 8 }}>
+          <Card size="small" title={<Space><ShoppingOutlined style={{color:'#1890ff'}} />Monthly Sales Ranking</Space>} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <List
               size="small"
               dataSource={data?.ranking?.byMonthSales || []}
@@ -231,7 +243,7 @@ export default function BranchPerformancePage() {
           </Card>
         </Col>
         <Col xs={24} md={8}>
-          <Card size="small" title={<Space><GoldOutlined style={{color:'#722ed1'}} />Stock Value Ranking</Space>} style={{ borderRadius: 8 }}>
+          <Card size="small" title={<Space><GoldOutlined style={{color:'#722ed1'}} />Stock Value Ranking</Space>} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <List
               size="small"
               dataSource={data?.ranking?.byStockValue || []}

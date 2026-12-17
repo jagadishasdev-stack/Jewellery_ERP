@@ -19,14 +19,14 @@ function ConfigTab() {
   });
   if (isLoading) return null;
   return (
-    <Card style={{ maxWidth: 500 }}>
+    <Card className="dash-panel-enter erp-card-elevated" style={{ maxWidth: 500, borderRadius: 12 }}>
       <Form layout="vertical" initialValues={config || { Sync_Enabled: false }} onFinish={(v) => save.mutate(v)}>
         <Form.Item name="Tally_Company_Name" label="Tally Company Name"><Input /></Form.Item>
         <Form.Item name="Tally_Company_GUID" label="Tally Company GUID"><Input /></Form.Item>
         <Form.Item name="Server_IP" label="Tally Server IP (LAN)"><Input placeholder="e.g. 192.168.1.10" /></Form.Item>
         <Form.Item name="Server_Port" label="Port" initialValue={9000}><InputNumber style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="Sync_Enabled" label="Sync Enabled" valuePropName="checked"><Switch /></Form.Item>
-        <Button type="primary" htmlType="submit" block loading={save.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+        <Button type="primary" htmlType="submit" block loading={save.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
           Save Configuration
         </Button>
       </Form>
@@ -103,18 +103,18 @@ function ExportTab() {
         description="Every voucher actually posted in the date range you pick — nothing is filtered out or summarized away. Import the first batch into a throwaway TEST company in Tally and check it against this app's own Trial Balance before ever importing into your real company."
       />
 
-      <Card title="1. Chart of Accounts (one-time / whenever ledgers change)" size="small">
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} title="1. Chart of Accounts (one-time / whenever ledgers change)" size="small">
         <Button icon={<DownloadOutlined />} loading={busy === 'ledgers'} onClick={downloadLedgers}>
           Download Ledgers XML
         </Button>
       </Card>
 
-      <Card title="2. Vouchers for a date range" size="small">
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} title="2. Vouchers for a date range" size="small">
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           <RangePicker value={range} onChange={setRange} allowClear={false} />
           <Space wrap>
             <Button type="primary" icon={<DownloadOutlined />} loading={busy === 'xml'} onClick={downloadVouchersXml}
-              style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
               Download Tally XML
             </Button>
             <Button icon={<FileExcelOutlined />} loading={busy === 'excel'} onClick={downloadVouchersExcel}>
@@ -128,7 +128,7 @@ function ExportTab() {
       </Card>
 
       {config?.Sync_Enabled && config?.Server_IP && (
-        <Card title="3. Push Pending vouchers straight to Tally (same LAN only)" size="small">
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} title="3. Push Pending vouchers straight to Tally (same LAN only)" size="small">
           <Space direction="vertical">
             <Text type="secondary" style={{ fontSize: 12 }}>
               Sends whatever is queued as Pending in the sync log directly to Tally's own XML gateway at {config.Server_IP}:{config.Server_Port || 9000}.
@@ -147,17 +147,19 @@ function ExportTab() {
 function SyncLogTab() {
   const { data: log, isLoading } = useQuery({ queryKey: ['tally-sync-log'], queryFn: () => tallyApi.getSyncLog().then((r) => r.data.data) });
   return (
-    <Table
-      size="small" loading={isLoading} dataSource={log || []} rowKey="Log_ID" pagination={{ pageSize: 15 }}
-      columns={[
-        { title: 'Type', dataIndex: 'Sync_Type' },
-        { title: 'Table', dataIndex: 'Reference_Table' },
-        { title: 'Record ID', dataIndex: 'Reference_ID' },
-        { title: 'Status', dataIndex: 'Status', render: (v) => <Tag color={v === 'Synced' ? 'green' : v === 'Failed' ? 'red' : 'orange'}>{v}</Tag> },
-        { title: 'Error', dataIndex: 'Error_Message' },
-        { title: 'Queued', dataIndex: 'Created_Date', render: (v) => dayjs(v).format('DD-MMM-YYYY HH:mm') },
-      ]}
-    />
+    <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+      <Table
+        bordered size="middle" loading={isLoading} dataSource={log || []} rowKey="Log_ID" pagination={{ pageSize: 15 }}
+        columns={[
+          { title: 'Type', dataIndex: 'Sync_Type' },
+          { title: 'Table', dataIndex: 'Reference_Table' },
+          { title: 'Record ID', dataIndex: 'Reference_ID' },
+          { title: 'Status', dataIndex: 'Status', render: (v) => <Tag color={v === 'Synced' ? 'green' : v === 'Failed' ? 'red' : 'orange'}>{v}</Tag> },
+          { title: 'Error', dataIndex: 'Error_Message' },
+          { title: 'Queued', dataIndex: 'Created_Date', render: (v) => dayjs(v).format('DD-MMM-YYYY HH:mm') },
+        ]}
+      />
+    </Card>
   );
 }
 
@@ -170,11 +172,29 @@ export default function TallyPage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><SyncOutlined style={{ color: '#B8860B' }} />Tally Accounting Bridge</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SyncOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Tally Accounting Bridge</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Export the complete books to Tally — XML, Excel, or a direct LAN push</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs items={[
+      <Tabs size="large" items={[
         { key: 'export', label: 'Export', children: <ExportTab /> },
         { key: 'config', label: 'Configuration', children: <ConfigTab /> },
         { key: 'sync-log', label: 'Sync Log', children: <SyncLogTab /> },

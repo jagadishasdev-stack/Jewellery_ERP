@@ -52,11 +52,11 @@ export default function BarcodeLabel({ ornament, showPrint = true }) {
           {ornament.Article_Number}
         </Text>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, alignItems: 'center' }}>
-          <Text style={{ background: '#B8860B', color: 'white', padding: '2px 6px', borderRadius: 4, fontSize: 10 }}>
+          <Text style={{ background: '#3FC6E8', color: 'white', padding: '2px 6px', borderRadius: 4, fontSize: 10 }}>
             {ornament.Purity_Code || '-'}
           </Text>
           <Text style={{ fontSize: 10 }}>{parseFloat(ornament.Gross_Weight || 0).toFixed(3)}g</Text>
-          <Text strong style={{ color: '#B8860B' }}>{formatCurrency(ornament.Total_Price)}</Text>
+          <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(ornament.Total_Price)}</Text>
         </div>
       </div>
       {showPrint && (

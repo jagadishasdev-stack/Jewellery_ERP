@@ -12,6 +12,7 @@ import { reportsApi, floorsApi, ornamentsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import { message } from 'antd';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 import { useDataMode } from '../../contexts/DataModeContext';
 import { METAL_TYPE_COLORS } from '../../utils/metalTypes';
@@ -40,7 +41,7 @@ export default function InventoryReportsPage() {
   const tabsRef = useRef(null);
   const tourSteps = [
     { title: '1. Stock Report Tabs', description: 'Current Stock shows everything you hold right now, item-type wise. Fast/Slow/Dead Moving classify items by how often they sold in the last 30 days — check Dead Stock every month to plan discounts, exchanges or melting. Item Movement gives the full item-level list, and Floor/Counter/Tray-wise tabs show where stock physically sits in the shop.', target: () => tabsRef.current },
-    { title: '2. Hidden Stock', description: 'The Hidden Stock tab only appears in Unofficial mode (Ctrl+F5) — it lists items marked hidden from the sales floor, visible to the owner only.' },
+    { title: '2. Hidden Stock', description: 'The Hidden Stock tab only appears in Full Inventory (Ctrl+F5) — it lists items marked hidden from the Sales Floor, visible to the owner only.' },
     { title: '3. Export Anytime', description: 'Every tab has a CSV button in its card header — use it to download that specific report for Excel or sharing.' },
   ];
 
@@ -72,8 +73,8 @@ export default function InventoryReportsPage() {
     queryKey: ['inv-tray-stock'],
     queryFn: () => floorsApi.getLiveStock({ groupBy: 'tray' }).then(r => r.data.data),
   });
-  // Hidden stock details never surface in Official mode — only fetch once
-  // Unofficial (Ctrl+F5) is active; the server enforces this too (403 otherwise).
+  // Hidden stock details never surface on the Sales Floor — only fetch once
+  // Full Inventory (Ctrl+F5) is active; the server enforces this too (403 otherwise).
   const { data: hiddenStock, isLoading: hiddenLoading } = useQuery({
     queryKey: ['inv-hidden-stock'],
     queryFn: () => floorsApi.getHiddenStock().then(r => r.data.data),
@@ -85,15 +86,15 @@ export default function InventoryReportsPage() {
     enabled: isUnofficial,
   });
   // Catalog-hidden stock — a display-only flag (Show_In_Catalog), unrelated
-  // to the Unofficial-mode "Hidden Stock" tab below. Visible in every mode,
-  // no special permission — it's a filter on ordinary sales data, not a
-  // separate accounting book.
+  // to the Full-Inventory-only "Hidden Stock" tab below. Visible in every
+  // mode, no special permission — it's a filter on ordinary sales data, not
+  // a separate accounting book.
   const { data: catalogHiddenReport, isLoading: catalogHiddenLoading } = useQuery({
     queryKey: ['inv-catalog-hidden'],
     queryFn: () => reportsApi.catalogHiddenStock().then(r => r.data.data),
   });
   // Special Stock Isolation — a display/operational classification, always
-  // visible regardless of Official/Unofficial mode (unlike the Hidden
+  // visible regardless of Sales Floor/Full Inventory mode (unlike the Hidden
   // Stock tab below, which is a genuinely different, mode-gated feature).
   const { data: stockClassification, isLoading: stockClassificationLoading } = useQuery({
     queryKey: ['inv-stock-classification'],
@@ -118,7 +119,7 @@ export default function InventoryReportsPage() {
     { title: 'Item Type', dataIndex: 'Type_Name', render: v => <Text strong>{v}</Text> },
     { title: 'Pieces', dataIndex: 'count', width: 80, render: v => <Tag color="blue">{v}</Tag> },
     { title: 'Total Weight', dataIndex: 'total_weight', width: 120, render: v => `${parseFloat(v||0).toFixed(3)}g` },
-    { title: 'Total MRP', dataIndex: 'total_mrp', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+    { title: 'Total MRP', dataIndex: 'total_mrp', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
     { title: 'Cost Value', dataIndex: 'total_cost', render: v => formatCurrency(v||0) },
     { title: 'Margin', width: 90, render: (_,r) => {
       const m = r.total_mrp > 0 ? ((r.total_mrp-r.total_cost)/r.total_mrp*100).toFixed(1) : 0;
@@ -126,7 +127,7 @@ export default function InventoryReportsPage() {
     }},
     { title: 'Stock %', width: 120, render: (_,r) => {
       const total = parseInt(overall.total_pieces||1);
-      return <Progress percent={Math.round((parseInt(r.count||0)/total)*100)} size="small" strokeColor="#B8860B" />;
+      return <Progress percent={Math.round((parseInt(r.count||0)/total)*100)} size="small" strokeColor="#3FC6E8" />;
     }},
   ];
 
@@ -148,7 +149,7 @@ export default function InventoryReportsPage() {
     { title: label, dataIndex: 'location_name', render: v => <Text strong>{v}</Text> },
     { title: 'Items', dataIndex: 'item_count', width: 90, render: v => <Tag color="blue">{v}</Tag> },
     { title: 'Total Weight', dataIndex: 'total_weight', width: 130, render: v => `${parseFloat(v||0).toFixed(3)}g` },
-    { title: 'Total Value', dataIndex: 'total_value', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+    { title: 'Total Value', dataIndex: 'total_value', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
   ];
 
   const hiddenStockCols = [
@@ -186,27 +187,21 @@ export default function InventoryReportsPage() {
     const summary = makeLocationSummary(data);
     return (
       <>
-        <Row gutter={[10,10]} style={{marginBottom:14}}>
+        <Row gutter={[16,16]} style={{marginBottom:20}}>
           {[
-            {title:`Total ${label}s`,value:summary.locations,color:'#B8860B'},
+            {title:`Total ${label}s`,value:summary.locations,color:'#3FC6E8'},
             {title:'Total Items',value:summary.items,color:'#1890ff'},
             {title:'Total Weight',value:summary.weight.toFixed(3)+'g',color:'#722ed1',raw:true},
             {title:'Total Value',value:summary.value,color:'#52c41a',fmt:formatCurrency},
           ].map((c,i)=>(
-            <Col xs={12} md={6} key={i}>
-              <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                  value={c.value}
-                  formatter={c.fmt ? v=>c.fmt(v) : c.raw ? ()=>c.value : undefined}
-                  valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-              </Card>
-            </Col>
+            <KPICard key={i} title={c.title} value={c.value} formatter={c.fmt} color={c.color}
+              span={{ xs: 12, md: 6 }} animDelay={i*40} />
           ))}
         </Row>
-        <Card title={`${label}-wise Stock`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title={`${label}-wise Stock`} bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(data||[],filename)}>CSV</Button>}>
           <Table
-          scroll={{ x: "max-content" }} columns={makeLocationCols(label)} dataSource={data||[]} rowKey="location_name" size="small" loading={isLoading} pagination={false} />
+          bordered scroll={{ x: "max-content" }} columns={makeLocationCols(label)} dataSource={data||[]} rowKey="location_name" size="middle" loading={isLoading} pagination={false} />
         </Card>
       </>
     );
@@ -220,7 +215,7 @@ export default function InventoryReportsPage() {
           {/* Always shows every metal's totals side by side, regardless of
               the isolation filter below — so the segmented split is
               visible at a glance even while drilled into just one metal. */}
-          <Card title="Stock by Metal" bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,marginBottom:14}}
+          <Card className="dash-panel-enter erp-card-elevated" title="Stock by Metal" bodyStyle={{padding:'12px 14px'}} style={{borderRadius:12,marginBottom:20}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(byMetal,'stock_by_metal')}>CSV</Button>}>
             <Row gutter={[10,10]}>
               {metalTypes.map((metal) => {
@@ -229,15 +224,16 @@ export default function InventoryReportsPage() {
                 return (
                   <Col xs={12} md={6} key={metal}>
                     <Card
+                      className="dash-panel-enter erp-card-elevated"
                       size="small" hoverable
                       onClick={() => setMetalFilter(isActive ? undefined : metal)}
                       bodyStyle={{padding:'10px 12px'}}
-                      style={{borderRadius:8,border:isActive?'2px solid #B8860B':'1px solid #f0f0f0',cursor:'pointer'}}
+                      style={{borderRadius:10,border:isActive?'2px solid #3FC6E8':'1px solid #f0f0f0',cursor:'pointer'}}
                     >
                       <Tag color={METAL_TYPE_COLORS[metal]} style={{marginBottom:6}}>{metal}</Tag>
                       <div style={{fontSize:11,color:'#888'}}>{parseInt(row.count||0)} pcs &middot; {parseFloat(row.total_weight||0).toFixed(3)}g gross</div>
                       {row.total_fine_weight != null && <div style={{fontSize:11,color:'#888'}}>{parseFloat(row.total_fine_weight||0).toFixed(3)}g fine</div>}
-                      <div style={{fontSize:15,fontWeight:700,color:'#B8860B'}}>{formatCurrency(row.total_mrp||0)}</div>
+                      <div style={{fontSize:15,fontWeight:700,color:'#3FC6E8'}}>{formatCurrency(row.total_mrp||0)}</div>
                     </Card>
                   </Col>
                 );
@@ -255,28 +251,22 @@ export default function InventoryReportsPage() {
             </Select>
           </Space>
 
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
-              {title:'Total Pieces',value:parseInt(overall.total_pieces||0),color:'#B8860B'},
+              {title:'Total Pieces',value:parseInt(overall.total_pieces||0),color:'#3FC6E8'},
               {title:'Total Weight',value:parseFloat(overall.total_weight||0).toFixed(3)+'g',color:'#1890ff',raw:true},
               {title:'Fine Weight',value:parseFloat(overall.total_fine_weight||0).toFixed(3)+'g',color:'#722ed1',raw:true},
               {title:'Total MRP',value:parseFloat(overall.total_mrp||0),color:'#52c41a',fmt:formatCurrency},
               {title:'Cost Value',value:parseFloat(overall.total_cost||0),color:'#722ed1',fmt:formatCurrency},
             ].map((c,i)=>(
-              <Col xs={12} md={6} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}{metalFilter ? ` (${metalFilter})` : ''}</Text>}
-                    value={c.raw ? c.value : c.value}
-                    formatter={c.fmt ? v=>c.fmt(v) : c.raw ? ()=>c.value : undefined}
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={`${c.title}${metalFilter ? ` (${metalFilter})` : ''}`} value={c.value}
+                formatter={c.fmt} color={c.color} span={{ xs: 12, md: 6 }} animDelay={i*40} />
             ))}
           </Row>
-          <Card title={`Stock by Item Type${metalFilter ? ` — ${metalFilter} only` : ''}`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`Stock by Item Type${metalFilter ? ` — ${metalFilter} only` : ''}`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(byType,'current_stock')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={stockCols} dataSource={byType} rowKey="Type_Code" size="small" loading={stockLoading} pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={stockCols} dataSource={byType} rowKey="Type_Code" size="middle" loading={stockLoading} pagination={false} />
           </Card>
         </>
       ),
@@ -286,10 +276,10 @@ export default function InventoryReportsPage() {
       children: (
         <>
           <Alert message={`${fastMoving.length} items sold 3+ times in last 30 days — consider restocking`} type="success" showIcon style={{marginBottom:12}} />
-          <Card title={`Fast Moving Stock (${fastMoving.length} items)`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`Fast Moving Stock (${fastMoving.length} items)`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(fastMoving,'fast_moving')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={movementCols} dataSource={fastMoving} rowKey="Ornament_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={movementCols} dataSource={fastMoving} rowKey="Ornament_ID" size="middle" pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -299,10 +289,10 @@ export default function InventoryReportsPage() {
       children: (
         <>
           <Alert message={`${slowMoving.length} items sold 1-2 times in last 30 days`} type="warning" showIcon style={{marginBottom:12}} />
-          <Card title={`Slow Moving Stock (${slowMoving.length} items)`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`Slow Moving Stock (${slowMoving.length} items)`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(slowMoving,'slow_moving')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={movementCols} dataSource={slowMoving} rowKey="Ornament_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={movementCols} dataSource={slowMoving} rowKey="Ornament_ID" size="middle" pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -312,10 +302,10 @@ export default function InventoryReportsPage() {
       children: (
         <>
           <Alert message={`${deadStock.length} items not sold in 60+ days — action required`} type="error" showIcon style={{marginBottom:12}} />
-          <Card title={`Dead Stock (${deadStock.length} items — 60+ days)`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`Dead Stock (${deadStock.length} items — 60+ days)`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(deadStock,'dead_stock')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={movementCols} dataSource={deadStock} rowKey="Ornament_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={movementCols} dataSource={deadStock} rowKey="Ornament_ID" size="middle" pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -323,20 +313,20 @@ export default function InventoryReportsPage() {
     {
       key: 'movement', label: <span><SwapOutlined /> Item Movement</span>,
       children: (
-        <Card title="Complete Item Movement Report" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Complete Item Movement Report" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(movementData||[],'item_movement')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={movementCols} dataSource={movementData||[]} rowKey="Ornament_ID" size="small" pagination={{pageSize:25}} />
+            bordered scroll={{ x: "max-content" }} columns={movementCols} dataSource={movementData||[]} rowKey="Ornament_ID" size="middle" pagination={{pageSize:25}} />
         </Card>
       ),
     },
     {
       key: 'reorder-level', label: <span><WarningOutlined style={{color:'#fa8c16'}} /> Reorder Level</span>,
       children: (
-        <Card title="Items At or Below Reorder Level" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Items At or Below Reorder Level" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(rolData||[],'reorder_level_alert')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} size="small" loading={rolLoading} rowKey="Ornament_ID" pagination={{pageSize:25}}
+            bordered scroll={{ x: "max-content" }} size="middle" loading={rolLoading} rowKey="Ornament_ID" pagination={{pageSize:25}}
             dataSource={rolData||[]}
             locale={{ emptyText: 'Nothing is at or below its reorder level right now.' }}
             columns={[
@@ -365,35 +355,28 @@ export default function InventoryReportsPage() {
       key: 'hidden-stock', label: <span><EyeInvisibleOutlined style={{color:'#ff4d4f'}} /> Hidden Stock</span>,
       children: isUnofficial ? (
         <>
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
               {title:'Visible Stock',count:visibilityComparison?.visible_count,weight:visibilityComparison?.visible_weight,value:visibilityComparison?.visible_value,color:'#52c41a'},
               {title:'Hidden Stock',count:visibilityComparison?.hidden_count,weight:visibilityComparison?.hidden_weight,value:visibilityComparison?.hidden_value,color:'#ff4d4f'},
               {title:'Total Inventory',count:visibilityComparison?.total_count,weight:visibilityComparison?.total_weight,value:visibilityComparison?.total_value,color:'#1890ff'},
             ].map((c,i)=>(
-              <Col xs={24} md={8} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={parseInt(c.count||0)} suffix="pcs"
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                  <div style={{marginTop:4,fontSize:12,color:'#888'}}>
-                    {parseFloat(c.weight||0).toFixed(3)}g &middot; {formatCurrency(c.value||0)}
-                  </div>
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={parseInt(c.count||0)} suffix="pcs" color={c.color}
+                secondary={`${parseFloat(c.weight||0).toFixed(3)}g · ${formatCurrency(c.value||0)}`}
+                span={{ xs: 24, md: 8 }} animDelay={i*40} />
             ))}
           </Row>
-          <Card title={`Hidden Stock Items (${(hiddenStock||[]).length})`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`Hidden Stock Items (${(hiddenStock||[]).length})`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(hiddenStock||[],'hidden_stock')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={hiddenStockCols} dataSource={hiddenStock||[]} rowKey="Ornament_ID" size="small" loading={hiddenLoading} pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={hiddenStockCols} dataSource={hiddenStock||[]} rowKey="Ornament_ID" size="middle" loading={hiddenLoading} pagination={{pageSize:20}} />
           </Card>
         </>
       ) : (
         <Alert
           type="warning" showIcon style={{borderRadius:8}}
-          message="Hidden stock details are hidden in Official mode"
-          description="Switch to Unofficial mode (Ctrl+F5) to view visibility totals and the hidden stock list."
+          message="Hidden stock details are hidden on the Sales Floor"
+          description="Switch to Full Inventory (Ctrl+F5) to view visibility totals and the hidden stock list."
         />
       ),
     },
@@ -406,33 +389,27 @@ export default function InventoryReportsPage() {
             message="Items hidden from the customer-facing catalog only"
             description="These items are fully normal in billing, inventory counts, and GST/sales reports — this list just isolates the ones marked not to appear in the online/app catalog, whether sold or still in stock."
           />
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
               {title:'Total Hidden',value:catalogHiddenReport?.summary?.total_hidden,color:'#722ed1'},
               {title:'Still In Stock',value:catalogHiddenReport?.summary?.available_count,color:'#52c41a'},
               {title:'Sold',value:catalogHiddenReport?.summary?.sold_count,color:'#ff4d4f'},
-              {title:'Total Value',value:catalogHiddenReport?.summary?.total_value,color:'#B8860B',fmt:formatCurrency},
+              {title:'Total Value',value:catalogHiddenReport?.summary?.total_value,color:'#3FC6E8',fmt:formatCurrency},
             ].map((c,i)=>(
-              <Col xs={12} md={6} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={c.fmt ? parseFloat(c.value||0) : parseInt(c.value||0)}
-                    formatter={c.fmt ? v=>c.fmt(v) : undefined}
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.fmt ? parseFloat(c.value||0) : parseInt(c.value||0)}
+                formatter={c.fmt} color={c.color} span={{ xs: 12, md: 6 }} animDelay={i*40} />
             ))}
           </Row>
-          <Card title={`Hidden From Catalog (${(catalogHiddenReport?.items||[]).length} items)`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`Hidden From Catalog (${(catalogHiddenReport?.items||[]).length} items)`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(catalogHiddenReport?.items||[],'catalog_hidden_stock')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={catalogHiddenCols} dataSource={catalogHiddenReport?.items||[]} rowKey="Ornament_ID" size="small" loading={catalogHiddenLoading} pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={catalogHiddenCols} dataSource={catalogHiddenReport?.items||[]} rowKey="Ornament_ID" size="middle" loading={catalogHiddenLoading} pagination={{pageSize:20}} />
           </Card>
         </>
       ),
     },
     {
-      key: 'stock-classification', label: <span><StarOutlined style={{color:'#B8860B'}} /> Special Stock</span>,
+      key: 'stock-classification', label: <span><StarOutlined style={{color:'#3FC6E8'}} /> Special Stock</span>,
       children: (
         <>
           <Alert
@@ -440,27 +417,20 @@ export default function InventoryReportsPage() {
             message="Normal Stock + Special Stock = Total Physical Inventory — always, no exceptions"
             description="Special Stock (in-house karigar production, special collections, reserved pieces) is a display classification only. Every sale, from either classification, bills through the exact same GST/accounting/reports — this reconciliation is here so the totals are always checkable, not just asserted."
           />
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {[
               {title:'Normal Stock',d:stockClassification?.normal,color:'#52c41a'},
-              {title:'Special Stock',d:stockClassification?.special,color:'#B8860B'},
+              {title:'Special Stock',d:stockClassification?.special,color:'#3FC6E8'},
               {title:'Combined Physical Inventory',d:stockClassification?.combined,color:'#1890ff'},
             ].map((c,i)=>(
-              <Col xs={24} md={8} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={parseInt(c.d?.pieces||0)} suffix="pcs"
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} />
-                  <div style={{marginTop:4,fontSize:12,color:'#888'}}>
-                    {parseFloat(c.d?.weight||0).toFixed(3)}g &middot; {formatCurrency(c.d?.value||0)}
-                  </div>
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={parseInt(c.d?.pieces||0)} suffix="pcs" color={c.color}
+                secondary={`${parseFloat(c.d?.weight||0).toFixed(3)}g · ${formatCurrency(c.d?.value||0)}`}
+                span={{ xs: 24, md: 8 }} animDelay={i*40} />
             ))}
           </Row>
-          <Card title="By Metal" bodyStyle={{padding:0}} style={{borderRadius:8}} loading={stockClassificationLoading}>
+          <Card className="dash-panel-enter erp-card-elevated" title="By Metal" bodyStyle={{padding:0}} style={{borderRadius:12}} loading={stockClassificationLoading}>
             <Table
-              scroll={{ x: "max-content" }}
+              bordered scroll={{ x: "max-content" }}
               rowKey="metal"
               pagination={false}
               dataSource={Object.entries(stockClassification?.byMetal || {}).map(([metal, v]) => ({ metal, ...v }))}
@@ -479,7 +449,7 @@ export default function InventoryReportsPage() {
       ),
     },
     {
-      key: 'design-performance', label: <span><TrophyOutlined style={{color:'#B8860B'}} /> Design Performance</span>,
+      key: 'design-performance', label: <span><TrophyOutlined style={{color:'#3FC6E8'}} /> Design Performance</span>,
       children: (
         <>
           <Alert
@@ -487,14 +457,14 @@ export default function InventoryReportsPage() {
             message="Which design is good — real sell-through, not guesswork"
             description="Pieces sold vs. manufactured, and average days a piece of this design sits in stock before selling. Ranked fastest-selling first."
           />
-          <Card title={`By Design (${(designPerf||[]).length})`} bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card className="dash-panel-enter erp-card-elevated" title={`By Design (${(designPerf||[]).length})`} bodyStyle={{padding:0}} style={{borderRadius:12}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(designPerf||[],'design_performance')}>CSV</Button>}>
             <Table
-              scroll={{ x: "max-content" }}
+              bordered scroll={{ x: "max-content" }}
               loading={designPerfLoading}
               dataSource={designPerf||[]}
               rowKey="Design_ID"
-              size="small"
+              size="middle"
               pagination={{pageSize:20}}
               columns={[
                 { title: 'Design', dataIndex: 'Design_Name', render: (v,r) => <Space direction="vertical" size={0}><Text strong>{v}</Text><Text type="secondary" style={{fontSize:11}}>{r.Design_Code}</Text></Space> },
@@ -503,7 +473,7 @@ export default function InventoryReportsPage() {
                 { title: 'In Stock', dataIndex: 'pieces_in_stock', width: 90 },
                 { title: 'Sell-Through', dataIndex: 'sell_through_rate', width: 120, render: v => <Tag color={v>=70?'green':v>=40?'orange':'red'}>{v}%</Tag> },
                 { title: 'Avg Days to Sell', dataIndex: 'avg_days_to_sell', width: 130, render: v => v==null ? '-' : `${v}d` },
-                { title: 'Revenue', dataIndex: 'revenue', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+                { title: 'Revenue', dataIndex: 'revenue', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
               ]}
             />
           </Card>
@@ -514,11 +484,29 @@ export default function InventoryReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{margin:0}}><GoldOutlined style={{color:'#52c41a',marginRight:8}} />Inventory Reports</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Inventory Reports</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Current stock, movement, reorder alerts, location-wise stock and design performance</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
       </div>
 
       <PageTour steps={tourSteps} />

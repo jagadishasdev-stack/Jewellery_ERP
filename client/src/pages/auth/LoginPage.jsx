@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Form, Input, Button, Card, Typography, Space, Alert, Divider } from 'antd';
-import { UserOutlined, LockOutlined, ShopOutlined, GoldOutlined } from '@ant-design/icons';
+import { UserOutlined, LockOutlined, ShopOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -27,22 +27,25 @@ export default function LoginPage() {
 
   return (
     <Card
+      className="login-card-enter"
       style={{
         width: '100%',
         maxWidth: 420,
-        borderRadius: 16,
-        boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
-        border: 'none',
+        borderRadius: 18,
+        boxShadow: '0 30px 70px rgba(26,20,5,.16), 0 8px 24px rgba(26,20,5,.08)',
+        border: '1px solid rgba(63,198,232,.12)',
         margin: '0 auto',
       }}
-      styles={{ body: { padding: 'clamp(24px, 5vw, 44px) clamp(20px, 5vw, 40px)' } }}
+      styles={{ body: { padding: 'clamp(28px, 5vw, 44px) clamp(24px, 5vw, 40px)' } }}
     >
-      {/* Logo / Brand */}
-      <div style={{ textAlign: 'center', marginBottom: 32 }}>
-        <img src="/logo.png" alt="JewelSphere ERP" style={{ width: 280, maxWidth: '100%', marginBottom: 8 }} />
-        <Text style={{ fontSize: 13, color: '#888' }}>
-          Multi-Tenant Management System
-        </Text>
+      {/* Shown only on narrow screens, where the brand panel is hidden */}
+      <div className="login-mobile-logo" style={{ textAlign: 'center', marginBottom: 28, display: 'none' }}>
+        <img src="/logo.png" alt="JewelSphere ERP" style={{ width: 200, maxWidth: '100%' }} />
+      </div>
+
+      <div style={{ marginBottom: 30 }}>
+        <Title level={3} style={{ margin: 0, fontWeight: 800, color: 'var(--ink-900)' }}>Welcome back</Title>
+        <Text style={{ fontSize: 13, color: 'var(--ink-500)' }}>Sign in to your jewellery workspace</Text>
       </div>
 
       {error && (
@@ -52,20 +55,21 @@ export default function LoginPage() {
           showIcon
           closable
           onClose={() => setError('')}
-          style={{ marginBottom: 20, borderRadius: 8 }}
+          style={{ marginBottom: 20, borderRadius: 10 }}
         />
       )}
 
       <Form layout="vertical" onFinish={onFinish} size="large" requiredMark={false}>
         <Form.Item
           name="tenantId"
-          label={<Text style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>Tenant ID</Text>}
-          rules={[{ required: true, message: 'Enter your Tenant ID' }]}
+          label={<Text style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>Tenant ID or Store ID</Text>}
+          rules={[{ required: true, message: 'Enter your Tenant ID or Store ID' }]}
         >
           <Input
-            prefix={<ShopOutlined style={{ color: '#B8860B' }} />}
-            placeholder="e.g. VJ_BLR"
-            style={{ borderRadius: 8, height: 44 }}
+            className="login-input"
+            prefix={<ShopOutlined style={{ color: '#3FC6E8' }} />}
+            placeholder="e.g. 1  or  SA_MASTER"
+            style={{ borderRadius: 10, height: 46 }}
             autoComplete="organization"
           />
         </Form.Item>
@@ -76,9 +80,10 @@ export default function LoginPage() {
           rules={[{ required: true, message: 'Enter your username' }]}
         >
           <Input
-            prefix={<UserOutlined style={{ color: '#B8860B' }} />}
+            className="login-input"
+            prefix={<UserOutlined style={{ color: '#3FC6E8' }} />}
             placeholder="Username"
-            style={{ borderRadius: 8, height: 44 }}
+            style={{ borderRadius: 10, height: 46 }}
             autoComplete="username"
           />
         </Form.Item>
@@ -87,42 +92,44 @@ export default function LoginPage() {
           name="password"
           label={<Text style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>Password</Text>}
           rules={[{ required: true, message: 'Enter your password' }]}
-          style={{ marginBottom: 24 }}
+          style={{ marginBottom: 26 }}
         >
           <Input.Password
-            prefix={<LockOutlined style={{ color: '#B8860B' }} />}
+            className="login-input"
+            prefix={<LockOutlined style={{ color: '#3FC6E8' }} />}
             placeholder="Password"
-            style={{ borderRadius: 8, height: 44 }}
+            style={{ borderRadius: 10, height: 46 }}
             autoComplete="current-password"
           />
         </Form.Item>
 
         <Button
+          className="login-submit-btn"
           type="primary"
           htmlType="submit"
           loading={loading}
           block
           style={{
-            height:          48,
-            borderRadius:    8,
-            background:      'linear-gradient(135deg, #B8860B, #D4A017)',
+            height:          50,
+            borderRadius:    10,
+            background:      'linear-gradient(135deg, #3FC6E8, #6FD4EE)',
             border:          'none',
             fontSize:        15,
             fontWeight:      700,
             letterSpacing:   '0.3px',
-            boxShadow:       '0 4px 14px rgba(184,134,11,.40)',
+            boxShadow:       '0 6px 18px rgba(63,198,232,.35)',
           }}
         >
           {loading ? 'Signing in...' : 'Sign In →'}
         </Button>
       </Form>
 
-      <Divider style={{ margin: '24px 0 14px' }} />
+      <Divider style={{ margin: '26px 0 14px' }} />
 
-      <div style={{ textAlign: 'center', background: '#FAFAFA', borderRadius: 8, padding: '10px 14px' }}>
+      <div style={{ textAlign: 'center', background: 'var(--gold-pale)', borderRadius: 10, padding: '10px 14px' }}>
         <Space direction="vertical" size={2}>
           <Text style={{ fontSize: 11, color: '#888' }}>
-            Super Admin: Tenant ID = <Text code style={{ fontSize: 11 }}>SA_MASTER</Text>
+            Super Admin: Store ID <Text code style={{ fontSize: 11 }}>1</Text> or Tenant ID <Text code style={{ fontSize: 11 }}>SA_MASTER</Text>
           </Text>
           <Text style={{ fontSize: 10, color: '#bbb' }}>
             All data is isolated by tenant

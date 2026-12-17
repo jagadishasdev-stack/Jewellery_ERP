@@ -218,12 +218,12 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
           <Card size="small" style={{background:'#fafafa',borderRadius:6,marginBottom:12}}>
             <Row gutter={16}>
               {[
-                {l:'Gold Value', v:priceCalc.goldValue, c:'#B8860B'},
+                {l:'Gold Value', v:priceCalc.goldValue, c:'#3FC6E8'},
                 {l:'Making', v:priceCalc.makingChargeTotal, c:'#1890ff'},
                 {l:'Wastage', v:priceCalc.wastageAmount, c:'#fa8c16'},
                 {l:'Taxable', v:priceCalc.taxableValue, c:'#722ed1'},
                 {l:'GST 3%', v:priceCalc.gstAmount, c:'#52c41a'},
-                {l:'MRP', v:priceCalc.totalPrice, c:'#B8860B'},
+                {l:'MRP', v:priceCalc.totalPrice, c:'#3FC6E8'},
               ].map(s => (
                 <Col xs={4} key={s.l}>
                   <Statistic title={<Text style={{fontSize:10}}>{s.l}</Text>}
@@ -269,7 +269,7 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
         </Form.Item>
         <Button type="primary" htmlType="submit" block size="large"
           loading={saveMutation.isPending}
-          style={{background:'#B8860B',borderColor:'#B8860B',fontWeight:700}}>
+          style={{background:'#3FC6E8',borderColor:'#3FC6E8',fontWeight:700}}>
           Save Stock Entry & Generate Barcode
         </Button>
       </Form>
@@ -336,7 +336,7 @@ function EditOrnamentModal({ ornamentId, open, onClose }) {
         </Row>
         <Form.Item name="Special_Instructions" label="Notes"><Input.TextArea rows={2} /></Form.Item>
         <Button type="primary" htmlType="submit" block loading={updateMutation.isPending}
-          style={{background:'#B8860B',borderColor:'#B8860B'}}>Update Stock</Button>
+          style={{background:'#3FC6E8',borderColor:'#3FC6E8'}}>Update Stock</Button>
       </Form>
     </Modal>
   );
@@ -499,8 +499,8 @@ export default function StockManagementPage() {
       fixed: 'left',
       render: (v, r) => (
         <Space direction="vertical" size={0}>
-          <Space><BarcodeOutlined style={{color:'#B8860B'}} /><Text copyable style={{fontSize:11}}>{v}</Text></Space>
-          {r.HUID_Number && <Tag color="gold" style={{fontSize:9}}>HUID: {r.HUID_Number}</Tag>}
+          <Space><BarcodeOutlined style={{color:'#3FC6E8'}} /><Text copyable style={{fontSize:11}}>{v}</Text></Space>
+          {r.HUID_Number && <Tag color="purple" style={{fontSize:9}}>HUID: {r.HUID_Number}</Tag>}
         </Space>
       ),
     },
@@ -511,7 +511,7 @@ export default function StockManagementPage() {
           <Text strong style={{fontSize:13}}>{r.Type_Name || '-'}</Text>
           {r.Design_Name && <><br/><Text style={{fontSize:11,color:'#888'}}>{r.Design_Name}</Text></>}
           {r.Metal_Type && <Tag color={METAL_TYPE_COLORS[r.Metal_Type] || 'default'} style={{fontSize:10,marginLeft:4}}>{r.Metal_Type}</Tag>}
-          {r.Purity_Code && <Tag color="gold" style={{fontSize:10,marginLeft:4}}>{r.Purity_Code}</Tag>}
+          {r.Purity_Code && <Tag color="purple" style={{fontSize:10,marginLeft:4}}>{r.Purity_Code}</Tag>}
         </div>
       ),
     },
@@ -528,7 +528,7 @@ export default function StockManagementPage() {
       width: 110,
     },
     { title: 'Making/g', dataIndex: 'Base_Making_Charge_Per_Gram', width: 90, render: v => <Text style={{fontSize:11}}>{formatCurrency(v)}</Text> },
-    { title: 'MRP', dataIndex: 'Total_Price', width: 120, render: v => <Text strong style={{color:'#B8860B',fontSize:13}}>{formatCurrency(v)}</Text> },
+    { title: 'MRP', dataIndex: 'Total_Price', width: 120, render: v => <Text strong style={{color:'#3FC6E8',fontSize:13}}>{formatCurrency(v)}</Text> },
     {
       // Server-computed, single authoritative field (utils/ornamentStatus.js)
       // — this used to re-derive its own status client-side, including a
@@ -557,7 +557,7 @@ export default function StockManagementPage() {
       render: (v, r) => v === 'Special'
         ? (
           <Space direction="vertical" size={0}>
-            <Tag icon={<StarOutlined />} color="gold">Special</Tag>
+            <Tag icon={<StarOutlined />} color="purple">Special</Tag>
             {r.Special_Stock_Type && <Text style={{ fontSize: 10, color: '#888' }}>{r.Special_Stock_Type}</Text>}
           </Space>
         )
@@ -593,7 +593,7 @@ export default function StockManagementPage() {
   ];
 
   const summaryCards = [
-    { label: 'Total Items', value: inventoryData?.total || 0, color: '#B8860B', icon: <AppstoreOutlined /> },
+    { label: 'Total Items', value: inventoryData?.total || 0, color: '#3FC6E8', icon: <AppstoreOutlined /> },
     { label: 'Available (this page)', value: (inventoryData?.items||[]).filter(i=>!i.Is_Sold && i.Is_Stock_Available).length, color: '#52c41a', icon: <EyeOutlined /> },
     { label: 'Sold (this page)', value: (inventoryData?.items||[]).filter(i=>i.Is_Sold).length, color: '#ff4d4f', icon: <TagOutlined /> },
     { label: 'Gross Weight', value: parseFloat(inventoryReport?.overall?.total_weight||0), formatter: formatWeight, color: '#fa8c16', icon: <GoldOutlined /> },
@@ -609,21 +609,39 @@ export default function StockManagementPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">📦 Stock Management</div>
-          <div className="page-header-sub">Manage all jewellery stock — barcode, weight, purity, price, location</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <AppstoreOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Stock Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Manage all jewellery stock — barcode, weight, purity, price, location</Text>
+          </div>
+        </Space>
         <Space wrap>
-          <Button icon={<DownloadOutlined />} onClick={exportCSV}>Export CSV</Button>
-          <Select defaultValue="Opening" style={{width: 160}} onChange={v => setEntryModal(v)}>
+          <Button size="large" icon={<DownloadOutlined />} onClick={exportCSV}
+            style={{ background: 'rgba(255,255,255,0.22)', border: 'none', color: '#fff', fontWeight: 600 }}>
+            Export CSV
+          </Button>
+          <Select size="large" defaultValue="Opening" style={{width: 170}} onChange={v => setEntryModal(v)}>
             {entryTypes.map(e => <Option key={e.key} value={e.key}>{e.label}</Option>)}
           </Select>
           <Button
             ref={addStockRef}
-            type="primary"
+            size="large"
             icon={<PlusOutlined />}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 600 }}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
             onClick={() => setEntryModal('Purchase')}
           >
             Add Stock
@@ -659,7 +677,7 @@ export default function StockManagementPage() {
                 fontSize: 13, fontWeight: 700, letterSpacing: '0.2px',
                 background: active ? 'linear-gradient(135deg, var(--gold), var(--gold-light))' : '#fff',
                 color: active ? '#fff' : 'var(--ink-700)',
-                boxShadow: active ? '0 2px 8px rgba(184,134,11,.35)' : 'var(--shadow-sm)',
+                boxShadow: active ? '0 2px 8px rgba(63,198,232,.35)' : 'var(--shadow-sm)',
                 transition: 'all 0.15s ease',
               }}
             >
@@ -670,19 +688,19 @@ export default function StockManagementPage() {
       </div>
 
       {/* Barcode scan + filters — wraps on mobile */}
-      <Card className="erp-card" style={{ marginBottom: 10 }} bodyStyle={{ padding: '12px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '16px 18px' }}>
         <Space wrap style={{ width: '100%', gap: 8 }}>
           <div ref={barcodeSearchRef} style={{ width: '100%', maxWidth: 340 }}>
           <Space.Compact style={{ width: '100%' }}>
             <Input
-              prefix={<BarcodeOutlined style={{ color: '#B8860B' }} />}
+              prefix={<BarcodeOutlined style={{ color: '#3FC6E8' }} />}
               placeholder="Scan / enter barcode to find item"
               value={barcodeSearch}
               onChange={e => setBarcodeSearch(e.target.value)}
               onPressEnter={handleBarcodeSearch}
               style={{ minWidth: 200 }}
             />
-            <Button onClick={handleBarcodeSearch} icon={<SearchOutlined />} style={{ background: '#B8860B', color: '#fff', border: 'none' }}>Find</Button>
+            <Button onClick={handleBarcodeSearch} icon={<SearchOutlined />} style={{ background: '#3FC6E8', color: '#fff', border: 'none' }}>Find</Button>
           </Space.Compact>
           </div>
           <Select placeholder="Item Type" style={{ minWidth: 130 }} allowClear onChange={v => setFilters(f => ({ ...f, typeId: v || '', page: 1 }))}>
@@ -710,7 +728,7 @@ export default function StockManagementPage() {
       </Card>
 
       {/* Tabs */}
-      <Tabs activeKey={activeTab} onChange={k => { setActiveTab(k); setFilters(f => ({ ...f, page: 1 })); }} type="card"
+      <Tabs activeKey={activeTab} onChange={k => { setActiveTab(k); setFilters(f => ({ ...f, page: 1 })); }} type="card" size="large"
         items={[
           {
             key: 'available',
@@ -729,7 +747,7 @@ export default function StockManagementPage() {
 
       {/* Bulk catalog-visibility toolbar — appears once anything is selected */}
       {selectedRowKeys.length > 0 && (
-        <Card size="small" style={{ marginBottom: 10, background: '#fafafa' }} bodyStyle={{ padding: '8px 16px' }}>
+        <Card size="small" style={{ marginBottom: 10, marginTop: 16, background: '#fafafa', borderRadius: 10 }} bodyStyle={{ padding: '10px 16px' }}>
           <Space wrap>
             <Text strong>{selectedRowKeys.length} selected</Text>
             <Button
@@ -763,11 +781,12 @@ export default function StockManagementPage() {
         </Card>
       )}
 
-      <Card className="erp-card" style={{borderRadius:8,border:'none'}} bodyStyle={{padding:0}}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{borderRadius:12, marginTop: 16}} bodyStyle={{padding:0}}>
         <Table
             className="erp-table"
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={inventoryData?.items||[]} loading={isLoading}
-          rowKey="Ornament_ID" size="small"
+          rowKey="Ornament_ID" size="middle"
           rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
           locale={{ emptyText: (
             <EmptyState
@@ -793,7 +812,7 @@ export default function StockManagementPage() {
           not just what changed. Billing/GST/accounting are unaffected
           either way — this is purely which screen the item shows on. */}
       <Modal
-        title={<Space><StarOutlined style={{ color: '#B8860B' }} />Classify as Special Stock</Space>}
+        title={<Space><StarOutlined style={{ color: '#3FC6E8' }} />Classify as Special Stock</Space>}
         open={specialStockModal}
         onCancel={() => setSpecialStockModal(false)}
         footer={null}
@@ -815,7 +834,7 @@ export default function StockManagementPage() {
             <Input.TextArea rows={2} placeholder="Why is this stock being classified as Special?" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={classificationMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Classify {selectedRowKeys.length} Item(s) as Special Stock
           </Button>
         </Form>

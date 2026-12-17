@@ -39,16 +39,36 @@ const { sendSuccess, sendError } = require('../utils/response');
 // to the phone and back; see the PUT /api/super-admin/tenant/:id/
 // payment-gateway route in superAdmin.js for how a tenant's real keys get
 // stored). Returns null if nothing is configured yet.
+//
+// Deliberately the flat control-plane `db`, NOT `tenantDb` — confirmed
+// superAdmin.js's own read/write routes for this exact table (GET/PUT
+// /api/super-admin/tenant/:id/payment-gateway) also use the flat `db`,
+// i.e. Super Admin always writes a tenant's Razorpay keys into the
+// control-plane database. Reading them back via `tenantDb` would look
+// them up in a DEDICATED-DB tenant's own database instead — where Super
+// Admin never wrote anything — so that tenant's payment config would
+// always appear "not configured" no matter what Super Admin set up.
+// Harmless to still call this from inside a runWithTenantDb(...) block
+// (see the three call sites below, which also touch real per-tenant
+// tables like tbl_pg_order_track in the same block) — this function
+// just ignores that context entirely, same as any other `db(...)` call.
 async function getRazorpayConfig(tenantId) {
-  return tenantDb('tbl_payment_gateway_config')
+  return db('tbl_payment_gateway_config')
     .where({ Tenant_ID: tenantId, Gateway: 'razorpay', Is_Active: true })
     .first();
 }
 
 // ─── GET /api/core/getbranch/:storeId ──────────────────────────────────────
+// tbl_branch_master is a per-tenant table (confirmed: for a dedicated-DB
+// tenant it lives only in that tenant's own database, same family as
+// tbl_scheme_members below) — must go through getTenantDb/runWithTenantDb
+// like the Razorpay routes further down this file already do, not the
+// flat control-plane `db`, or a dedicated-DB tenant always gets an empty
+// list here no matter how many real branches it has.
 router.get('/getbranch/:storeId', async (req, res) => {
   try {
-    const branches = await db('tbl_branch_master')
+    const tenantDbConn = await getTenantDb(req.params.storeId);
+    const branches = await runWithTenantDb(tenantDbConn, () => tenantDb('tbl_branch_master')
       .where({ Tenant_ID: req.params.storeId, Is_Active: true })
       .orderBy('Is_Head_Office', 'desc')
       .orderBy('Branch_Name')
@@ -59,7 +79,7 @@ router.get('/getbranch/:storeId', async (req, res) => {
         'City as city',
         'Phone as phone',
         'Is_Head_Office as is_head_office',
-      );
+      ));
     return res.json(branches);
   } catch (err) {
     console.error('getbranch error:', err.message);
@@ -81,7 +101,8 @@ router.get('/getGroups', async (req, res) => {
   if (!tenantId) return res.json([]);
 
   try {
-    const groups = await db('tbl_scheme_groups as g')
+    const tenantDbConn = await getTenantDb(tenantId);
+    const groups = await runWithTenantDb(tenantDbConn, () => tenantDb('tbl_scheme_groups as g')
       .join('tbl_scheme_master as s', function () {
         this.on('s.Scheme_ID', '=', 'g.Scheme_ID').andOn('s.Tenant_ID', '=', 'g.Tenant_ID');
       })
@@ -96,7 +117,7 @@ router.get('/getGroups', async (req, res) => {
         's.Scheme_Name as scheme_name',
         's.Description as description',
         's.Scheme_Type as scheme_type',
-      );
+      ));
 
     // "gold_scheme" is a distinct real-time Digi Gold/Silver buying feature
     // (BuyMetalScreen.jsx), not just "the scheme type happens to be gold" —
@@ -117,39 +138,41 @@ router.get('/getGroups', async (req, res) => {
 router.get('/member-with-group', async (req, res) => {
   const tenantId = req.query.storeID || req.query.store_id;
   if (!tenantId) return res.json([]);
+  if (!req.query.groupCode && !req.query.idAndGroup) return res.json([]);
 
   try {
-    let query = db('tbl_scheme_members as m')
-      .join('tbl_scheme_groups as g', function () {
-        this.on('g.Group_ID', '=', 'm.Group_ID').andOn('g.Tenant_ID', '=', 'm.Tenant_ID');
-      })
-      .join('tbl_scheme_master as s', function () {
-        this.on('s.Scheme_ID', '=', 'm.Scheme_ID').andOn('s.Tenant_ID', '=', 'm.Tenant_ID');
-      })
-      .where({ 'm.Tenant_ID': tenantId });
+    const tenantDbConn = await getTenantDb(tenantId);
+    const rows = await runWithTenantDb(tenantDbConn, () => {
+      let query = tenantDb('tbl_scheme_members as m')
+        .join('tbl_scheme_groups as g', function () {
+          this.on('g.Group_ID', '=', 'm.Group_ID').andOn('g.Tenant_ID', '=', 'm.Tenant_ID');
+        })
+        .join('tbl_scheme_master as s', function () {
+          this.on('s.Scheme_ID', '=', 'm.Scheme_ID').andOn('s.Tenant_ID', '=', 'm.Tenant_ID');
+        })
+        .where({ 'm.Tenant_ID': tenantId });
 
-    if (req.query.groupCode && req.query.memberCode) {
-      query = query.andWhere({ 'g.Group_Code': req.query.groupCode, 'm.Member_Number': req.query.memberCode });
-    } else if (req.query.idAndGroup) {
-      query = query.andWhere({ 'm.Mobile': req.query.idAndGroup });
-    } else {
-      return res.json([]);
-    }
+      if (req.query.groupCode && req.query.memberCode) {
+        query = query.andWhere({ 'g.Group_Code': req.query.groupCode, 'm.Member_Number': req.query.memberCode });
+      } else {
+        query = query.andWhere({ 'm.Mobile': req.query.idAndGroup });
+      }
 
-    const rows = await query.select(
-      'm.Member_ID as member_id',
-      'm.Member_Number as member_no',
-      'm.Mobile as mobile',
-      'm.Installment_Amount as scheme_amount',
-      'm.Total_Amount_Paid as amountPaid',
-      'm.Joining_Date as member_created_at',
-      'm.Maturity_Date as MaturityDate',
-      'm.Status as member_status',
-      'g.Group_Code as mgroup',
-      'g.Group_Code as code',
-      'g.Total_Installments as no_inst',
-      's.Scheme_Name as scheme_name',
-    );
+      return query.select(
+        'm.Member_ID as member_id',
+        'm.Member_Number as member_no',
+        'm.Mobile as mobile',
+        'm.Installment_Amount as scheme_amount',
+        'm.Total_Amount_Paid as amountPaid',
+        'm.Joining_Date as member_created_at',
+        'm.Maturity_Date as MaturityDate',
+        'm.Status as member_status',
+        'g.Group_Code as mgroup',
+        'g.Group_Code as code',
+        'g.Total_Installments as no_inst',
+        's.Scheme_Name as scheme_name',
+      );
+    });
 
     // Legacy field: 'A' = matured/closed (shown as "Completed" in the UI
     // and eligible to be filtered out once past its maturity date),
@@ -205,33 +228,38 @@ router.post('/userledger', async (req, res) => {
   const { groupCode, memberCode, mobile } = req.body;
   if (!tenantId) return res.json([]);
 
+  if (!groupCode && !mobile) return res.json([]);
+
   try {
-    let memberQuery = db('tbl_scheme_members as m')
-      .join('tbl_scheme_groups as g', function () {
-        this.on('g.Group_ID', '=', 'm.Group_ID').andOn('g.Tenant_ID', '=', 'm.Tenant_ID');
-      })
-      .where({ 'm.Tenant_ID': tenantId });
+    const tenantDbConn = await getTenantDb(tenantId);
+    const { member, txns } = await runWithTenantDb(tenantDbConn, async () => {
+      let memberQuery = tenantDb('tbl_scheme_members as m')
+        .join('tbl_scheme_groups as g', function () {
+          this.on('g.Group_ID', '=', 'm.Group_ID').andOn('g.Tenant_ID', '=', 'm.Tenant_ID');
+        })
+        .where({ 'm.Tenant_ID': tenantId });
 
-    if (groupCode && memberCode) {
-      memberQuery = memberQuery.andWhere({ 'g.Group_Code': groupCode, 'm.Member_Number': memberCode });
-    } else if (mobile) {
-      memberQuery = memberQuery.andWhere({ 'm.Mobile': mobile });
-    } else {
-      return res.json([]);
-    }
+      if (groupCode && memberCode) {
+        memberQuery = memberQuery.andWhere({ 'g.Group_Code': groupCode, 'm.Member_Number': memberCode });
+      } else {
+        memberQuery = memberQuery.andWhere({ 'm.Mobile': mobile });
+      }
 
-    const member = await memberQuery.select('m.Member_ID').first();
+      const member = await memberQuery.select('m.Member_ID').first();
+      if (!member) return { member: null, txns: [] };
+
+      const txns = await tenantDb('tbl_scheme_transactions')
+        .where({ Tenant_ID: tenantId, Member_ID: member.Member_ID })
+        .orderBy('Payment_Date', 'desc')
+        .select(
+          'Receipt_Number as voucher_no',
+          'Payment_Date as voucher_date',
+          'Net_Amount as amount',
+          'Payment_Mode as payment_mode_raw',
+        );
+      return { member, txns };
+    });
     if (!member) return res.json([]);
-
-    const txns = await db('tbl_scheme_transactions')
-      .where({ Tenant_ID: tenantId, Member_ID: member.Member_ID })
-      .orderBy('Payment_Date', 'desc')
-      .select(
-        'Receipt_Number as voucher_no',
-        'Payment_Date as voucher_date',
-        'Net_Amount as amount',
-        'Payment_Mode as payment_mode_raw',
-      );
 
     // Legacy numeric payment-mode codes the mobile app's print-voucher
     // dialog already knows how to label (see Ledger.js's paymentMapping).
@@ -524,13 +552,16 @@ router.get('/myDraws', async (req, res) => {
   if (!tenantId || !mobile) return res.json([]);
 
   try {
-    const member = await db('tbl_scheme_members').where({ Tenant_ID: tenantId, Mobile: mobile }).first('Member_ID');
-    if (!member) return res.json([]);
+    const tenantDbConn = await getTenantDb(tenantId);
+    const draws = await runWithTenantDb(tenantDbConn, async () => {
+      const member = await tenantDb('tbl_scheme_members').where({ Tenant_ID: tenantId, Mobile: mobile }).first('Member_ID');
+      if (!member) return [];
 
-    const draws = await db('tbl_scheme_draws')
-      .where({ Tenant_ID: tenantId, Winner_Member_ID: member.Member_ID })
-      .select('Draw_ID', 'Draw_Name', 'Draw_Type', 'Draw_Date', 'Prize_Type', 'Prize_Value', 'Prize_Description')
-      .orderBy('Draw_Date', 'desc');
+      return tenantDb('tbl_scheme_draws')
+        .where({ Tenant_ID: tenantId, Winner_Member_ID: member.Member_ID })
+        .select('Draw_ID', 'Draw_Name', 'Draw_Type', 'Draw_Date', 'Prize_Type', 'Prize_Value', 'Prize_Description')
+        .orderBy('Draw_Date', 'desc');
+    });
 
     return res.json(draws);
   } catch (err) {

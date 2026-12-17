@@ -10,6 +10,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 const { authenticate, requireSuperAdmin } = require('../middleware/auth');
 const dayjs = require('dayjs');
 const { auditLog } = require('../utils/auditLogger');
+const { isFeatureEnabled } = require('../utils/featureFlags');
 
 // Business type → default column mapping
 const BT_COL = {
@@ -209,6 +210,24 @@ router.post('/provision', authenticate, async (req, res) => {
   } catch (err) {
     console.error('Provision error:', err.message);
     return sendError(res, 500, 'Failed to provision modules.');
+  }
+});
+
+// ─── GET /api/modules/feature-flag/:key — is THIS flag on for MY tenant? ───────
+// Self-service, unlike super-admin.js's tenant/:id/feature-flags (which lets
+// a Super Admin manage any tenant). Any logged-in user can check their own
+// tenant's flags — that's how a tenant's own UI decides whether to render a
+// bespoke customization. Defaults to false (safe) on any error — the
+// opposite of useModules()'s fail-open default, deliberately: an unknown or
+// failed flag check must never accidentally turn an experimental
+// customization on for everyone.
+router.get('/feature-flag/:key', authenticate, async (req, res) => {
+  try {
+    const enabled = await isFeatureEnabled(req.user.tenantId, req.params.key);
+    return sendSuccess(res, { key: req.params.key, enabled });
+  } catch (err) {
+    console.error('Feature flag check error:', err.message);
+    return sendSuccess(res, { key: req.params.key, enabled: false });
   }
 });
 

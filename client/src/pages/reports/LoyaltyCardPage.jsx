@@ -8,12 +8,13 @@
  * one anywhere in this app today.
  */
 import React, { useState } from 'react';
-import { Typography, Card, Table, Tabs, Button, Space, Tag, Modal, Form, Select, Input, DatePicker, message, Statistic, Row, Col } from 'antd';
+import { Typography, Card, Table, Tabs, Button, Space, Tag, Modal, Form, Select, Input, DatePicker, message, Row, Col } from 'antd';
 import { IdcardOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { complianceApi, customersApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -57,15 +58,15 @@ export default function LoyaltyCardPage() {
   const memberCols = [
     { title: 'Customer', dataIndex: 'Customer_Name', render: (v) => <Text strong>{v}</Text> },
     { title: 'Mobile', dataIndex: 'Mobile_1' },
-    { title: 'Card Number', dataIndex: 'Loyalty_Card_Number', render: (v) => <Tag color="gold">{v}</Tag> },
+    { title: 'Card Number', dataIndex: 'Loyalty_Card_Number', render: (v) => <Tag color="purple">{v}</Tag> },
     { title: 'Issued', dataIndex: 'Loyalty_Card_Issue_Date', render: (v) => v ? dayjs(v).format('DD-MMM-YYYY') : '-' },
-    { title: 'Loyalty Points', dataIndex: 'Loyalty_Points', render: (v) => <Text strong style={{ color: '#B8860B' }}>{parseFloat(v || 0)}</Text> },
+    { title: 'Loyalty Points', dataIndex: 'Loyalty_Points', render: (v) => <Text strong style={{ color: '#3FC6E8' }}>{parseFloat(v || 0)}</Text> },
   ];
 
   const dsCols = [
     { title: 'Time', dataIndex: 'Created_Date', render: (v) => dayjs(v).format('hh:mm A') },
     { title: 'Customer', dataIndex: 'Customer_Name', render: (v) => v || '-' },
-    { title: 'Card Number', dataIndex: 'Loyalty_Card_Number', render: (v) => v ? <Tag color="gold">{v}</Tag> : '-' },
+    { title: 'Card Number', dataIndex: 'Loyalty_Card_Number', render: (v) => v ? <Tag color="purple">{v}</Tag> : '-' },
     { title: 'Type', dataIndex: 'Txn_Type', render: (v) => <Tag color={v === 'Earned' ? 'green' : v === 'Redeemed' ? 'blue' : v === 'Expired' ? 'red' : 'default'}>{v}</Tag> },
     { title: 'Points', dataIndex: 'Points' },
     { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
@@ -75,10 +76,10 @@ export default function LoyaltyCardPage() {
     {
       key: 'members', label: <span>💳 Members</span>,
       children: (
-        <Card title="Loyalty Card Members" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-          extra={<Button size="small" type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setIssueOpen(true)}>Issue Card</Button>}>
+        <Card title="Loyalty Card Members" bodyStyle={{ padding: 0 }} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }}
+          extra={<Button size="small" type="primary" icon={<PlusOutlined />} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => setIssueOpen(true)}>Issue Card</Button>}>
           <Table
-            scroll={{ x: 'max-content' }} size="small" loading={membersLoading} rowKey="Customer_ID" pagination={{ pageSize: 20 }}
+            bordered scroll={{ x: 'max-content' }} size="middle" loading={membersLoading} rowKey="Customer_ID" pagination={{ pageSize: 20 }}
             dataSource={members || []} columns={memberCols}
             locale={{ emptyText: 'No loyalty cards issued yet.' }}
           />
@@ -89,24 +90,16 @@ export default function LoyaltyCardPage() {
       key: 'day-sheet', label: <span>📅 Day Sheet</span>,
       children: (
         <>
-          <Card size="small" style={{ borderRadius: 8, marginBottom: 14 }}>
-            <DatePicker value={dsDate} onChange={(d) => d && setDsDate(d)} format="DD-MMM-YYYY" />
+          <Card size="small" className="erp-card-elevated" style={{ borderRadius: 10, marginBottom: 16, border: '1px solid var(--ink-300, #d1d5db)' }}>
+            <DatePicker size="large" value={dsDate} onChange={(d) => d && setDsDate(d)} format="DD-MMM-YYYY" />
           </Card>
-          <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
-            <Col xs={12} md={6}>
-              <Card bodyStyle={{ padding: '10px 12px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: '3px solid #52c41a' }}>
-                <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Points Earned</Text>} value={daySheet?.totalEarned || 0} valueStyle={{ color: '#52c41a', fontSize: 16, fontWeight: 700 }} />
-              </Card>
-            </Col>
-            <Col xs={12} md={6}>
-              <Card bodyStyle={{ padding: '10px 12px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: '3px solid #1890ff' }}>
-                <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Points Redeemed</Text>} value={daySheet?.totalRedeemed || 0} valueStyle={{ color: '#1890ff', fontSize: 16, fontWeight: 700 }} />
-              </Card>
-            </Col>
+          <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+            <KPICard title="Points Earned" value={daySheet?.totalEarned || 0} color="#52c41a" span={{ xs: 12, md: 6 }} animDelay={0} />
+            <KPICard title="Points Redeemed" value={daySheet?.totalRedeemed || 0} color="#1890ff" span={{ xs: 12, md: 6 }} animDelay={40} />
           </Row>
-          <Card title={`Loyalty Transactions — ${dsDate.format('DD-MMM-YYYY')}`} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+          <Card title={`Loyalty Transactions — ${dsDate.format('DD-MMM-YYYY')}`} bodyStyle={{ padding: 0 }} className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }}>
             <Table
-              scroll={{ x: 'max-content' }} size="small" loading={dsLoading} rowKey="Loyalty_ID" pagination={{ pageSize: 20 }}
+              bordered scroll={{ x: 'max-content' }} size="middle" loading={dsLoading} rowKey="Loyalty_ID" pagination={{ pageSize: 20 }}
               dataSource={daySheet?.transactions || []} columns={dsCols}
               locale={{ emptyText: 'No loyalty activity on this date.' }}
             />
@@ -118,11 +111,28 @@ export default function LoyaltyCardPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><IdcardOutlined style={{ color: '#B8860B', marginRight: 8 }} />Loyalty Card</Title>
-        <Text type="secondary" style={{ fontSize: 12 }}>Card identifier on top of the existing points system — Members and daily activity</Text>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <IdcardOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Loyalty Card</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Card identifier on top of the existing points system — Members and daily activity</Text>
+          </div>
+        </Space>
       </div>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
 
       <Modal title="Issue Loyalty Card" open={issueOpen} onCancel={() => { setIssueOpen(false); form.resetFields(); }} footer={null} destroyOnClose>
         <Form form={form} layout="vertical" onFinish={(v) => issueMutation.mutate(v)}>
@@ -134,7 +144,7 @@ export default function LoyaltyCardPage() {
           <Form.Item name="Card_Number" label="Card Number" rules={[{ required: true }]}>
             <Input placeholder="e.g. LC-00123" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={issueMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={issueMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Issue Card
           </Button>
         </Form>

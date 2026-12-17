@@ -23,7 +23,7 @@ import {
   CheckCircleFilled, ExclamationCircleOutlined, TagOutlined,
   WalletOutlined, BankOutlined, PictureOutlined, HistoryOutlined,
   EyeOutlined, FileSearchOutlined, FileImageOutlined,
-  CalculatorOutlined, SafetyCertificateOutlined,
+  CalculatorOutlined, SafetyCertificateOutlined, EditOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -31,10 +31,9 @@ import { ornamentsApi, customersApi, salesApi, savingsApi, dayCloseApi, oldGoldA
 import { useCartStore } from '../../store/cartStore';
 import { useCounterStore } from '../../store/counterStore';
 import { useAuthStore } from '../../store/authStore';
-import { useDataMode } from '../../contexts/DataModeContext';
 import { useSocket } from '../../hooks/useSocket';
 import { useGoldRate } from '../../hooks/useGoldRate';
-import { formatCurrency, formatWeight, calculateOldGoldExchange } from '../../utils/calculations';
+import { formatCurrency, formatWeight, calculateOldGoldExchange, repriceOrnament } from '../../utils/calculations';
 import CustomerSearchModal from './CustomerSearchModal';
 import { printThermalReceipt, buildSalesBillStudioData } from '../../utils/thermalReceipt';
 import PrinterOverrideButton from '../../components/PrinterOverrideButton';
@@ -101,20 +100,20 @@ function CashDenominationPopover({ onApply }) {
         <div style={{ width: 220 }}>
           {CASH_DENOMINATIONS.map((d) => (
             <div key={d} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text style={{ fontSize: 12, width: 50 }}>₹{d} ×</Text>
+              <Text style={{ fontSize: 14, width: 50 }}>₹{d} ×</Text>
               <InputNumber size="small" min={0} style={{ width: 80 }}
                 value={counts[d] || 0}
                 onChange={(v) => setCounts((p) => ({ ...p, [d]: v || 0 }))} />
-              <Text style={{ fontSize: 12, width: 70, textAlign: 'right' }}>{formatCurrency(d * (counts[d] || 0))}</Text>
+              <Text style={{ fontSize: 14, width: 70, textAlign: 'right' }}>{formatCurrency(d * (counts[d] || 0))}</Text>
             </div>
           ))}
           <Divider style={{ margin: '6px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
             <Text strong>Total</Text>
-            <Text strong style={{ color: '#B8860B' }}>{formatCurrency(total)}</Text>
+            <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(total)}</Text>
           </div>
           <Button size="small" type="primary" block
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
             onClick={() => { onApply(total); setCounts({}); }}>
             Apply to Amount
           </Button>
@@ -135,13 +134,16 @@ export default function POSPage() {
   const isMobile = !screens.lg;
 
   // ── Counter / Auth ─────────────────────────────────────────────────────────
-  const { isUnofficial } = useDataMode();
   const { counterName: rawCounterName, counterId } = useCounterStore();
   const counterName = rawCounterName || 'Billing Counter';
   const { goldRate, rates } = useGoldRate();
   const { emitCartUpdate, emitCheckoutComplete, emitClearDisplay } = useSocket();
   const { user } = useAuthStore();
   const navigate = useNavigate();
+  // Shared shop-branding object every print/preview call below uses —
+  // built once here instead of repeating the same field-by-field mapping
+  // at each call site (see auth.js's login response for what's in `user`).
+  const tenantInfo = { Company_Name: user?.companyName, GST_No: user?.gstNo, Phone: user?.phone, Address: user?.address, City: user?.city, Logo_URL: user?.logoUrl };
 
   // ── Recent Bills quick-access panel ─────────────────────────────────────────
   const [recentBillsOpen, setRecentBillsOpen] = useState(false);
@@ -151,6 +153,17 @@ export default function POSPage() {
     queryFn: () => salesApi.list({ limit: 10 }).then((r) => r.data.data.items),
     enabled: recentBillsOpen,
   });
+  // Finds the bank account a sale's (or an in-progress checkout's) payment
+  // actually used, from either a fetched `payments` row list (reprint) or
+  // the live `paymentSplits` state (new sale, not saved anywhere yet) — so
+  // the invoice can show the real account/IFSC the money went to, not just
+  // "Bank Transfer" with nothing to act on.
+  const findBankAccountFor = (payments) => {
+    const bankPayment = (payments || []).find(p => p.Bank_Account_ID || p.bankAccountId);
+    const accountId = bankPayment?.Bank_Account_ID || bankPayment?.bankAccountId;
+    return accountId ? (bankAccounts || []).find(b => b.Account_ID === accountId) : null;
+  };
+
   // printerNameOverride (spec §16) — set when the user picks a specific
   // printer from the Recent Bills dropdown arrow instead of the plain
   // reprint click; undefined means "use the configured Sales Bill default."
@@ -158,8 +171,8 @@ export default function POSPage() {
     setReprintingId(saleId);
     try {
       const res = await salesApi.getById(saleId);
-      const { sale, items: saleItems } = res.data.data;
-      const printResult = await printThermalReceipt(sale, saleItems, { Company_Name: user?.companyName, GST_No: user?.gstNo }, printerNameOverride, copyLabel);
+      const { sale, items: saleItems, payments } = res.data.data;
+      const printResult = await printThermalReceipt(sale, saleItems, tenantInfo, printerNameOverride, copyLabel, findBankAccountFor(payments));
       if (printResult?.success) message.success(copyLabel ? `${copyLabel} printed.` : 'Reprinted.');
       else message.warning('Reprint sent to the fallback print dialog — the configured printer may be offline.');
     } catch {
@@ -188,26 +201,44 @@ export default function POSPage() {
 
   // Preview before printing — shows the actual designed invoice (real
   // saved colors/layout, real bill data) rather than sending straight to a
-  // printer blind. Deliberately NOT inserted into the auto-print that
-  // fires right after completing a sale (see createSaleMutation below) —
-  // that's intentionally fire-and-forget so checkout never waits on
-  // printing; this is an explicit, opt-in "Preview" action next to Reprint
-  // instead, for a bill the admin wants to check first.
-  const [previewState, setPreviewState] = useState({ open: false, saleId: null, docNumber: null, data: null });
+  // printer blind. Two distinct callers share this same state/modal:
+  //   - "Preview" next to Reprint, for a past bill (saleId set, re-fetches).
+  //   - The checkout success flow below — the sale is already saved and the
+  //     cart is already cleared by the time this opens (so checkout never
+  //     waits on it), but printing itself is now an explicit, opt-in choice
+  //     of which copy to print, not a blind fire-and-forget.
+  const [previewState, setPreviewState] = useState({ open: false, saleId: null, docNumber: null, data: null, freshSale: null });
   const openPreview = async (saleId) => {
     try {
       const res = await salesApi.getById(saleId);
-      const { sale, items: saleItems } = res.data.data;
+      const { sale, items: saleItems, payments } = res.data.data;
       setPreviewState({
-        open: true, saleId,
+        open: true, saleId, freshSale: null,
         docNumber: sale.Invoice_Number,
-        data: buildSalesBillStudioData(sale, saleItems, { Company_Name: user?.companyName, GST_No: user?.gstNo }),
+        data: buildSalesBillStudioData(sale, saleItems, tenantInfo, findBankAccountFor(payments)),
       });
     } catch {
       message.error('Failed to load this bill for preview.');
     }
   };
-  const closePreview = () => setPreviewState({ open: false, saleId: null, docNumber: null, data: null });
+  const closePreview = () => setPreviewState({ open: false, saleId: null, docNumber: null, data: null, freshSale: null });
+  // Dual-copy printing for a JUST-COMPLETED sale — everything needed
+  // (sale, items, which bank account was used) is already in hand from the
+  // mutation response, so this never re-fetches, unlike reprintBill.
+  const printNewSaleCopy = async (copyLabel) => {
+    if (!previewState.freshSale) return;
+    const { sale, saleItems, bankAccount } = previewState.freshSale;
+    setReprintingId(sale.Sale_ID);
+    try {
+      const printResult = await printThermalReceipt(sale, saleItems, tenantInfo, undefined, copyLabel, bankAccount);
+      if (printResult?.success) message.success(`${copyLabel} printed.`);
+      else message.warning(`${copyLabel} sent to the fallback print dialog — the configured printer may be offline.`);
+    } catch {
+      message.error('Failed to print this invoice.');
+    } finally {
+      setReprintingId(null);
+    }
+  };
   const printFromPreview = async () => {
     await reprintBill(previewState.saleId);
     closePreview();
@@ -244,7 +275,7 @@ export default function POSPage() {
   };
 
   const {
-    items, customer, addItem, removeItem, clearCart, setCustomer,
+    items, customer, addItem, removeItem, updateItem, clearCart, setCustomer,
     getCartTotals, getSocketCartData, setOldGold,
   } = useCartStore();
 
@@ -275,6 +306,12 @@ export default function POSPage() {
   const [searchType, setSearchType] = useState('barcode');
   const [lastScannedItem, setLastScannedItem] = useState(null);
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
+  // Cart line-item edit drawer — the actual cart item being edited, plus
+  // the in-progress form values (kept separate so the live preview can
+  // recompute on every keystroke without touching the committed cart item
+  // until Save). null = drawer closed.
+  const [editingItem, setEditingItem] = useState(null);
+  const [editForm, setEditForm] = useState({ makingChargePerGram: 0, wastagePercent: 0, discountPercent: 0, goldRate: 0 });
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState(0); // 0=payments, 1=confirm
 
@@ -295,14 +332,6 @@ export default function POSPage() {
   const [saleType, setSaleType] = useState('Retail');
   const [invoiceType, setInvoiceType] = useState('Tax Invoice');
   const [panVerified, setPanVerified] = useState(false);
-
-  // Unofficial mode sales are cash-only — collapse any non-cash splits back
-  // to a single Cash entry (server also enforces this, this is just the UX).
-  useEffect(() => {
-    if (isUnofficial) {
-      setPaymentSplits(prev => [{ mode: 'Cash', amount: prev.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0), reference: '' }]);
-    }
-  }, [isUnofficial]);
 
   // Adjustments
   const [oldGoldEntry, setOldGoldEntry] = useState({
@@ -429,16 +458,38 @@ export default function POSPage() {
   const removeSchemeAdjustment = (memberId) =>
     setAppliedSchemeAdjustments(prev => prev.filter(a => a.Member_ID !== memberId));
 
+  // ── Cart line-item edit ──────────────────────────────────────────────────
+  const openEditItem = (item) => {
+    setEditingItem(item);
+    setEditForm({
+      makingChargePerGram: parseFloat(item.Base_Making_Charge_Per_Gram || 0),
+      wastagePercent: parseFloat(item.Wastage_Percentage || 3),
+      discountPercent: parseFloat(item.Discount_Percentage || 0),
+      goldRate: parseFloat(item.Current_Gold_Rate || 0),
+    });
+  };
+  const editPreview = useMemo(() => {
+    if (!editingItem) return null;
+    return repriceOrnament(editingItem, editForm);
+  }, [editingItem, editForm]);
+  const saveEditItem = () => {
+    updateItem(editingItem.Ornament_ID, editForm);
+    message.success('Item updated.');
+    setEditingItem(null);
+  };
+
   // ── Barcode / Article / Design search ─────────────────────────────────────
   const handleSearch = async () => {
     if (!searchInput.trim()) return;
     try {
       let ornament = null;
-      // Billing must be able to find and sell Hidden/Special stock — it's
-      // real, GST-included inventory, only kept out of casual browsing and
-      // Official reports (see applyStockVisibility's own comment). Without
-      // this, scanning a hidden item's barcode at the counter fails with
-      // "not found" even though it's genuinely in stock.
+      // Special (non-hidden) stock is real, GST-included inventory kept out
+      // of casual browsing only — still findable here. Genuinely
+      // hidden-from-Sales-Floor stock is NOT: `includeHidden` is only
+      // honored server-side in Full Inventory/Practice mode, never on the
+      // Sales Floor (see applyStockVisibility's own comment) — scanning a
+      // hidden item's barcode here correctly reports "not found" until it's
+      // shown on the Sales Floor again from Full Inventory.
       if (searchType === 'barcode' || searchType === 'article') {
         const res = await ornamentsApi.getByBarcode(searchInput.trim(), { includeHidden: true });
         ornament = res.data.data;
@@ -449,7 +500,7 @@ export default function POSPage() {
       if (!ornament) { message.error('Item not found'); return; }
       if (ornament.Is_Sold) { message.warning('Already sold.'); return; }
       if (!ornament.Is_Stock_Available) { message.warning('Not available.'); return; }
-      addItem(ornament);
+      addItem(ornament, rates);
       setLastScannedItem(ornament);
       setSearchInput('');
       message.success(`${ornament.Type_Name || 'Item'} added — ${formatCurrency(ornament.Total_Price)}`);
@@ -535,16 +586,21 @@ export default function POSPage() {
           duration: 8,
         });
       }
-      // Fire-and-forget by design (checkout must not block on printing) —
-      // but a failed print (spec §26) still needs to be distinct from "the
-      // sale itself failed," which it never is: the invoice above already
-      // saved successfully regardless of what happens here.
-      printThermalReceipt(sale, saleItems, { Company_Name: user?.companyName, GST_No: user?.gstNo })
-        .then((printResult) => {
-          if (!printResult?.success) {
-            message.warning(`Invoice ${sale.Invoice_Number} saved, but printing failed — check the printer and reprint from Recent Bills.`);
-          }
-        });
+      // The sale is already saved by this point — nothing below can undo
+      // that. Checkout itself still never waits on printing: the cart
+      // clears and the counter is free for the next customer immediately,
+      // the SAME tick this preview opens. What changed is what used to be
+      // a blind fire-and-forget print is now an explicit "which copy" choice
+      // (Shop Copy / Customer Copy / Both) against the real designed
+      // invoice — staff can also just close this without printing at all;
+      // Reprint from Recent Bills always covers it later either way.
+      const bankAccount = findBankAccountFor(paymentSplits);
+      setPreviewState({
+        open: true, saleId: sale.Sale_ID,
+        docNumber: sale.Invoice_Number,
+        data: buildSalesBillStudioData(sale, saleItems, tenantInfo, bankAccount),
+        freshSale: { sale, saleItems, bankAccount },
+      });
       clearCart();
       setPaymentSplits([{ mode: 'Cash', amount: 0, reference: '' }]);
       setOldGoldEntry({ weight: 0, purity: 91.67, meltDeduct: 2, rate: goldRate || 0, value: 0, applied: false, exchangeId: null, voucherNumber: null });
@@ -646,39 +702,44 @@ export default function POSPage() {
 
   // ── Cart table columns ────────────────────────────────────────────────────
   const cartColumns = [
-    { title: '#', width: 28, render: (_, __, i) => <Text style={{ color: '#888', fontSize: 10 }}>{i+1}</Text> },
-    { title: '', width: 44, render: (_, r) => (
-      <div style={{ width: 36, height: 36, borderRadius: 6, overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    { title: '#', width: 32, render: (_, __, i) => <Text style={{ color: '#888', fontSize: 13 }}>{i+1}</Text> },
+    { title: '', width: 54, render: (_, r) => (
+      <div style={{ width: 44, height: 44, borderRadius: 8, overflow: 'hidden', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         {r.Product_Image_URL
-          ? <Image src={r.Product_Image_URL} width={36} height={36} style={{ objectFit: 'cover' }} />
-          : <PictureOutlined style={{ fontSize: 14, color: '#ccc' }} />}
+          ? <Image src={r.Product_Image_URL} width={44} height={44} style={{ objectFit: 'cover' }} />
+          : <PictureOutlined style={{ fontSize: 18, color: '#ccc' }} />}
       </div>
     )},
     { title: 'Item', render: (_, r) => (
       <div>
-        <Text strong style={{ fontSize: 12 }}>{r.Type_Name || 'Item'}</Text>
-        <br /><Text style={{ fontSize: 10, color: '#888' }}>{r.Article_Number}</Text>
-        {r.Purity_Code && <Tag color="gold" style={{ fontSize: 9, padding: '0 4px', marginLeft: 4 }}>{r.Purity_Code}</Tag>}
+        <Text strong style={{ fontSize: 14 }}>{r.Type_Name || 'Item'}</Text>
+        <br /><Text style={{ fontSize: 12, color: '#888' }}>{r.Article_Number}</Text>
+        {r.Purity_Code && <Tag color="purple" style={{ fontSize: 11, padding: '0 4px', marginLeft: 4 }}>{r.Purity_Code}</Tag>}
       </div>
     )},
-    { title: 'Gross Wt', width: 72, render: (_, r) => (
-      <div style={{ fontSize: 10 }}>
+    { title: 'Gross Wt', width: 86, render: (_, r) => (
+      <div style={{ fontSize: 13 }}>
         <div style={{ fontWeight: 600 }}>{formatWeight(r.Gross_Weight)}</div>
         {parseFloat(r.Stone_Weight||0) > 0 && <div style={{ color: '#888' }}>St: {formatWeight(r.Stone_Weight)}</div>}
       </div>
     )},
-    { title: 'Net Wt', width: 68, render: (_, r) => {
+    { title: 'Net Wt', width: 82, render: (_, r) => {
       const net = parseFloat(r.Net_Gold_Weight || r.Gross_Weight || 0) - parseFloat(r.Stone_Weight || 0);
       return (
-        <div style={{ fontSize: 10 }}>
-          <Text style={{ color: '#B8860B', fontWeight: 600 }}>{formatWeight(Math.max(0, net))}</Text>
-          <div style={{ color: '#aaa', fontSize: 9 }}>gold wt</div>
+        <div style={{ fontSize: 13 }}>
+          <Text style={{ color: '#3FC6E8', fontWeight: 600 }}>{formatWeight(Math.max(0, net))}</Text>
+          <div style={{ color: '#aaa', fontSize: 12 }}>gold wt</div>
         </div>
       );
     }},
-    { title: 'Making', width: 72, dataIndex: 'Final_Making_Charge_Total', render: v => <Text style={{ fontSize: 10 }}>{formatCurrency(v)}</Text> },
-    { title: 'Amount', width: 100, dataIndex: 'Total_Price', render: v => <Text strong style={{ color: '#B8860B', fontSize: 12 }}>{formatCurrency(v)}</Text> },
-    { title: '', width: 28, render: (_, r) => <Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => removeItem(r.Ornament_ID)} /> },
+    { title: 'Making', width: 86, dataIndex: 'Final_Making_Charge_Total', render: v => <Text style={{ fontSize: 13 }}>{formatCurrency(v)}</Text> },
+    { title: 'Amount', width: 112, dataIndex: 'Total_Price', render: v => <Text strong style={{ color: '#3FC6E8', fontSize: 15 }}>{formatCurrency(v)}</Text> },
+    { title: '', width: 60, render: (_, r) => (
+      <Space size={2}>
+        <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEditItem(r)} />
+        <Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => removeItem(r.Ornament_ID)} />
+      </Space>
+    ) },
   ];
 
   // ── Cart grid card (mobile) ─────────────────────────────────────────────────
@@ -689,23 +750,26 @@ export default function POSPage() {
         <div className="pos-cart-card-thumb">
           {r.Product_Image_URL
             ? <Image src={r.Product_Image_URL} width={56} height={56} style={{ objectFit: 'cover' }} />
-            : <PictureOutlined style={{ fontSize: 20, color: '#ccc' }} />}
+            : <PictureOutlined style={{ fontSize: 22, color: '#ccc' }} />}
         </div>
         <div className="pos-cart-card-body">
           <div className="pos-cart-card-title">
-            <Text strong style={{ fontSize: 12 }}>{r.Type_Name || 'Item'}</Text>
-            {r.Purity_Code && <Tag color="gold" style={{ fontSize: 9, padding: '0 4px', margin: 0 }}>{r.Purity_Code}</Tag>}
+            <Text strong style={{ fontSize: 14 }}>{r.Type_Name || 'Item'}</Text>
+            {r.Purity_Code && <Tag color="purple" style={{ fontSize: 11, padding: '0 4px', margin: 0 }}>{r.Purity_Code}</Tag>}
           </div>
-          <Text style={{ fontSize: 10, color: '#888' }}>{r.Article_Number}</Text>
+          <Text style={{ fontSize: 12, color: '#888' }}>{r.Article_Number}</Text>
           <div className="pos-cart-card-meta">
             <span>Gr {formatWeight(r.Gross_Weight)}</span>
-            <span style={{ color: '#B8860B', fontWeight: 600 }}>Au {formatWeight(Math.max(0, net))}</span>
+            <span style={{ color: '#3FC6E8', fontWeight: 600 }}>Au {formatWeight(Math.max(0, net))}</span>
             <span>Mkg {formatCurrency(r.Final_Making_Charge_Total)}</span>
           </div>
         </div>
         <div className="pos-cart-card-side">
-          <Text strong style={{ color: '#B8860B', fontSize: 13 }}>{formatCurrency(r.Total_Price)}</Text>
-          <Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => removeItem(r.Ornament_ID)} />
+          <Text strong style={{ color: '#3FC6E8', fontSize: 15 }}>{formatCurrency(r.Total_Price)}</Text>
+          <Space size={0}>
+            <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEditItem(r)} />
+            <Button type="text" danger size="small" icon={<DeleteOutlined />} onClick={() => removeItem(r.Ornament_ID)} />
+          </Space>
         </div>
       </div>
     );
@@ -716,25 +780,25 @@ export default function POSPage() {
       {/* Counter Header */}
       <div style={{
         background: 'linear-gradient(135deg, #1a1a1a, #262626)',
-        borderLeft: '3px solid #B8860B',
+        borderLeft: '3px solid #3FC6E8',
         padding: '9px 18px', display: 'flex', alignItems: 'center', gap: 14,
         borderRadius: 8, marginBottom: 10,
       }}>
         <Space size={8}>
-          <ShopOutlined style={{ color: '#FFD700', fontSize: 15 }} />
-          <Text style={{ color: '#FFD700', fontWeight: 700, letterSpacing: 0.3 }}>{counterName}</Text>
+          <ShopOutlined style={{ color: '#8CDDF1', fontSize: 17 }} />
+          <Text style={{ color: '#8CDDF1', fontWeight: 700, letterSpacing: 0.3 }}>{counterName}</Text>
         </Space>
         <Divider type="vertical" style={{ borderColor: 'rgba(255,255,255,0.15)', height: 18, margin: 0 }} />
         <Space size={10}>
           {[{ l: '22K', v: rates?.rate_22k }, { l: 'Silver', v: rates?.rate_silver }].map(r => r.v && (
-            <Space key={r.l} size={4} style={{ fontSize: 11, color: '#ccc' }}>
-              <Tag color="gold" style={{ fontSize: 9, margin: 0 }}>{r.l}</Tag>
+            <Space key={r.l} size={4} style={{ fontSize: 13, color: '#ccc' }}>
+              <Tag color="purple" style={{ fontSize: 11, margin: 0 }}>{r.l}</Tag>
               ₹{parseFloat(r.v).toLocaleString('en-IN')}/g
             </Space>
           ))}
         </Space>
         <Button
-          size="small" icon={<HistoryOutlined />} style={{ marginLeft: 'auto', borderColor: '#B8860B', color: '#B8860B', background: 'transparent' }}
+          size="small" icon={<HistoryOutlined />} style={{ marginLeft: 'auto', borderColor: '#3FC6E8', color: '#3FC6E8', background: 'transparent' }}
           onClick={() => setRecentBillsOpen(true)}
         >
           Recent Bills
@@ -743,7 +807,7 @@ export default function POSPage() {
 
       <Row gutter={10} style={{ flex: 1, minHeight: 0 }}>
         {/* ── LEFT: Customer + Adjustments ─────────────────────────── */}
-        <Col xs={{ span: 24, order: 3 }} lg={{ span: 5, order: 1 }}>
+        <Col xs={{ span: 24, order: 3 }} lg={{ span: 5, order: 1 }} className="pos-panel-enter" style={{ maxHeight: '100%', overflowY: 'auto' }}>
           <Space direction="vertical" style={{ width: '100%' }} size={8}>
             {/* Customer */}
             <div ref={customerRef}>
@@ -751,9 +815,9 @@ export default function POSPage() {
               extra={<Button type="link" size="small" icon={<UserOutlined />} onClick={() => setCustomerModalOpen(true)}>Select</Button>}>
               {customer ? (
                 <Space direction="vertical" size={2} style={{ width: '100%' }}>
-                  <Text strong style={{ fontSize: 12 }}>{customer.Customer_Name}</Text>
-                  <Text type="secondary" style={{ fontSize: 11 }}>{customer.Mobile_1}</Text>
-                  <Tag color="blue" style={{ fontSize: 10 }}>Loyalty: {customer.Loyalty_Points || 0} pts</Tag>
+                  <Text strong style={{ fontSize: 14 }}>{customer.Customer_Name}</Text>
+                  <Text type="secondary" style={{ fontSize: 13 }}>{customer.Mobile_1}</Text>
+                  <Tag color="blue" style={{ fontSize: 12 }}>Loyalty: {customer.Loyalty_Points || 0} pts</Tag>
                   {/* Redemption was accrue-only everywhere in the app —
                       Loyalty_Points_Used was accepted by the API and
                       stored, but never actually reduced what was owed. */}
@@ -762,13 +826,13 @@ export default function POSPage() {
                       <InputNumber size="small" min={0} max={parseInt(customer.Loyalty_Points || 0, 10)}
                         value={loyaltyPointsUsed} onChange={(v) => setLoyaltyPointsUsed(Math.max(0, parseInt(v || 0, 10)))}
                         style={{ width: 80 }} placeholder="Redeem" />
-                      <Text type="secondary" style={{ fontSize: 10 }}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
                         pts {loyaltyPointsUsed > 0 ? `= -${formatCurrency(round2(loyaltyPointsUsed * loyaltyPointValue))}` : `(₹${loyaltyPointValue}/pt)`}
                       </Text>
                     </Space>
                   )}
                 </Space>
-              ) : <Text type="secondary" style={{ fontSize: 12 }}>Walk-in Customer</Text>}
+              ) : <Text type="secondary" style={{ fontSize: 14 }}>Walk-in Customer</Text>}
             </Card>
             </div>
 
@@ -777,22 +841,22 @@ export default function POSPage() {
             <Card size="small" title={<span><TagOutlined /> Old Gold Exchange</span>} style={{ borderRadius: 8 }}>
               {oldGoldEntry.applied ? (
                 <Space direction="vertical" size={2} style={{ width: '100%' }}>
-                  <Text style={{ fontSize: 10, color: '#888' }}>{oldGoldEntry.voucherNumber}</Text>
-                  <Text style={{ fontSize: 11, color: '#fa8c16' }}>{oldGoldEntry.weight}g @ {oldGoldEntry.purity}% exchanged</Text>
-                  <Text strong style={{ color: '#B8860B' }}>-{formatCurrency(oldGoldEntry.value)}</Text>
+                  <Text style={{ fontSize: 12, color: '#888' }}>{oldGoldEntry.voucherNumber}</Text>
+                  <Text style={{ fontSize: 13, color: '#fa8c16' }}>{oldGoldEntry.weight}g @ {oldGoldEntry.purity}% exchanged</Text>
+                  <Text strong style={{ color: '#3FC6E8' }}>-{formatCurrency(oldGoldEntry.value)}</Text>
                   <Button size="small" danger onClick={() => setOldGoldEntry({ weight: 0, purity: 91.67, meltDeduct: 2, rate: goldRate || 0, value: 0, applied: false, exchangeId: null, voucherNumber: null })}>Remove</Button>
                 </Space>
               ) : (
                 <Space direction="vertical" size={6} style={{ width: '100%' }}>
                   <Row gutter={6}>
                     <Col xs={12}>
-                      <Text style={{ fontSize: 10, color: '#888' }}>Gross Wt (g)</Text>
+                      <Text style={{ fontSize: 12, color: '#888' }}>Gross Wt (g)</Text>
                       <InputNumber style={{ width: '100%' }} step={0.001} min={0.001} size="small"
                         value={oldGoldEntry.weight}
                         onChange={v => setOldGoldEntry(p => ({ ...p, weight: v || 0 }))} />
                     </Col>
                     <Col xs={12}>
-                      <Text style={{ fontSize: 10, color: '#888' }}>Purity</Text>
+                      <Text style={{ fontSize: 12, color: '#888' }}>Purity</Text>
                       <Select size="small" style={{ width: '100%' }} value={oldGoldEntry.purity}
                         onChange={v => setOldGoldEntry(p => ({ ...p, purity: v }))}>
                         <Option value={99.9}>24K (99.9%)</Option><Option value={91.67}>22K (91.67%)</Option>
@@ -802,22 +866,22 @@ export default function POSPage() {
                   </Row>
                   <Row gutter={6}>
                     <Col xs={12}>
-                      <Text style={{ fontSize: 10, color: '#888' }}>Rate (₹/g)</Text>
+                      <Text style={{ fontSize: 12, color: '#888' }}>Rate (₹/g)</Text>
                       <InputNumber style={{ width: '100%' }} min={1} size="small"
                         value={oldGoldEntry.rate}
                         onChange={v => setOldGoldEntry(p => ({ ...p, rate: v || 0 }))} />
                     </Col>
                     <Col xs={12}>
-                      <Text style={{ fontSize: 10, color: '#888' }}>Melting Ded. %</Text>
+                      <Text style={{ fontSize: 12, color: '#888' }}>Melting Ded. %</Text>
                       <InputNumber style={{ width: '100%' }} min={0} max={20} size="small"
                         value={oldGoldEntry.meltDeduct}
                         onChange={v => setOldGoldEntry(p => ({ ...p, meltDeduct: v || 0 }))} />
                     </Col>
                   </Row>
                   {oldGoldPreview.value > 0 && (
-                    <div style={{ fontSize: 10, color: '#888', display: 'flex', justifyContent: 'space-between' }}>
+                    <div style={{ fontSize: 12, color: '#888', display: 'flex', justifyContent: 'space-between' }}>
                       <span>Net Wt: {oldGoldPreview.netWeight}g</span>
-                      <Text strong style={{ color: '#B8860B', fontSize: 12 }}>{formatCurrency(oldGoldPreview.value)}</Text>
+                      <Text strong style={{ color: '#3FC6E8', fontSize: 14 }}>{formatCurrency(oldGoldPreview.value)}</Text>
                     </div>
                   )}
                   {oldGoldPreview.value > 0 && (
@@ -846,10 +910,10 @@ export default function POSPage() {
                   return (
                     <div key={s.Member_ID} style={{ padding: '6px 8px', background: '#fafafa', borderRadius: 6, border: '1px solid #f0f0f0' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
-                        <Text style={{ fontSize: 11, fontWeight: 600 }}>{s.Member_Name}</Text>
-                        <Tag color={s.Status === 'Matured' ? 'gold' : 'blue'} style={{ fontSize: 9 }}>{s.Status}</Tag>
+                        <Text style={{ fontSize: 13, fontWeight: 600 }}>{s.Member_Name}</Text>
+                        <Tag color={s.Status === 'Matured' ? 'gold' : 'blue'} style={{ fontSize: 11 }}>{s.Status}</Tag>
                       </div>
-                      <Text style={{ fontSize: 10, color: '#888' }}>{s.Member_Number} · {s.Mobile}</Text>
+                      <Text style={{ fontSize: 12, color: '#888' }}>{s.Member_Number} · {s.Mobile}</Text>
 
                       <Row gutter={4} style={{ marginTop: 4 }}>
                         <Col xs={12}>
@@ -871,7 +935,7 @@ export default function POSPage() {
                           </Tooltip>
                         </Col>
                       </Row>
-                      <Button size="small" block style={{ marginTop: 4, background: '#52c41a', borderColor: '#52c41a', color: '#fff', fontSize: 10 }}
+                      <Button size="small" block style={{ marginTop: 4, background: '#52c41a', borderColor: '#52c41a', color: '#fff', fontSize: 12 }}
                         disabled={!draft.balance && !draft.bonus}
                         onClick={() => applySchemeAdjustment(s)}>
                         {alreadyApplied ? 'Update' : 'Apply'}
@@ -883,11 +947,11 @@ export default function POSPage() {
                 {appliedSchemeAdjustments.map(a => (
                   <div key={a.Member_ID} style={{ padding: '6px 8px', background: '#f6ffed', borderRadius: 6, border: '1px solid #b7eb8f' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Text style={{ fontSize: 11, color: '#52c41a' }}>✅ {a.Member_Number}</Text>
+                      <Text style={{ fontSize: 13, color: '#52c41a' }}>✅ {a.Member_Number}</Text>
                       <Button size="small" danger type="text" icon={<MinusCircleOutlined />} onClick={() => removeSchemeAdjustment(a.Member_ID)} />
                     </div>
-                    {a.balanceAmount > 0 && <Text style={{ fontSize: 11, color: '#B8860B', display: 'block' }}>Balance: -{formatCurrency(a.balanceAmount)}</Text>}
-                    {a.bonusAmount > 0 && <Text style={{ fontSize: 11, color: '#722ed1', display: 'block' }}>Bonus: -{formatCurrency(a.bonusAmount)}</Text>}
+                    {a.balanceAmount > 0 && <Text style={{ fontSize: 13, color: '#3FC6E8', display: 'block' }}>Balance: -{formatCurrency(a.balanceAmount)}</Text>}
+                    {a.bonusAmount > 0 && <Text style={{ fontSize: 13, color: '#722ed1', display: 'block' }}>Bonus: -{formatCurrency(a.bonusAmount)}</Text>}
                   </div>
                 ))}
               </Space>
@@ -897,8 +961,8 @@ export default function POSPage() {
             <Card size="small" title={<span><WalletOutlined /> Gift Voucher</span>} style={{ borderRadius: 8 }}>
               {voucherEntry.applied ? (
                 <Space direction="vertical" size={2} style={{ width: '100%' }}>
-                  <Text style={{ fontSize: 11, color: '#722ed1' }}>✅ Voucher Applied</Text>
-                  <Text strong style={{ color: '#B8860B' }}>-{formatCurrency(voucherEntry.applyAmount)}</Text>
+                  <Text style={{ fontSize: 13, color: '#722ed1' }}>✅ Voucher Applied</Text>
+                  <Text strong style={{ color: '#3FC6E8' }}>-{formatCurrency(voucherEntry.applyAmount)}</Text>
                   <Button size="small" danger onClick={() => setVoucherEntry({ voucherId: null, availableBalance: 0, applyAmount: 0, applied: false })}>Remove</Button>
                 </Space>
               ) : (
@@ -913,7 +977,7 @@ export default function POSPage() {
         </Col>
 
         {/* ── CENTER: Search + Cart ───────────────────────────────── */}
-        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 12, order: 2 }} className="pos-panel-enter" style={{ animationDelay: '80ms', maxHeight: '100%', overflowY: 'auto' }}>
           <div ref={searchRef}>
           <Space.Compact style={{ width: '100%', marginBottom: 8 }}>
             <Select value={searchType} onChange={setSearchType} style={{ width: 130 }} size="large">
@@ -924,7 +988,7 @@ export default function POSPage() {
             <Input ref={barcodeInputRef} placeholder="Scan barcode or enter article number" size="large"
               value={searchInput} onChange={e => setSearchInput(e.target.value)} onPressEnter={handleSearch} style={{ flex: 1 }} />
             <Button type="primary" size="large" icon={<SearchOutlined />} onClick={handleSearch}
-              style={{ background: '#B8860B', borderColor: '#B8860B' }}>Add</Button>
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Add</Button>
           </Space.Compact>
           </div>
 
@@ -937,17 +1001,17 @@ export default function POSPage() {
                 }}>
                   {lastScannedItem.Product_Image_URL
                     ? <Image src={lastScannedItem.Product_Image_URL} alt={lastScannedItem.Type_Name} width={60} height={60} style={{ objectFit: 'cover' }} />
-                    : <PictureOutlined style={{ fontSize: 22, color: '#ccc' }} />}
+                    : <PictureOutlined style={{ fontSize: 24, color: '#ccc' }} />}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <Space size={4}>
-                    <Text strong style={{ fontSize: 12 }}>{lastScannedItem.Type_Name || 'Item'}</Text>
-                    {lastScannedItem.Purity_Code && <Tag color="gold" style={{ fontSize: 9, margin: 0 }}>{lastScannedItem.Purity_Code}</Tag>}
+                    <Text strong style={{ fontSize: 14 }}>{lastScannedItem.Type_Name || 'Item'}</Text>
+                    {lastScannedItem.Purity_Code && <Tag color="purple" style={{ fontSize: 11, margin: 0 }}>{lastScannedItem.Purity_Code}</Tag>}
                   </Space>
-                  <div style={{ fontSize: 11, color: '#888' }}>
+                  <div style={{ fontSize: 13, color: '#888' }}>
                     {lastScannedItem.Article_Number} · {formatWeight(lastScannedItem.Gross_Weight)}
                   </div>
-                  <Text strong style={{ color: '#B8860B', fontSize: 12 }}>{formatCurrency(lastScannedItem.Total_Price)}</Text>
+                  <Text strong style={{ color: '#3FC6E8', fontSize: 14 }}>{formatCurrency(lastScannedItem.Total_Price)}</Text>
                 </div>
               </Space>
             </Card>
@@ -955,7 +1019,7 @@ export default function POSPage() {
 
           <div ref={cartRef}>
           <Card size="small"
-            title={<Space><Text strong>Cart — {counterName}</Text><Badge count={items.length} style={{ background: '#B8860B' }} /></Space>}
+            title={<Space><Text strong>Cart — {counterName}</Text><Badge count={items.length} style={{ background: '#3FC6E8' }} /></Space>}
             extra={<Button size="small" icon={<ClearOutlined />} onClick={() => { clearCart(); emitClearDisplay(); setLastScannedItem(null); }}>Clear</Button>}
             style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
             {items.length === 0
@@ -963,15 +1027,15 @@ export default function POSPage() {
               : isMobile
                 ? <div className="pos-cart-grid">{items.map(renderCartCard)}</div>
                 : <Table
-              className="erp-table"
-              scroll={{ x: "max-content" }} columns={cartColumns} dataSource={items} rowKey="Ornament_ID" pagination={false} size="small" />
+              className="erp-table pos-cart-table"
+              scroll={{ x: "max-content" }} columns={cartColumns} dataSource={items} rowKey="Ornament_ID" pagination={false} />
             }
           </Card>
           </div>
         </Col>
 
         {/* ── RIGHT: Live Bill Summary ────────────────────────────── */}
-        <Col xs={{ span: 24, order: 2 }} lg={{ span: 7, order: 3 }}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 7, order: 3 }} className="pos-panel-enter" style={{ animationDelay: '160ms', maxHeight: '100%', overflowY: 'auto' }}>
           <div ref={billRef}>
           <Card size="small" title="Bill Summary" style={{ borderRadius: 8, height: '100%' }} bodyStyle={{ padding: '14px 16px' }}>
             <Space direction="vertical" style={{ width: '100%' }} size={5}>
@@ -982,7 +1046,7 @@ export default function POSPage() {
                 { label: 'Wastage', value: items.reduce((s, i) => s + parseFloat(i.Wastage_Amount||0), 0) },
                 { label: 'GST (3%)', value: cartSubtotal.gst },
               ].map(r => (
-                <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <Text type="secondary">{r.label}</Text>
                   <Text>{formatCurrency(r.value)}</Text>
                 </div>
@@ -990,38 +1054,38 @@ export default function POSPage() {
 
               <Divider style={{ margin: '6px 0' }} />
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}>
                 <Text strong>Subtotal (MRP)</Text>
                 <Text strong>{formatCurrency(cartSubtotal.total)}</Text>
               </div>
 
               {/* Adjustments */}
               {adjustments.oldGold > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <Text style={{ color: '#fa8c16' }}>Old Gold Exchange</Text>
                   <Text style={{ color: '#fa8c16' }}>- {formatCurrency(adjustments.oldGold)}</Text>
                 </div>
               )}
               {adjustments.scheme > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <Text style={{ color: '#52c41a' }}>Scheme Adjustment</Text>
                   <Text style={{ color: '#52c41a' }}>- {formatCurrency(adjustments.scheme)}</Text>
                 </div>
               )}
               {adjustments.bonus > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <Text style={{ color: '#722ed1' }}>Scheme Bonus</Text>
                   <Text style={{ color: '#722ed1' }}>- {formatCurrency(adjustments.bonus)}</Text>
                 </div>
               )}
               {adjustments.voucher > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <Text style={{ color: '#722ed1' }}>Gift Voucher</Text>
                   <Text style={{ color: '#722ed1' }}>- {formatCurrency(adjustments.voucher)}</Text>
                 </div>
               )}
               {adjustments.loyalty > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
                   <Text style={{ color: '#1890ff' }}>Loyalty Points ({loyaltyPointsUsed} pts)</Text>
                   <Text style={{ color: '#1890ff' }}>- {formatCurrency(adjustments.loyalty)}</Text>
                 </div>
@@ -1031,20 +1095,20 @@ export default function POSPage() {
 
               {/* Net Payable */}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text strong style={{ fontSize: 15 }}>NET PAYABLE</Text>
-                <Text strong style={{ fontSize: 20, color: '#B8860B' }}>{formatCurrency(adjustments.netPayable)}</Text>
+                <Text strong style={{ fontSize: 17 }}>NET PAYABLE</Text>
+                <Text strong style={{ fontSize: 22, color: '#3FC6E8' }}>{formatCurrency(adjustments.netPayable)}</Text>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                 <Text type="secondary">Total Gross Weight</Text>
                 <Text>{formatWeight(items.reduce((s,i)=>s+parseFloat(i.Gross_Weight||0),0))}</Text>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                 <Text type="secondary">Total Net Gold Weight</Text>
-                <Text style={{ color: '#B8860B', fontWeight: 600 }}>
+                <Text style={{ color: '#3FC6E8', fontWeight: 600 }}>
                   {formatWeight(items.reduce((s,i)=>s+parseFloat(i.Net_Gold_Weight||i.Gross_Weight||0),0))}
                 </Text>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                 <Text type="secondary">Total Stone Weight</Text>
                 <Text>{formatWeight(items.reduce((s,i)=>s+parseFloat(i.Stone_Weight||0),0))}</Text>
               </div>
@@ -1052,13 +1116,13 @@ export default function POSPage() {
               {/* PAN Warning */}
               {adjustments.isPanRequired && (
                 <Alert message={<span><ExclamationCircleOutlined /> PAN required (bill &gt; ₹2 Lakh)</span>}
-                  type="warning" showIcon style={{ fontSize: 11, padding: '4px 8px' }} />
+                  type="warning" showIcon style={{ fontSize: 13, padding: '4px 8px' }} />
               )}
 
               <Divider style={{ margin: '8px 0 6px' }} />
               <Button ref={checkoutRef} type="primary" block size="large" disabled={items.length === 0}
                 onClick={() => setCheckoutOpen(true)}
-                style={{ background: '#B8860B', borderColor: '#B8860B', height: 44, fontWeight: 700 }}
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8', height: 44, fontWeight: 700 }}
                 icon={<PrinterOutlined />}>
                 CHECKOUT & PRINT
               </Button>
@@ -1072,6 +1136,129 @@ export default function POSPage() {
       <CustomerSearchModal open={customerModalOpen} onClose={() => setCustomerModalOpen(false)}
         onSelect={c => { setCustomer(c); setLoyaltyPointsUsed(0); setCustomerModalOpen(false); }} />
 
+      {/* ── Edit Cart Item Drawer ─────────────────────────────────── */}
+      <Drawer
+        title={editingItem ? <Space><EditOutlined />Edit Item — {editingItem.Article_Number}</Space> : 'Edit Item'}
+        open={!!editingItem}
+        onClose={() => setEditingItem(null)}
+        width={420}
+        destroyOnClose
+        extra={<Button type="primary" onClick={saveEditItem} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save Changes</Button>}
+      >
+        {editingItem && editPreview && (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            {/* Read-only physical attributes — these describe the actual
+                tagged piece, not something billing should ever change. */}
+            <Card size="small" style={{ background: '#fafafa', borderRadius: 8 }}>
+              <Row gutter={[8, 4]}>
+                <Col span={12}><Text type="secondary" style={{ fontSize: 13 }}>Item</Text><br /><Text strong>{editingItem.Type_Name}</Text></Col>
+                <Col span={12}><Text type="secondary" style={{ fontSize: 13 }}>Purity</Text><br /><Tag color="purple">{editingItem.Purity_Code}</Tag></Col>
+                <Col span={12}><Text type="secondary" style={{ fontSize: 13 }}>Gross Weight</Text><br /><Text>{formatWeight(editingItem.Gross_Weight)}</Text></Col>
+                <Col span={12}><Text type="secondary" style={{ fontSize: 13 }}>Net Gold Weight</Text><br /><Text>{formatWeight(editingItem.Net_Gold_Weight)}</Text></Col>
+              </Row>
+            </Card>
+
+            <div>
+              <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 6 }}>Gold Rate (₹/g)</Text>
+              <InputNumber style={{ width: '100%' }} size="large" min={0} step={10} prefix="₹"
+                value={editForm.goldRate}
+                onChange={(v) => setEditForm((f) => ({ ...f, goldRate: v || 0 }))} />
+              <Text type="secondary" style={{ fontSize: 12 }}>Today's live rate for this purity was used when the item was added — adjust here only for a one-off exception.</Text>
+            </div>
+
+            <div>
+              <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 6 }}>Making Charge (₹/g)</Text>
+              <InputNumber style={{ width: '100%' }} size="large" min={0} step={5} prefix="₹"
+                value={editForm.makingChargePerGram}
+                onChange={(v) => setEditForm((f) => ({ ...f, makingChargePerGram: v || 0 }))} />
+            </div>
+
+            <div>
+              <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 6 }}>Wastage (%)</Text>
+              <InputNumber style={{ width: '100%' }} size="large" min={0} max={30} step={0.5} suffix="%"
+                value={editForm.wastagePercent}
+                onChange={(v) => setEditForm((f) => ({ ...f, wastagePercent: v || 0 }))} />
+            </div>
+
+            <div>
+              <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 6 }}>Discount (%)</Text>
+              <InputNumber style={{ width: '100%' }} size="large" min={0} max={100} step={0.5} suffix="%"
+                value={editForm.discountPercent}
+                onChange={(v) => setEditForm((f) => ({ ...f, discountPercent: v || 0 }))} />
+            </div>
+
+            <Divider style={{ margin: '4px 0' }} />
+
+            {/* Live recalculated preview — same formula the real invoice uses */}
+            <Card size="small" title="Live Preview" style={{ borderRadius: 8 }}>
+              <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                {[
+                  ['Gold Value', parseFloat(editPreview.Net_Gold_Weight || 0) * editForm.goldRate],
+                  ['Making Charge', editPreview.Final_Making_Charge_Total],
+                  ['Wastage Amount', editPreview.Wastage_Amount],
+                  ['Discount', -editPreview.Discount_Amount],
+                  ['Taxable Value', editPreview.Taxable_Value],
+                  ['GST (3%)', editPreview.GST_Amount],
+                ].map(([label, val]) => (
+                  <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                    <Text type="secondary">{label}</Text>
+                    <Text>{formatCurrency(val)}</Text>
+                  </div>
+                ))}
+                <Divider style={{ margin: '6px 0' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Text strong>Total Price</Text>
+                  <Text strong style={{ color: '#3FC6E8', fontSize: 18 }}>{formatCurrency(editPreview.Total_Price)}</Text>
+                </div>
+              </Space>
+            </Card>
+
+            {/* Cost/margin visibility — deliberately restricted to
+                tenant_management (owner/manager), same gate used for every
+                other business-sensitive view in this app (Hidden Stock,
+                Display Settings, etc.). A regular Billing Operator sees the
+                discount controls above but never what the shop paid for
+                this piece or the resulting margin — the point is to let a
+                manager give (or approve) a discount without accidentally
+                selling below cost, not to expose margin at every counter. */}
+            {user?.permissions?.tenant_management && (
+              <Card size="small" title="Margin (manager view only)" style={{ borderRadius: 8, borderColor: '#ffd591' }}>
+                {(() => {
+                  const costPrice = parseFloat(editingItem.Purchase_Cost || 0);
+                  const sellingPrice = parseFloat(editPreview.Total_Price || 0);
+                  const margin = sellingPrice - costPrice;
+                  const marginPct = sellingPrice > 0 ? (margin / sellingPrice) * 100 : 0;
+                  const belowCost = margin < 0;
+                  return (
+                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                        <Text type="secondary">Cost Price (Purchase_Cost)</Text>
+                        <Text>{formatCurrency(costPrice)}</Text>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                        <Text type="secondary">Selling Price (after discount)</Text>
+                        <Text>{formatCurrency(sellingPrice)}</Text>
+                      </div>
+                      <Divider style={{ margin: '6px 0' }} />
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <Text strong>Margin</Text>
+                        <Text strong style={{ color: belowCost ? '#ff4d4f' : '#52c41a', fontSize: 16 }}>
+                          {formatCurrency(margin)} ({marginPct.toFixed(1)}%)
+                        </Text>
+                      </div>
+                      {belowCost && (
+                        <Alert type="error" showIcon style={{ marginTop: 4 }}
+                          message="This discount prices the item below cost." />
+                      )}
+                    </Space>
+                  );
+                })()}
+              </Card>
+            )}
+          </Space>
+        )}
+      </Drawer>
+
       {/* ── Checkout Modal with Multi-Payment ────────────────────── */}
       <Modal title={`Checkout — ${counterName}`} open={checkoutOpen}
         onCancel={() => setCheckoutOpen(false)} footer={null} width={560} destroyOnClose>
@@ -1079,15 +1266,15 @@ export default function POSPage() {
         {/* Bill Summary at top */}
         <div style={{ background: '#f9f9f9', borderRadius: 8, padding: '12px 16px', marginBottom: 16 }}>
           <Row gutter={16}>
-            <Col xs={8}><Statistic title="Bill Total" value={adjustments.billTotal} formatter={v => formatCurrency(v)} valueStyle={{ fontSize: 15, color: '#B8860B' }} /></Col>
-            <Col xs={8}><Statistic title="Adjustments" value={adjustments.oldGold + adjustments.scheme + adjustments.bonus + adjustments.voucher + adjustments.loyalty} formatter={v => `- ${formatCurrency(v)}`} valueStyle={{ fontSize: 15, color: '#52c41a' }} /></Col>
-            <Col xs={8}><Statistic title="Net Payable" value={adjustments.netPayable} formatter={v => formatCurrency(v)} valueStyle={{ fontSize: 16, fontWeight: 700, color: '#B8860B' }} /></Col>
+            <Col xs={8}><Statistic title="Bill Total" value={adjustments.billTotal} formatter={v => formatCurrency(v)} valueStyle={{ fontSize: 17, color: '#3FC6E8' }} /></Col>
+            <Col xs={8}><Statistic title="Adjustments" value={adjustments.oldGold + adjustments.scheme + adjustments.bonus + adjustments.voucher + adjustments.loyalty} formatter={v => `- ${formatCurrency(v)}`} valueStyle={{ fontSize: 17, color: '#52c41a' }} /></Col>
+            <Col xs={8}><Statistic title="Net Payable" value={adjustments.netPayable} formatter={v => formatCurrency(v)} valueStyle={{ fontSize: 18, fontWeight: 700, color: '#3FC6E8' }} /></Col>
           </Row>
         </div>
 
         {/* Billing Staff — who actually processed this sale (may differ from the login) */}
         <div ref={billedByRef} style={{ marginBottom: 14 }}>
-          <Text style={{ fontSize: 12, color: '#888', display: 'block', marginBottom: 4 }}>Billed By</Text>
+          <Text style={{ fontSize: 14, color: '#888', display: 'block', marginBottom: 4 }}>Billed By</Text>
           <Select
             size="large"
             style={{ width: '100%' }}
@@ -1106,14 +1293,14 @@ export default function POSPage() {
         {/* Sale Type / Invoice Type */}
         <Row gutter={12} style={{ marginBottom: 14 }}>
           <Col xs={12}>
-            <Text style={{ fontSize: 12, color: '#888', display: 'block', marginBottom: 4 }}>Sale Type</Text>
+            <Text style={{ fontSize: 14, color: '#888', display: 'block', marginBottom: 4 }}>Sale Type</Text>
             <Select size="large" style={{ width: '100%' }} value={saleType} onChange={setSaleType}>
               <Option value="Retail">Retail</Option>
               <Option value="Wholesale">Wholesale</Option>
             </Select>
           </Col>
           <Col xs={12}>
-            <Text style={{ fontSize: 12, color: '#888', display: 'block', marginBottom: 4 }}>Invoice Type</Text>
+            <Text style={{ fontSize: 14, color: '#888', display: 'block', marginBottom: 4 }}>Invoice Type</Text>
             <Select size="large" style={{ width: '100%' }} value={invoiceType} onChange={setInvoiceType}>
               <Option value="Tax Invoice">Tax Invoice</Option>
               <Option value="Cash Memo">Cash Memo</Option>
@@ -1124,7 +1311,7 @@ export default function POSPage() {
         {/* PAN Field */}
         {adjustments.isPanRequired && (
           <div style={{ marginBottom: 14 }}>
-            <Alert message="Bill exceeds ₹2,00,000 — PAN number is mandatory as per GST law" type="warning" showIcon style={{ marginBottom: 8, fontSize: 11 }} />
+            <Alert message="Bill exceeds ₹2,00,000 — PAN number is mandatory as per GST law" type="warning" showIcon style={{ marginBottom: 8, fontSize: 13 }} />
             <Input
               size="large"
               placeholder="Enter PAN Number (e.g. ABCDE1234F)"
@@ -1133,7 +1320,7 @@ export default function POSPage() {
               suffix={panVerified ? <CheckCircleFilled style={{ color: '#52c41a' }} /> : <ExclamationCircleOutlined style={{ color: '#fa8c16' }} />}
               style={{ borderColor: panVerified ? '#52c41a' : panNumber ? '#fa8c16' : undefined }}
             />
-            {panNumber && !panVerified && <Text type="danger" style={{ fontSize: 11 }}>Invalid PAN format. Expected: ABCDE1234F</Text>}
+            {panNumber && !panVerified && <Text type="danger" style={{ fontSize: 13 }}>Invalid PAN format. Expected: ABCDE1234F</Text>}
           </div>
         )}
 
@@ -1148,21 +1335,15 @@ export default function POSPage() {
         {/* Multi-Payment Splits */}
         <div style={{ marginBottom: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <Text strong style={{ fontSize: 13 }}>Payment Breakdown</Text>
-            {!isUnofficial && (
-              <Button size="small" icon={<PlusOutlined />} onClick={addSplit}
-                style={{ borderColor: '#B8860B', color: '#B8860B' }}>Add Payment Mode</Button>
-            )}
+            <Text strong style={{ fontSize: 15 }}>Payment Breakdown</Text>
+            <Button size="small" icon={<PlusOutlined />} onClick={addSplit}
+              style={{ borderColor: '#3FC6E8', color: '#3FC6E8' }}>Add Payment Mode</Button>
           </div>
-          {isUnofficial && (
-            <Alert type="warning" showIcon style={{ marginBottom: 8 }}
-              message="Unofficial mode — Cash only" />
-          )}
           {paymentSplits.map((split, idx) => (
             <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <Select value={split.mode} onChange={v => updateSplit(idx, 'mode', v)} style={{ width: 165 }} size="large" disabled={isUnofficial}>
-                  {(isUnofficial ? PAYMENT_MODES.filter(m => m.key === 'Cash') : PAYMENT_MODES).map(m => <Option key={m.key} value={m.key}>{m.icon} {m.label}</Option>)}
+                <Select value={split.mode} onChange={v => updateSplit(idx, 'mode', v)} style={{ width: 165 }} size="large">
+                  {PAYMENT_MODES.map(m => <Option key={m.key} value={m.key}>{m.icon} {m.label}</Option>)}
                 </Select>
                 <InputNumber
                   size="large" style={{ flex: 1 }} min={0}
@@ -1175,21 +1356,42 @@ export default function POSPage() {
                 {split.mode === 'Cash' && (
                   <CashDenominationPopover onApply={(total) => updateSplit(idx, 'amount', total)} />
                 )}
-                {paymentSplits.length > 1 && !isUnofficial && (
+                {paymentSplits.length > 1 && (
                   <Button size="large" danger type="text" icon={<MinusCircleOutlined />} onClick={() => removeSplit(idx)} />
                 )}
               </div>
               {BANK_SELECT_MODES.has(split.mode) && (
-                <Select
-                  placeholder="Which bank did this land in?"
-                  allowClear size="middle" style={{ width: '100%' }}
-                  value={split.bankAccountId || undefined}
-                  onChange={v => updateSplit(idx, 'bankAccountId', v || null)}
-                >
-                  {(bankAccounts || []).map(b => (
-                    <Option key={b.Account_ID} value={b.Account_ID}>🏦 {b.Bank_Name} ({b.Account_Number})</Option>
-                  ))}
-                </Select>
+                <>
+                  <Select
+                    placeholder="Which bank did this land in?"
+                    allowClear size="middle" style={{ width: '100%' }}
+                    value={split.bankAccountId || undefined}
+                    onChange={v => updateSplit(idx, 'bankAccountId', v || null)}
+                  >
+                    {(bankAccounts || []).map(b => (
+                      <Option key={b.Account_ID} value={b.Account_ID}>🏦 {b.Bank_Name} ({b.Account_Number})</Option>
+                    ))}
+                  </Select>
+                  {/* Full details once a bank is picked — for NEFT/RTGS/IMPS
+                      the customer needs the exact account number and IFSC to
+                      actually transfer the money (reading it back off a
+                      collapsed dropdown isn't practical); this is also
+                      exactly what prints on the invoice (see thermalReceipt.js's
+                      bank_account/bank_ifsc fields). */}
+                  {(() => {
+                    const acct = (bankAccounts || []).find(b => b.Account_ID === split.bankAccountId);
+                    if (!acct) return null;
+                    return (
+                      <div style={{ background: '#E6FAFD', border: '1px solid #91d5ff', borderRadius: 6, padding: '8px 10px', marginTop: 6, fontSize: 12.5 }}>
+                        <Row gutter={8}>
+                          <Col span={24}><Text strong>{acct.Bank_Name}</Text> · {acct.Account_Type || 'Current'} A/C</Col>
+                          <Col span={12}><Text type="secondary">A/C No.</Text><br /><Text copyable style={{ fontSize: 13 }}>{acct.Account_Number}</Text></Col>
+                          <Col span={12}><Text type="secondary">IFSC</Text><br /><Text copyable style={{ fontSize: 13 }}>{acct.IFSC_Code}</Text></Col>
+                        </Row>
+                      </div>
+                    );
+                  })()}
+                </>
               )}
             </div>
           ))}
@@ -1199,18 +1401,18 @@ export default function POSPage() {
         <div style={{ background: adjustments.isSettled ? '#f6ffed' : '#fff7e6', border: `1px solid ${adjustments.isSettled ? '#52c41a' : '#ffa940'}`, borderRadius: 8, padding: '12px 16px', marginBottom: 16 }}>
           <Row gutter={16}>
             <Col xs={8}>
-              <Text type="secondary" style={{ fontSize: 11 }}>Amount Entered</Text>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#1890ff' }}>{formatCurrency(adjustments.totalPaid)}</div>
+              <Text type="secondary" style={{ fontSize: 13 }}>Amount Entered</Text>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#1890ff' }}>{formatCurrency(adjustments.totalPaid)}</div>
             </Col>
             <Col xs={8}>
-              <Text type="secondary" style={{ fontSize: 11 }}>Net Payable</Text>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#B8860B' }}>{formatCurrency(adjustments.netPayable)}</div>
+              <Text type="secondary" style={{ fontSize: 13 }}>Net Payable</Text>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#3FC6E8' }}>{formatCurrency(adjustments.netPayable)}</div>
             </Col>
             <Col xs={8}>
-              <Text type="secondary" style={{ fontSize: 11 }}>
+              <Text type="secondary" style={{ fontSize: 13 }}>
                 {adjustments.isSettled ? '✅ Settled' : '⏳ Remaining'}
               </Text>
-              <div style={{ fontSize: 18, fontWeight: 900, color: adjustments.isSettled ? '#52c41a' : '#ff4d4f' }}>
+              <div style={{ fontSize: 20, fontWeight: 900, color: adjustments.isSettled ? '#52c41a' : '#ff4d4f' }}>
                 {adjustments.isSettled ? 'PAID' : formatCurrency(adjustments.remaining)}
               </div>
             </Col>
@@ -1218,7 +1420,7 @@ export default function POSPage() {
           {!adjustments.isSettled && (
             <Progress
               percent={Math.min(100, Math.round((adjustments.totalPaid / adjustments.netPayable) * 100))}
-              strokeColor="#B8860B" style={{ marginTop: 8, marginBottom: 0 }} size="small"
+              strokeColor="#3FC6E8" style={{ marginTop: 8, marginBottom: 0 }} size="small"
             />
           )}
         </div>
@@ -1229,7 +1431,7 @@ export default function POSPage() {
           loading={createSaleMutation.isPending}
           disabled={!adjustments.isSettled || (adjustments.isPanRequired && !panVerified)}
           onClick={confirmSale}
-          style={{ background: adjustments.isSettled ? '#52c41a' : '#d9d9d9', borderColor: adjustments.isSettled ? '#52c41a' : '#d9d9d9', height: 50, fontWeight: 700, fontSize: 15 }}>
+          style={{ background: adjustments.isSettled ? '#52c41a' : '#d9d9d9', borderColor: adjustments.isSettled ? '#52c41a' : '#d9d9d9', height: 50, fontWeight: 700, fontSize: 17 }}>
           {adjustments.isSettled
             ? '✅ Confirm Sale & Print Invoice'
             : `Enter ₹${formatCurrency(adjustments.remaining)} more to proceed`}
@@ -1238,7 +1440,7 @@ export default function POSPage() {
 
       {/* ── Recent Bills quick-access panel ───────────────────────── */}
       <Drawer
-        title="Recent Bills" placement="right" width={400}
+        title="Recent Bills" placement="right" width={screens.lg ? 460 : '100%'}
         open={recentBillsOpen} onClose={() => setRecentBillsOpen(false)}
         extra={<Button size="small" onClick={() => { setRecentBillsOpen(false); navigate('/reports/sales-bill-history'); }}>View Full History</Button>}
       >
@@ -1246,54 +1448,59 @@ export default function POSPage() {
             full details, without hunting for it in the list below. */}
         <Space.Compact style={{ width: '100%', marginBottom: 12 }}>
           <Input
-            prefix={<FileSearchOutlined style={{ color: '#B8860B' }} />}
+            prefix={<FileSearchOutlined style={{ color: '#3FC6E8' }} />}
             placeholder="Enter bill number (e.g. INV-...)"
             value={billNumberSearch}
             onChange={(e) => setBillNumberSearch(e.target.value)}
             onPressEnter={lookupBillByNumber}
           />
-          <Button onClick={lookupBillByNumber} loading={billLookupLoading} icon={<SearchOutlined />} style={{ background: '#B8860B', color: '#fff', border: 'none' }} />
+          <Button onClick={lookupBillByNumber} loading={billLookupLoading} icon={<SearchOutlined />} style={{ background: '#3FC6E8', color: '#fff', border: 'none' }} />
         </Space.Compact>
 
+        {/* Custom row layout, deliberately NOT List.Item's built-in
+            title/actions split — with 5 action controls, that default
+            layout squeezed the title/description column down to almost
+            nothing, which wrapped long invoice numbers one character per
+            line (see the bug report screenshot). Info always sits on its
+            own full-width row; actions wrap onto their own row below it,
+            so neither can ever starve the other's space. */}
         <List
           loading={recentBillsLoading}
           dataSource={recentBills || []}
           locale={{ emptyText: 'No bills yet' }}
           renderItem={(bill) => (
-            <List.Item
-              style={{ cursor: 'pointer' }}
-              onClick={() => setViewBillId(bill.Sale_ID)}
-              actions={[
-                <Tooltip key="view" title="View full bill details">
-                  <Button type="text" size="small" icon={<EyeOutlined />} onClick={(e) => { e.stopPropagation(); setViewBillId(bill.Sale_ID); }} />
-                </Tooltip>,
-                <Tooltip key="preview" title="Preview the designed invoice before printing">
-                  <Button type="text" size="small" icon={<FileImageOutlined />} onClick={(e) => { e.stopPropagation(); openPreview(bill.Sale_ID); }} />
-                </Tooltip>,
-                <Tooltip key="einvoice" title="Generate e-Invoice">
-                  <Button type="text" size="small" icon={<SafetyCertificateOutlined />} loading={einvoiceGeneratingId === bill.Sale_ID}
-                    onClick={(e) => { e.stopPropagation(); generateEinvoiceForBill(bill.Sale_ID); }} />
-                </Tooltip>,
-                <span key="copies" onClick={(e) => e.stopPropagation()}>
+            <List.Item style={{ padding: 0, border: 'none', marginBottom: 10 }}>
+              <div
+                className="pos-recent-bill-card"
+                style={{ width: '100%', cursor: 'pointer', borderRadius: 10, border: '1px solid var(--ink-100)', padding: '12px 14px' }}
+                onClick={() => setViewBillId(bill.Sale_ID)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 4 }}>
+                  <Text code style={{ fontSize: 13, color: '#3FC6E8', wordBreak: 'break-all' }}>{bill.Invoice_Number}</Text>
+                  <Text strong style={{ fontSize: 14, color: '#3FC6E8', whiteSpace: 'nowrap' }}>{formatCurrency(bill.Net_Payable_Amount)}</Text>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                  <Text style={{ fontSize: 14 }}>{bill.Customer_Name || 'Walk-in'}</Text>
+                  <Text type="secondary" style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>{dayjs(bill.Sale_Date).format('DD-MMM HH:mm')}</Text>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', borderTop: '1px solid var(--ink-100)', paddingTop: 8 }} onClick={(e) => e.stopPropagation()}>
+                  <Tooltip title="View full bill details">
+                    <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => setViewBillId(bill.Sale_ID)} />
+                  </Tooltip>
+                  <Tooltip title="Preview the designed invoice before printing">
+                    <Button type="text" size="small" icon={<FileImageOutlined />} onClick={() => openPreview(bill.Sale_ID)} />
+                  </Tooltip>
+                  <Tooltip title="Generate e-Invoice">
+                    <Button type="text" size="small" icon={<SafetyCertificateOutlined />} loading={einvoiceGeneratingId === bill.Sale_ID}
+                      onClick={() => generateEinvoiceForBill(bill.Sale_ID)} />
+                  </Tooltip>
                   <CopyPrintButton loading={reprintingId === bill.Sale_ID}
                     onPrintCopy={(copyLabel) => reprintBill(bill.Sale_ID, undefined, copyLabel)} />
-                </span>,
-                <span key="reprint" onClick={(e) => e.stopPropagation()}>
                   <PrinterOverrideButton
                     loading={reprintingId === bill.Sale_ID}
                     onPrint={(printerName) => reprintBill(bill.Sale_ID, printerName)} />
-                </span>,
-              ]}
-            >
-              <List.Item.Meta
-                title={<Text code style={{ fontSize: 11, color: '#B8860B' }}>{bill.Invoice_Number}</Text>}
-                description={
-                  <Space direction="vertical" size={0}>
-                    <Text style={{ fontSize: 12 }}>{bill.Customer_Name || 'Walk-in'}</Text>
-                    <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(bill.Sale_Date).format('DD-MMM HH:mm')} · {formatCurrency(bill.Net_Payable_Amount)}</Text>
-                  </Space>
-                }
-              />
+                </div>
+              </div>
             </List.Item>
           )}
         />
@@ -1330,7 +1537,8 @@ export default function POSPage() {
         data={previewState.data}
         docNumber={previewState.docNumber}
         printing={reprintingId === previewState.saleId}
-        onConfirmPrint={printFromPreview}
+        onConfirmPrint={previewState.freshSale ? undefined : printFromPreview}
+        onPrintCopy={previewState.freshSale ? printNewSaleCopy : undefined}
       />
 
       <PageTour steps={tourSteps} />

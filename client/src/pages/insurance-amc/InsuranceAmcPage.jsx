@@ -9,7 +9,7 @@ import GenericCrudTab from '../../components/GenericCrudTab';
 import PageTour from '../../components/PageTour';
 import dayjs from 'dayjs';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 function PoliciesTab() {
   return (
@@ -118,7 +118,7 @@ function CustomerInsuranceTab({ prefill }) {
           <Form.Item name="Claim_Amount" label="Claim Amount (₹)" rules={[{ required: true, message: 'Claim amount is required' }]}>
             <InputNumber style={{ width: '100%' }} min={0.01} placeholder={`Sum insured: ${formatCurrency(claimTarget?.Sum_Insured || 0)}`} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={claimMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={claimMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Submit Claim
           </Button>
         </Form>
@@ -196,11 +196,29 @@ export default function InsuranceAmcPage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><SafetyOutlined style={{ color: '#B8860B' }} />Insurance & AMC</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SafetyOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Insurance & AMC</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Policies, customer insurance & claims, AMC plans, and service enrollments</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs defaultActiveKey={prefill ? 'customer-insurance' : 'policies'} items={[
+      <Tabs size="large" defaultActiveKey={prefill ? 'customer-insurance' : 'policies'} items={[
         { key: 'policies', label: 'Insurance Policies', children: <PoliciesTab /> },
         { key: 'customer-insurance', label: 'Customer Insurance', children: <CustomerInsuranceTab prefill={prefill} /> },
         { key: 'amc-plans', label: 'AMC Plans', children: <AmcPlansTab /> },

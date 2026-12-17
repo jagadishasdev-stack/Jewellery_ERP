@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 import { METAL_TYPE_COLORS } from '../../utils/metalTypes';
 
@@ -85,7 +86,7 @@ export default function SalesReportsPage() {
   const maxDayRevenue = useMemo(() => Math.max(...daily.map(d => parseFloat(d.revenue||0)), 1), [daily]);
 
   const summaryCards = [
-    { title: 'Total Bills', value: parseInt(s.total_bills||0), color: '#B8860B', suffix: 'bills' },
+    { title: 'Total Bills', value: parseInt(s.total_bills||0), color: '#3FC6E8', suffix: 'bills' },
     { title: 'Total Revenue', value: parseFloat(s.total_revenue||0), color: '#52c41a', format: formatCurrency },
     { title: 'Cash Collected', value: parseFloat(s.total_collected||0), color: '#1890ff', format: formatCurrency },
     { title: 'Pending / Credit', value: parseFloat(s.total_pending||0), color: '#ff4d4f', format: formatCurrency },
@@ -98,7 +99,7 @@ export default function SalesReportsPage() {
     { title: 'Bills', dataIndex: 'bills', width: 70, render: v => <Tag color="blue">{v}</Tag> },
     { title: 'Revenue', dataIndex: 'revenue', width: 130, render: v => <Text strong style={{color:'#52c41a'}}>{formatCurrency(v)}</Text> },
     { title: 'GST', dataIndex: 'gst', width: 110, render: v => formatCurrency(v||0) },
-    { title: 'Trend', render: (_, r) => <TrendBar current={parseFloat(r.revenue||0)} max={maxDayRevenue} color="#B8860B" />, width: 150 },
+    { title: 'Trend', render: (_, r) => <TrendBar current={parseFloat(r.revenue||0)} max={maxDayRevenue} color="#3FC6E8" />, width: 150 },
   ];
 
   const itemCols = [
@@ -109,7 +110,7 @@ export default function SalesReportsPage() {
     { title: '% of Sales', dataIndex: 'pct', width: 120, render: (_, r) => {
       const total = parseFloat(s.total_revenue||1);
       const pct = Math.round((parseFloat(r.revenue||0)/total)*100);
-      return <TrendBar current={parseFloat(r.revenue||0)} max={total} color="#B8860B" />;
+      return <TrendBar current={parseFloat(r.revenue||0)} max={total} color="#3FC6E8" />;
     }},
   ];
 
@@ -120,7 +121,7 @@ export default function SalesReportsPage() {
     { title: 'Revenue', dataIndex: 'total_revenue', render: v => <Text strong style={{color:'#52c41a'}}>{formatCurrency(v)}</Text> },
     { title: '% of Sales', width: 150, render: (_, r) => {
       const total = parseFloat(metalSales?.overall?.total_revenue || 1);
-      return <TrendBar current={parseFloat(r.total_revenue||0)} max={total} color="#B8860B" />;
+      return <TrendBar current={parseFloat(r.total_revenue||0)} max={total} color="#3FC6E8" />;
     }},
   ];
 
@@ -159,41 +160,36 @@ export default function SalesReportsPage() {
       key: 'daily', label: <span><BarChartOutlined /> Daily Sales</span>,
       children: (
         <>
-          <Row gutter={[10,10]} style={{marginBottom:14}}>
+          <Row gutter={[16,16]} style={{marginBottom:20}}>
             {summaryCards.map((c,i) => (
-              <Col xs={12} sm={8} lg={4} key={i}>
-                <Card bodyStyle={{padding:'12px 14px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                  <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                    value={c.value} formatter={c.format ? v=>c.format(v) : undefined}
-                    valueStyle={{color:c.color,fontSize:17,fontWeight:700}} suffix={!c.format?c.suffix:undefined} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.format} color={c.color}
+                suffix={!c.format ? c.suffix : undefined} span={{ xs: 12, sm: 8, lg: 4 }} animDelay={i*40} />
             ))}
           </Row>
           <Row gutter={[14,14]}>
             <Col xs={24} lg={15}>
-              <Card title="Daily Sales Breakdown" bodyStyle={{padding:0}} style={{borderRadius:8}}
+              <Card className="dash-panel-enter erp-card-elevated" title="Daily Sales Breakdown" bodyStyle={{padding:0}} style={{borderRadius:12}}
                 extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(daily,'daily_sales')}>CSV</Button>}>
                 <Table
-            scroll={{ x: "max-content" }} columns={dailyCols} dataSource={daily} rowKey="date" size="small" loading={isLoading} pagination={{pageSize:15}} />
+            bordered scroll={{ x: "max-content" }} columns={dailyCols} dataSource={daily} rowKey="date" size="middle" loading={isLoading} pagination={{pageSize:15}} />
               </Card>
             </Col>
             <Col xs={24} lg={9}>
-              <Card title="By Payment Mode" bodyStyle={{padding:0}} style={{borderRadius:8,marginBottom:12}}>
+              <Card className="erp-card-elevated" title="By Payment Mode" bodyStyle={{padding:0}} style={{borderRadius:12,marginBottom:12,border:'1px solid var(--ink-300, #d1d5db)'}}>
                 <Table
-            scroll={{ x: "max-content" }} columns={[
+            bordered scroll={{ x: "max-content" }} columns={[
                   {title:'Mode',dataIndex:'Payment_Mode',render:v=><Tag color="blue">{v||'Other'}</Tag>},
                   {title:'Count',dataIndex:'count',width:60},
                   {title:'Amount',dataIndex:'amount',render:v=>formatCurrency(v)},
-                ]} dataSource={salesData?.byPaymentMode||[]} rowKey="Payment_Mode" size="small" pagination={false} />
+                ]} dataSource={salesData?.byPaymentMode||[]} rowKey="Payment_Mode" size="middle" pagination={false} />
               </Card>
-              <Card title="By Sale Type" bodyStyle={{padding:0}} style={{borderRadius:8}}>
+              <Card className="erp-card-elevated" title="By Sale Type" bodyStyle={{padding:0}} style={{borderRadius:12,border:'1px solid var(--ink-300, #d1d5db)'}}>
                 <Table
-            scroll={{ x: "max-content" }} columns={[
+            bordered scroll={{ x: "max-content" }} columns={[
                   {title:'Type',dataIndex:'Sale_Type',render:v=><Tag color={v==='Retail'?'green':'blue'}>{v}</Tag>},
                   {title:'Count',dataIndex:'count',width:60},
                   {title:'Amount',dataIndex:'amount',render:v=>formatCurrency(v)},
-                ]} dataSource={salesData?.bySaleType||[]} rowKey="Sale_Type" size="small" pagination={false} />
+                ]} dataSource={salesData?.bySaleType||[]} rowKey="Sale_Type" size="middle" pagination={false} />
               </Card>
             </Col>
           </Row>
@@ -203,50 +199,50 @@ export default function SalesReportsPage() {
     {
       key: 'item', label: <span><AppstoreOutlined /> Item Wise</span>,
       children: (
-        <Card title="Item Wise Sales Analysis" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Item Wise Sales Analysis" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(itemSales||[],'item_wise_sales')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={itemCols} dataSource={itemSales||[]} rowKey="Type_Name" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={itemCols} dataSource={itemSales||[]} rowKey="Type_Name" size="middle" pagination={{pageSize:20}} />
         </Card>
       ),
     },
     {
       key: 'metal', label: <span><GoldOutlined /> Metal Wise</span>,
       children: (
-        <Card title="Sales by Metal Type" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Sales by Metal Type" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(metalSales?.byMetal||[],'sales_by_metal')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={metalCols} dataSource={metalSales?.byMetal||[]} rowKey="Metal_Type" size="small" pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={metalCols} dataSource={metalSales?.byMetal||[]} rowKey="Metal_Type" size="middle" pagination={false} />
         </Card>
       ),
     },
     {
       key: 'returns', label: <span><RollbackOutlined /> Returns</span>,
       children: (
-        <Card title="Sales Return / Cancelled Bills" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Sales Return / Cancelled Bills" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(returnsData||[],'sales_returns')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={returnCols} dataSource={returnsData||[]} rowKey="Sale_ID" size="small" pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={returnCols} dataSource={returnsData||[]} rowKey="Sale_ID" size="middle" pagination={{pageSize:20}} />
         </Card>
       ),
     },
     {
       key: 'counter', label: <span><ShopOutlined /> Counter Wise</span>,
       children: (
-        <Card title="Counter Wise Sales Summary" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Counter Wise Sales Summary" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(counterData?.counterStats||[],'counter_sales')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={counterCols} dataSource={counterData?.counterStats||[]} rowKey="counter" size="small" pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={counterCols} dataSource={counterData?.counterStats||[]} rowKey="counter" size="middle" pagination={false} />
         </Card>
       ),
     },
     {
       key: 'branch', label: <span><BranchesOutlined /> Branch Wise</span>,
       children: (
-        <Card title="Branch Wise Sales Summary" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card className="dash-panel-enter erp-card-elevated" title="Branch Wise Sales Summary" bodyStyle={{padding:0}} style={{borderRadius:12}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(branchData||[],'branch_sales')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={branchCols} dataSource={branchData||[]} rowKey="branch_name" size="small" pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={branchCols} dataSource={branchData||[]} rowKey="branch_name" size="middle" pagination={false} />
         </Card>
       ),
     },
@@ -254,23 +250,44 @@ export default function SalesReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{margin:0}}><BarChartOutlined style={{color:'#B8860B',marginRight:8}} />Sales Reports</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BarChartOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Sales Reports</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Daily revenue, item/metal mix, counter &amp; branch performance</Text>
+          </div>
+        </Space>
+      </div>
+
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 20, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <div ref={dateRangeRef}>
         <Space>
-          <RangePicker value={dateRange} onChange={d=>d&&setDateRange(d)} format="DD-MMM-YYYY"
+          <RangePicker size="large" value={dateRange} onChange={d=>d&&setDateRange(d)} format="DD-MMM-YYYY"
             presets={[
               {label:'Today',value:[dayjs(),dayjs()]},
               {label:'This Week',value:[dayjs().startOf('week'),dayjs()]},
               {label:'This Month',value:[dayjs().startOf('month'),dayjs()]},
               {label:'Last Month',value:[dayjs().subtract(1,'month').startOf('month'),dayjs().subtract(1,'month').endOf('month')]},
             ]} />
-          <Button icon={<PrinterOutlined />} onClick={()=>window.print()}>Print</Button>
+          <Button size="large" icon={<PrinterOutlined />} onClick={()=>window.print()}>Print</Button>
         </Space>
         </div>
-      </div>
+      </Card>
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
       </div>
 
       <PageTour steps={tourSteps} />

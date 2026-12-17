@@ -11,7 +11,7 @@ import React, { useState } from 'react';
 import {
   Card, Table, Tag, Button, Space, Typography, Select, Modal, Popconfirm, message, Empty, Tooltip,
 } from 'antd';
-import { CheckCircleOutlined, StopOutlined, CloseCircleOutlined, CopyOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, StopOutlined, CloseCircleOutlined, CopyOutlined, MobileOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { deviceLicenseApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
@@ -103,22 +103,39 @@ export default function DeviceLicensesPage() {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page-wrapper">
       <PageTour
         steps={[
           { title: 'Image App Device Licensing', description: 'For tenants set to "Per Device" licensing (toggle in Manage Tenants), each physical device must be individually approved here before the Image App will activate on it.' },
         ]}
       />
-      <Title level={3}>Image App Device Licenses</Title>
-      <Paragraph type="secondary">
-        Only applies to tenants set to <Text code>PER_DEVICE</Text> licensing mode. A device sends a request through
-        the Image App with its captured Device ID before it has any license key — approve it here to mint a key
-        that only activates on that exact device, or revoke a device that's lost or decommissioned.
-      </Paragraph>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <MobileOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Image App Device Licenses</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              For PER_DEVICE tenants — approve a device to mint a key that only activates on that exact device, or revoke one that's lost
+            </Text>
+          </div>
+        </Space>
+      </div>
 
-      <Card
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}
         extra={
-          <Select value={statusFilter} onChange={setStatusFilter} style={{ width: 160 }}>
+          <Select value={statusFilter} onChange={setStatusFilter} size="large" style={{ width: 160 }}>
             <Select.Option value="PENDING">Pending</Select.Option>
             <Select.Option value="APPROVED">Approved</Select.Option>
             <Select.Option value="REVOKED">Revoked</Select.Option>
@@ -128,6 +145,8 @@ export default function DeviceLicensesPage() {
         }
       >
         <Table
+          bordered
+          size="middle"
           rowKey="Device_License_ID"
           loading={isLoading}
           dataSource={data || []}

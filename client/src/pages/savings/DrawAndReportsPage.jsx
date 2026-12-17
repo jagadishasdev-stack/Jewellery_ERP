@@ -2,13 +2,14 @@ import React, { useState, useRef } from 'react';
 import {
   Row, Col, Card, Table, Button, Modal, Form, Select, Input,
   InputNumber, DatePicker, Typography, Tag, Space, message,
-  Tabs, Statistic, Alert, Divider,
+  Tabs, Alert, Divider,
 } from 'antd';
 import { TrophyOutlined, BarChartOutlined, DownloadOutlined, WarningOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { savingsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -91,14 +92,32 @@ export default function DrawAndReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Reports & Draw Management</Title>
-        <Space>
-          <div ref={dateRangeRef}>
-          <RangePicker value={dateRange} onChange={d => d && setDateRange(d)} format="DD-MMM-YYYY" />
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TrophyOutlined />
           </div>
-          <Button ref={drawBtnRef} type="primary" icon={<TrophyOutlined />}
-            style={{ background: '#722ed1', borderColor: '#722ed1' }}
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Reports & Draw Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Collections, overdue, maturity, and lucky draw history</Text>
+          </div>
+        </Space>
+        <Space wrap>
+          <div ref={dateRangeRef}>
+          <RangePicker size="large" value={dateRange} onChange={d => d && setDateRange(d)} format="DD-MMM-YYYY" />
+          </div>
+          <Button ref={drawBtnRef} size="large" icon={<TrophyOutlined />}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600, color: '#722ed1' }}
             onClick={() => setDrawModal(true)}>
             Conduct Draw
           </Button>
@@ -106,34 +125,27 @@ export default function DrawAndReportsPage() {
       </div>
 
       <div ref={tabsRef}>
-      <Tabs defaultActiveKey="collection" type="card">
+      <Tabs defaultActiveKey="collection" type="card" size="large">
 
         {/* ─── Collection Report ───────────────────────────────── */}
         <TabPane tab={<span><BarChartOutlined /> Collection</span>} key="collection">
-          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-            {[
-              { label: 'Total Bills', value: parseInt(s.total_count || 0), color: '#B8860B' },
-              { label: 'Total Amount', value: parseFloat(s.total_amount || 0), formatter: formatCurrency, color: '#52c41a' },
-              { label: 'Penalty Collected', value: parseFloat(s.total_penalty || 0), formatter: formatCurrency, color: '#fa8c16' },
-            ].map((c, i) => (
-              <Col xs={8} key={i}>
-                <Card bodyStyle={{ padding: '14px 16px' }}
-                  style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${c.color}` }}>
-                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{c.label}</Text>}
-                    value={c.value} formatter={c.formatter ? v => c.formatter(v) : undefined}
-                    valueStyle={{ color: c.color, fontSize: 18, fontWeight: 700 }} />
-                </Card>
-              </Col>
-            ))}
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+            <KPICard title="Total Bills" value={parseInt(s.total_count || 0)} color="#3FC6E8" icon={<BarChartOutlined />}
+              span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+            <KPICard title="Total Amount" value={parseFloat(s.total_amount || 0)} formatter={formatCurrency} color="#52c41a" icon={<BarChartOutlined />}
+              span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+            <KPICard title="Penalty Collected" value={parseFloat(s.total_penalty || 0)} formatter={formatCurrency} color="#fa8c16" icon={<WarningOutlined />}
+              span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
           </Row>
 
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
-              <Card title="By Payment Mode" style={{ borderRadius: 8 }}
-                extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(collectionReport?.byMode, 'collection_by_mode')}>CSV</Button>}
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>By Payment Mode</Text>} style={{ borderRadius: 12 }}
+                extra={<Button icon={<DownloadOutlined />} style={{ fontWeight: 600 }} onClick={() => exportCSV(collectionReport?.byMode, 'collection_by_mode')}>Export CSV</Button>}
                 bodyStyle={{ padding: 0 }}>
                 <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={collectionReport?.byMode || []} rowKey="Payment_Mode" pagination={false}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={collectionReport?.byMode || []} rowKey="Payment_Mode" pagination={false}
                   columns={[
                     { title: 'Mode', dataIndex: 'Payment_Mode', render: v => <Tag color="blue">{v}</Tag> },
                     { title: 'Count', dataIndex: 'count' },
@@ -142,9 +154,10 @@ export default function DrawAndReportsPage() {
               </Card>
             </Col>
             <Col xs={24} md={12}>
-              <Card title="By Source (Counter vs App)" style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>By Source (Counter vs App)</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
                 <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={collectionReport?.bySource || []} rowKey="Collection_Source" pagination={false}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={collectionReport?.bySource || []} rowKey="Collection_Source" pagination={false}
                   columns={[
                     { title: 'Source', dataIndex: 'Collection_Source', render: v => <Tag color={v === 'App' ? 'green' : 'blue'}>{v}</Tag> },
                     { title: 'Count', dataIndex: 'count' },
@@ -154,15 +167,16 @@ export default function DrawAndReportsPage() {
             </Col>
           </Row>
 
-          <Card title="Daily Breakdown" style={{ borderRadius: 8, marginTop: 16 }}
-            extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(collectionReport?.daily, 'daily_collection')}>CSV</Button>}
+          <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Daily Breakdown</Text>} style={{ borderRadius: 12, marginTop: 16 }}
+            extra={<Button icon={<DownloadOutlined />} style={{ fontWeight: 600 }} onClick={() => exportCSV(collectionReport?.daily, 'daily_collection')}>Export CSV</Button>}
             bodyStyle={{ padding: 0 }}>
             <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={collectionReport?.daily || []} rowKey="date" pagination={{ pageSize: 15 }}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={collectionReport?.daily || []} rowKey="date" pagination={{ pageSize: 15 }}
               columns={[
                 { title: 'Date', dataIndex: 'date', render: v => dayjs(v).format('DD-MMM-YYYY (ddd)') },
                 { title: 'Collections', dataIndex: 'count' },
-                { title: 'Amount', dataIndex: 'total', render: v => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+                { title: 'Amount', dataIndex: 'total', render: v => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
               ]} />
           </Card>
         </TabPane>
@@ -170,11 +184,12 @@ export default function DrawAndReportsPage() {
         {/* ─── Overdue Members ─────────────────────────────────── */}
         <TabPane tab={<span><WarningOutlined /> Overdue ({overdueMembers?.length || 0})</span>} key="overdue">
           {(overdueMembers?.length || 0) > 0 && (
-            <Alert message={`${overdueMembers.length} members have pending installments`} type="warning" showIcon style={{ marginBottom: 12 }} />
+            <Alert message={`${overdueMembers.length} members have pending installments`} type="warning" showIcon style={{ marginBottom: 16, borderRadius: 8 }} />
           )}
-          <Card style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={overdueMembers || []} rowKey="Member_ID" pagination={{ pageSize: 20 }}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={overdueMembers || []} rowKey="Member_ID" pagination={{ pageSize: 20 }}
               columns={[
                 { title: 'Member No', dataIndex: 'Member_Number', render: v => <Text code style={{ fontSize: 11 }}>{v}</Text> },
                 { title: 'Name', dataIndex: 'Member_Name' },
@@ -191,18 +206,19 @@ export default function DrawAndReportsPage() {
           {maturityDue?.total > 0 && (
             <Alert
               message={`${maturityDue.total} schemes mature this month — Total redemption value: ${formatCurrency(maturityDue.total_value)}`}
-              type="success" showIcon style={{ marginBottom: 12 }}
+              type="success" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
             />
           )}
-          <Card style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={maturityDue?.members || []} rowKey="Member_ID" pagination={false}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={maturityDue?.members || []} rowKey="Member_ID" pagination={false}
               columns={[
                 { title: 'Member No', dataIndex: 'Member_Number', render: v => <Text code style={{ fontSize: 11 }}>{v}</Text> },
                 { title: 'Name', dataIndex: 'Member_Name' },
                 { title: 'Mobile', dataIndex: 'Mobile' },
                 { title: 'Scheme', dataIndex: 'Scheme_Name' },
-                { title: 'Maturity Value', dataIndex: 'Maturity_Value', render: v => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+                { title: 'Maturity Value', dataIndex: 'Maturity_Value', render: v => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
                 { title: 'Maturity Date', dataIndex: 'Maturity_Date', render: v => dayjs(v).format('DD-MMM-YYYY') },
               ]} />
           </Card>
@@ -210,14 +226,15 @@ export default function DrawAndReportsPage() {
 
         {/* ─── Lucky Draw History ───────────────────────────────── */}
         <TabPane tab={<span><TrophyOutlined /> Draw History</span>} key="draws">
-          <Card style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={drawHistory || []} rowKey="Draw_ID" pagination={{ pageSize: 20 }}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={drawHistory || []} rowKey="Draw_ID" pagination={{ pageSize: 20 }}
               columns={[
                 { title: 'Draw', dataIndex: 'Draw_Name', render: v => <Text strong>{v}</Text> },
                 { title: 'Type', dataIndex: 'Draw_Type', render: v => <Tag color="purple">{v}</Tag> },
                 { title: 'Date', dataIndex: 'Draw_Date', render: v => dayjs(v).format('DD-MMM-YYYY') },
-                { title: 'Winner', dataIndex: 'Member_Name', render: (v, r) => <Space><TrophyOutlined style={{ color: '#FFD700' }} /><Text strong>{v}</Text><Text style={{ fontSize: 11 }}>{r.Member_Number}</Text></Space> },
+                { title: 'Winner', dataIndex: 'Member_Name', render: (v, r) => <Space><TrophyOutlined style={{ color: '#8CDDF1' }} /><Text strong>{v}</Text><Text style={{ fontSize: 11 }}>{r.Member_Number}</Text></Space> },
                 { title: 'Prize', render: (_, r) => `${r.Prize_Type} — ${r.Prize_Description || ''}` },
                 { title: 'Prize Value', dataIndex: 'Prize_Value', render: v => v ? formatCurrency(v) : '-' },
                 { title: 'Eligible', dataIndex: 'Eligible_Members', render: v => `${v} members` },

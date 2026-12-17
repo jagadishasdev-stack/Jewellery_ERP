@@ -1,13 +1,14 @@
 import React, { useState, useRef } from 'react';
 import {
   Table, Button, Tag, Space, Typography, Card, Modal, Form, Input, Select,
-  InputNumber, message, Tabs, Row, Col, Popconfirm, Empty, Switch,
+  InputNumber, message, Tabs, Row, Col, Popconfirm, Empty, Switch, Drawer, Divider,
 } from 'antd';
-import { PlusOutlined, UserOutlined, EditOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { PlusOutlined, UserOutlined, EditOutlined, StopOutlined, CheckCircleOutlined, IdcardOutlined, GoldOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { karigarApi, purchaseApi, reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import { useActionShortcuts } from '../../hooks/useActionShortcuts';
 import dayjs from 'dayjs';
 
@@ -131,10 +132,89 @@ const VENDOR_FORM_FIELDS = (
   </>
 );
 
+// One place to see everything about a single karigar/vendor — their gold
+// issue history, every repair job ever assigned to them, and how many
+// ornaments they're on record as having originally made — instead of
+// hunting across the Vendors list, Karigar Outstanding tab, and Repair
+// Orders page separately.
+const ISSUE_STATUS_COLOR = { Issued: 'blue', Partial: 'orange', Completed: 'green' };
+const REPAIR_STATUS_COLOR = { Received: 'blue', 'In-Progress': 'orange', Ready: 'purple', Delivered: 'green', Cancelled: 'red' };
+
+function KarigarProfileDrawer({ vendorId, onClose }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['karigar-profile', vendorId],
+    queryFn: () => karigarApi.getProfile(vendorId).then((r) => r.data.data),
+    enabled: !!vendorId,
+  });
+
+  const karigar = data?.karigar;
+  const summary = data?.summary || {};
+
+  const issueColumns = [
+    { title: 'Issue #', dataIndex: 'Issue_Number', render: (v) => <Text style={{ fontSize: 12 }}>{v}</Text> },
+    { title: 'Date', dataIndex: 'Issue_Date', render: (v) => dayjs(v).format('DD-MMM-YYYY') },
+    { title: 'Issued (g)', dataIndex: 'Gold_Weight_Issued', render: (v, r) => `${parseFloat(v).toFixed(3)} ${r.Purity_Code || ''}` },
+    { title: 'Returned (g)', dataIndex: 'Returned_Weight', render: (v) => parseFloat(v || 0).toFixed(3) },
+    { title: 'Wastage (g)', dataIndex: 'Wastage_Used', render: (v) => parseFloat(v || 0).toFixed(3) },
+    { title: 'Status', dataIndex: 'Status', render: (v, r) => (
+      <Space size={4}>
+        <Tag color={ISSUE_STATUS_COLOR[v] || 'default'}>{v}</Tag>
+        {v === 'Completed' && (r.Is_Settled ? <Tag color="green">Settled</Tag> : <Tag color="red">Unsettled</Tag>)}
+      </Space>
+    ) },
+  ];
+
+  const repairColumns = [
+    { title: 'Job Card', dataIndex: 'Job_Card_Number', render: (v) => <Text code style={{ fontSize: 11 }}>{v}</Text> },
+    { title: 'Customer', dataIndex: 'Customer_Name', render: (v) => v || '-' },
+    { title: 'Item', dataIndex: 'Item_Description', render: (v) => <Text ellipsis style={{ maxWidth: 150 }}>{v}</Text> },
+    { title: 'Category', dataIndex: 'Category_Name', render: (v) => v ? <Tag>{v}</Tag> : '-' },
+    { title: 'Received', dataIndex: 'Received_Date', render: (v) => v ? dayjs(v).format('DD-MMM-YYYY') : '-' },
+    { title: 'Charges', dataIndex: 'Total_Charge', render: (v) => formatCurrency(v) },
+    { title: 'Status', dataIndex: 'Status', render: (v) => <Tag color={REPAIR_STATUS_COLOR[v] || 'default'}>{v}</Tag> },
+  ];
+
+  return (
+    <Drawer title={karigar ? `👤 ${karigar.Vendor_Name}` : 'Karigar Profile'} open={!!vendorId} onClose={onClose} width={760} destroyOnClose>
+      {isLoading || !karigar ? <Text type="secondary">Loading...</Text> : (
+        <div>
+          <Space size={8} style={{ marginBottom: 4 }}>
+            <Tag color={karigar.Vendor_Type === 'Karigar' ? 'orange' : karigar.Vendor_Type === 'Supplier' ? 'blue' : 'purple'}>{karigar.Vendor_Type}</Tag>
+            <Text type="secondary">{karigar.Vendor_Code}</Text>
+            {karigar.Mobile_1 && karigar.Mobile_1 !== '0000000000' && <Text type="secondary">· {karigar.Mobile_1}</Text>}
+            {karigar.Karigar_Skill && <Tag>{karigar.Karigar_Skill}</Tag>}
+          </Space>
+
+          <Row gutter={[12, 12]} style={{ marginTop: 16, marginBottom: 8 }}>
+            <KPICard title="Wages Payable" value={summary.wagesPayable || 0} formatter={(v) => `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              color={(summary.wagesPayable || 0) > 0 ? '#cf1322' : '#3FC6E8'} span={{ xs: 12, sm: 8 }} animDelay={0} />
+            <KPICard title="Open Gold Issues" value={summary.openIssues || 0} color="#3FC6E8" span={{ xs: 12, sm: 8 }} animDelay={40} />
+            <KPICard title="Items Made (on record)" value={summary.itemsMade || 0} color="#722ed1" span={{ xs: 12, sm: 8 }} animDelay={80} />
+            <KPICard title="Repair Jobs Pending" value={summary.repairPending || 0} color={summary.repairPending ? '#fa8c16' : '#3FC6E8'} span={{ xs: 12, sm: 8 }} animDelay={120} />
+            <KPICard title="Repair Jobs Ready" value={summary.repairReady || 0} color={summary.repairReady ? '#52c41a' : '#3FC6E8'} span={{ xs: 12, sm: 8 }} animDelay={160} />
+            <KPICard title="Repair Jobs Delivered" value={summary.repairDelivered || 0} color="#1890ff" span={{ xs: 12, sm: 8 }} animDelay={200} />
+          </Row>
+
+          <Divider orientation="left" style={{ fontSize: 13 }}>🛠️ Repair Orders Assigned to This Karigar</Divider>
+          <Table bordered columns={repairColumns} dataSource={data?.repairOrders || []} rowKey="Repair_ID" size="middle"
+            pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }}
+            locale={{ emptyText: <Empty description="No repair jobs assigned to this karigar yet." /> }} />
+
+          <Divider orientation="left" style={{ fontSize: 13, marginTop: 20 }}>🥇 Gold Issue History</Divider>
+          <Table bordered columns={issueColumns} dataSource={data?.issues || []} rowKey="Issue_ID" size="middle"
+            pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }}
+            locale={{ emptyText: <Empty description="No gold has been issued to this karigar yet." /> }} />
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
 function VendorsTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVendor, setEditingVendor] = useState(null); // vendor row being edited, or null for Add
   const [showInactive, setShowInactive] = useState(false);
+  const [profileId, setProfileId] = useState(null);
   const [form] = Form.useForm();
   const qc = useQueryClient();
 
@@ -199,8 +279,8 @@ function VendorsTab() {
       dataIndex: 'Vendor_Name',
       render: (v, r) => (
         <Space>
-          <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#B8860B20', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <UserOutlined style={{ color: '#B8860B' }} />
+          <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#3FC6E820', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <UserOutlined style={{ color: '#3FC6E8' }} />
           </div>
           <div>
             <Text strong>{v}</Text>
@@ -227,6 +307,7 @@ function VendorsTab() {
       title: 'Actions',
       render: (_, r) => (
         <Space>
+          <Button size="small" icon={<IdcardOutlined />} onClick={() => setProfileId(r.Vendor_ID)} title="View profile" />
           <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
           {r.Is_Active ? (
             <Popconfirm title="Deactivate this vendor?" description="Requires a zero balance and no open karigar issues." onConfirm={() => deactivateMutation.mutate(r.Vendor_ID)}>
@@ -242,27 +323,28 @@ function VendorsTab() {
 
   return (
     <div>
-      <div className="page-header" style={{ marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
         <Space>
           <Text>Show inactive</Text>
           <Switch checked={showInactive} onChange={setShowInactive} />
         </Space>
-        <Button ref={addBtnRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+        <Button ref={addBtnRef} type="primary" size="large" icon={<PlusOutlined />}
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}
           onClick={openAdd}>
           Add Karigar/Vendor
         </Button>
       </div>
 
       <div ref={tableRef}>
-        <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
           <Table
+            bordered
             scroll={{ x: 'max-content' }}
             columns={columns}
             dataSource={vendors || []}
             loading={isLoading}
             rowKey="Vendor_ID"
-            size="small"
+            size="middle"
             pagination={{ pageSize: 20 }}
           />
         </Card>
@@ -274,11 +356,13 @@ function VendorsTab() {
           onFinish={(v) => editingVendor ? updateMutation.mutate({ id: editingVendor.Vendor_ID, ...v }) : createMutation.mutate(v)}>
           {VENDOR_FORM_FIELDS}
           <Button type="primary" htmlType="submit" block loading={createMutation.isPending || updateMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             {editingVendor ? 'Save Changes' : 'Save'}
           </Button>
         </Form>
       </Modal>
+
+      <KarigarProfileDrawer vendorId={profileId} onClose={() => setProfileId(null)} />
 
       <PageTour steps={tourSteps} />
     </div>
@@ -301,14 +385,15 @@ function KarigarOutstandingTab() {
   ];
 
   return (
-    <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+    <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
       <Table
+        bordered
         scroll={{ x: 'max-content' }}
         columns={columns}
         dataSource={(data || []).filter((r) => parseFloat(r.gold_with_karigar_value) > 0 || parseFloat(r.wages_payable) > 0)}
         loading={isLoading}
         rowKey="Vendor_ID"
-        size="small"
+        size="middle"
         pagination={{ pageSize: 20 }}
         locale={{ emptyText: <Empty description="Nothing outstanding with any karigar." /> }}
       />
@@ -357,7 +442,7 @@ function SupplierOutstandingTab() {
         ),
       },
     ];
-    return <Table columns={cols} dataSource={invoices || []} loading={invLoading} rowKey="Purchase_ID" size="small" pagination={false} />;
+    return <Table bordered columns={cols} dataSource={invoices || []} loading={invLoading} rowKey="Purchase_ID" size="middle" pagination={false} />;
   };
 
   const columns = [
@@ -371,14 +456,15 @@ function SupplierOutstandingTab() {
 
   return (
     <>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+          bordered
           scroll={{ x: 'max-content' }}
           columns={columns}
           dataSource={data || []}
           loading={isLoading}
           rowKey="Supplier_ID"
-          size="small"
+          size="middle"
           pagination={{ pageSize: 20 }}
           expandable={{ expandedRowRender: (record) => <OpenInvoicesRow record={record} /> }}
           locale={{ emptyText: <Empty description="No outstanding balance with any supplier." /> }}
@@ -419,11 +505,30 @@ function SupplierOutstandingTab() {
 export default function KarigarListPage() {
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Karigars, Suppliers & Dealers</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Karigars, Suppliers &amp; Dealers</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Goldsmiths and suppliers you work with, plus who owes what — gold or money</Text>
+          </div>
+        </Space>
       </div>
 
       <Tabs
+        size="large"
         defaultActiveKey="vendors"
         items={[
           { key: 'vendors', label: 'Vendors', children: <VendorsTab /> },

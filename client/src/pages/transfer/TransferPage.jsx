@@ -3,7 +3,7 @@ import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Select, Input, message, Steps, Row, Col, Divider, Alert,
 } from 'antd';
-import { SwapOutlined, CheckOutlined, CloseOutlined, PlusOutlined } from '@ant-design/icons';
+import { SwapOutlined, CheckOutlined, CloseOutlined, PlusOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { transferApi, floorsApi, tenantApi, ornamentsApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
@@ -32,6 +32,9 @@ export default function TransferPage() {
   const [form] = Form.useForm();
   const [selectedItems, setSelectedItems] = useState([]);
   const [barcodeInput, setBarcodeInput] = useState('');
+  // Which bulk "add whole floor/counter/tray" button is mid-fetch — null
+  // when idle, otherwise 'floor' | 'counter' | 'tray'.
+  const [bulkLoading, setBulkLoading] = useState(null);
   // Captured the moment "Next — Add Items" is clicked, not re-read from
   // the Form at submit time — see handleCreate for why.
   const [transferDetails, setTransferDetails] = useState(null);
@@ -98,6 +101,36 @@ export default function TransferPage() {
       setSelectedItems(prev => [...prev, ornament]);
       setBarcodeInput('');
     } catch { message.error('Barcode not found.'); }
+  };
+
+  // Bulk-add every available (not sold, not already-added) item at the
+  // transfer's own From_Floor_ID / From_Counter_ID / From_Tray_ID in one
+  // shot — same location IDs already captured in transferDetails at the
+  // step 0 -> 1 transition. Reuses GET /ornaments' existing floorId/
+  // counterId/trayId filters (built for the label/report screens) rather
+  // than adding a new endpoint.
+  const LOCATION_PARAM = { floor: 'floorId', counter: 'counterId', tray: 'trayId' };
+  const LOCATION_FIELD = { floor: 'From_Floor_ID', counter: 'From_Counter_ID', tray: 'From_Tray_ID' };
+  const loadAllFromLocation = async (level) => {
+    const locationId = transferDetails?.[LOCATION_FIELD[level]];
+    if (!locationId) return;
+    setBulkLoading(level);
+    try {
+      const res = await ornamentsApi.getAll({ [LOCATION_PARAM[level]]: locationId, isSold: 'false', limit: 1000 });
+      const items = res.data.data.items || [];
+      const existingIds = new Set(selectedItems.map(i => i.Ornament_ID));
+      const newItems = items.filter(i => !existingIds.has(i.Ornament_ID));
+      if (newItems.length === 0) {
+        message.info('No additional available items found at that location.');
+      } else {
+        setSelectedItems(prev => [...prev, ...newItems]);
+        message.success(`Added ${newItems.length} item(s) from the whole ${level}.`);
+      }
+    } catch {
+      message.error('Failed to load items for that location.');
+    } finally {
+      setBulkLoading(null);
+    }
   };
 
   // Submits the details CAPTURED at the step 0 -> 1 transition (see the
@@ -212,12 +245,28 @@ export default function TransferPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><SwapOutlined style={{ color: '#B8860B' }} />Stock Transfers</Space>
-        </Title>
-        <Button ref={newTransferRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Stock Transfers</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Move stock between branches, floors, counters or trays</Text>
+          </div>
+        </Space>
+        <Button ref={newTransferRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={() => setCreateModal(true)}>
           New Transfer
         </Button>
@@ -227,15 +276,16 @@ export default function TransferPage() {
       <Alert
         message="Floor / Branch Transfer Workflow"
         description="1. Create transfer request with items  →  2. Manager approves  →  3. Items automatically move to new location"
-        type="info" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
+        type="info" showIcon style={{ marginBottom: 20, borderRadius: 8 }}
       />
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={transfers || []} loading={isLoading}
-          rowKey="Transfer_ID" size="small" pagination={{ pageSize: 20 }} />
+          rowKey="Transfer_ID" size="middle" pagination={{ pageSize: 20 }} />
       </Card>
       </div>
 
@@ -372,7 +422,7 @@ export default function TransferPage() {
               <Input.TextArea rows={2} placeholder="Reason for transfer..." />
             </Form.Item>
             <Button type="primary" block size="large"
-              style={{ background: '#B8860B', borderColor: '#B8860B' }}
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
               onClick={() => form.validateFields().then((values) => { setTransferDetails(values); setStep(1); })}>
               Next — Add Items
             </Button>
@@ -381,6 +431,34 @@ export default function TransferPage() {
 
         {step === 1 && (
           <div>
+            {(transferDetails?.From_Floor_ID || transferDetails?.From_Counter_ID || transferDetails?.From_Tray_ID) && (
+              <>
+                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+                  Quick add — pull in everything already at the source location, or scan items one by one below
+                </Text>
+                <Space wrap style={{ marginBottom: 16 }}>
+                  {transferDetails?.From_Tray_ID && (
+                    <Button icon={<AppstoreOutlined />} loading={bulkLoading === 'tray'}
+                      onClick={() => loadAllFromLocation('tray')}>
+                      Add Whole Tray
+                    </Button>
+                  )}
+                  {transferDetails?.From_Counter_ID && (
+                    <Button icon={<AppstoreOutlined />} loading={bulkLoading === 'counter'}
+                      onClick={() => loadAllFromLocation('counter')}>
+                      Add Whole Counter
+                    </Button>
+                  )}
+                  {transferDetails?.From_Floor_ID && (
+                    <Button icon={<AppstoreOutlined />} loading={bulkLoading === 'floor'}
+                      onClick={() => loadAllFromLocation('floor')}>
+                      Add Whole Floor
+                    </Button>
+                  )}
+                </Space>
+              </>
+            )}
+
             <Space.Compact style={{ width: '100%', marginBottom: 16 }}>
               <Input
                 placeholder="Scan barcode or enter Article Number"
@@ -390,12 +468,13 @@ export default function TransferPage() {
                 size="large"
               />
               <Button type="primary" size="large" onClick={addByBarcode}
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}>Add</Button>
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Add</Button>
             </Space.Compact>
 
             <Table
+            bordered
             scroll={{ x: "max-content" }}
-              size="small"
+              size="middle"
               dataSource={selectedItems}
               rowKey="Ornament_ID"
               pagination={false}
@@ -410,7 +489,7 @@ export default function TransferPage() {
             <Space style={{ width: '100%', justifyContent: 'space-between' }}>
               <Button onClick={() => setStep(0)}>Back</Button>
               <Button type="primary" disabled={selectedItems.length === 0}
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
                 onClick={() => setStep(2)}>
                 Next — Confirm ({selectedItems.length} items)
               </Button>
@@ -464,7 +543,8 @@ export default function TransferPage() {
 
             <Divider style={{ margin: '4px 0 12px' }}>Items</Divider>
             <Table
-              size="small"
+              bordered
+              size="middle"
               loading={detailLoading}
               dataSource={detailData?.items || []}
               rowKey="Item_ID"

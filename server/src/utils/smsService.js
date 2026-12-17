@@ -49,8 +49,9 @@ const getTemplate = async (tenantId, purpose) => {
  * @param {string} opts.mobile
  * @param {string} opts.purpose      - e.g. 'OTP'
  * @param {object} opts.variables    - e.g. { '<OTP>': '234789' }
+ * @param {number} [opts.campaignId] - ties the resulting log row back to a bulk campaign send
  */
-const sendSms = async ({ tenantId, mobile, purpose, variables = {} }) => {
+const sendSms = async ({ tenantId, mobile, purpose, variables = {}, campaignId = null }) => {
   let message = '';
   try {
     const [gateway, template] = await Promise.all([
@@ -83,6 +84,7 @@ const sendSms = async ({ tenantId, mobile, purpose, variables = {} }) => {
 
     await db('tbl_sms_log').insert({
       Tenant_ID: tenantId || null,
+      Campaign_ID: campaignId,
       Mobile: mobile,
       Purpose: purpose,
       Message: message,
@@ -100,6 +102,7 @@ const sendSms = async ({ tenantId, mobile, purpose, variables = {} }) => {
     try {
       await db('tbl_sms_log').insert({
         Tenant_ID: tenantId || null,
+        Campaign_ID: campaignId,
         Mobile: mobile,
         Purpose: purpose,
         Message: message,

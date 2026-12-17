@@ -73,7 +73,7 @@ export default function SplashGate() {
         position: 'fixed', inset: 0, zIndex: 9999,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         background: phase === 'splash'
-          ? 'radial-gradient(circle at 50% 40%, #2a2415 0%, #1A1A1A 60%, #0d0d0d 100%)'
+          ? 'radial-gradient(circle at 50% 40%, #163B49 0%, #0D2630 60%, #141225 100%)'
           : '#141414',
         transition: 'opacity 0.26s ease, background 0.6s ease',
         opacity: leaving ? 0 : 1,
@@ -83,9 +83,9 @@ export default function SplashGate() {
         <div style={{ textAlign: 'center', animation: 'splashLogoIn 0.7s cubic-bezier(.2,.8,.2,1)' }}>
           <div style={{
             width: 120, height: 120, borderRadius: '50%', margin: '0 auto 24px',
-            background: 'linear-gradient(135deg, #B8860B, #D4A017)',
+            background: 'linear-gradient(135deg, #3FC6E8, #6FD4EE)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 0 60px rgba(212,160,23,.45)',
+            boxShadow: '0 0 60px rgba(111,212,238,.45)',
             animation: 'splashPulse 2.2s ease-in-out infinite',
           }}>
             <img src={logoUrl} alt="Logo" style={{ width: 72, height: 72, objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
@@ -93,13 +93,13 @@ export default function SplashGate() {
           <div style={{ fontSize: 22, fontWeight: 700, color: '#fff', letterSpacing: '0.5px' }}>
             Welcome{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}
           </div>
-          <div style={{ fontSize: 13, color: '#D4A017', marginTop: 6, letterSpacing: '1.5px', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 13, color: '#6FD4EE', marginTop: 6, letterSpacing: '1.5px', textTransform: 'uppercase' }}>
             {user?.companyName || 'Jewellery ERP'}
           </div>
           <div style={{ marginTop: 28, display: 'flex', justifyContent: 'center', gap: 6 }}>
             {[0, 1, 2].map((i) => (
               <span key={i} style={{
-                width: 6, height: 6, borderRadius: '50%', background: '#D4A017',
+                width: 6, height: 6, borderRadius: '50%', background: '#6FD4EE',
                 animation: `splashDot 1.2s ease-in-out ${i * 0.15}s infinite`,
               }} />
             ))}
@@ -117,7 +117,7 @@ export default function SplashGate() {
 
       <style>{`
         @keyframes splashLogoIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
-        @keyframes splashPulse { 0%, 100% { box-shadow: 0 0 60px rgba(212,160,23,.45); } 50% { box-shadow: 0 0 90px rgba(212,160,23,.7); } }
+        @keyframes splashPulse { 0%, 100% { box-shadow: 0 0 60px rgba(111,212,238,.45); } 50% { box-shadow: 0 0 90px rgba(111,212,238,.7); } }
         @keyframes splashDot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
         @keyframes splashFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes splashHintPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }

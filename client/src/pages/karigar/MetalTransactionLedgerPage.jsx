@@ -8,14 +8,14 @@
  */
 import React, { useState } from 'react';
 import { Table, Card, Button, Modal, Form, Input, InputNumber, Select, Space, Tag, Typography, Row, Col, Statistic, message } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, GoldOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { metalLedgerApi } from '../../api/modules';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
 import { formatWeight } from '../../utils/calculations';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const TYPE_COLOR = { Opening: 'default', Addition: 'green', Receipt: 'green', Issue: 'red', Conversion: 'orange', Closing: 'purple' };
 
@@ -60,32 +60,47 @@ export default function MetalTransactionLedgerPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Metal Transaction</div>
-          <div className="page-header-sub">Running balance per metal — opening, addition, issue, receipt, conversion, closing</div>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateOpen(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Metal Transaction</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Running balance per metal — opening, addition, issue, receipt, conversion, closing</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
+          onClick={() => setCreateOpen(true)}>
           New Entry
         </Button>
       </div>
 
-      <Row gutter={[12, 12]} style={{ marginBottom: 14 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         {(balances || []).map((b) => (
           <Col xs={12} md={6} key={b.Metal_Type}>
-            <Card className="erp-card" hoverable onClick={() => setMetalFilter(metalFilter === b.Metal_Type ? undefined : b.Metal_Type)}
-              style={{ border: metalFilter === b.Metal_Type ? '2px solid #B8860B' : undefined, cursor: 'pointer' }}>
-              <Statistic title={b.Metal_Type} value={formatWeight(b.Current_Balance)} valueStyle={{ fontSize: 18, color: '#B8860B' }} />
+            <Card className="dash-panel-enter erp-card-elevated" hoverable onClick={() => setMetalFilter(metalFilter === b.Metal_Type ? undefined : b.Metal_Type)}
+              style={{ borderRadius: 12, border: metalFilter === b.Metal_Type ? '2px solid #3FC6E8' : undefined, cursor: 'pointer' }}>
+              <Statistic title={b.Metal_Type} value={formatWeight(b.Current_Balance)} valueStyle={{ fontSize: 20, fontWeight: 700, color: '#3FC6E8' }} />
             </Card>
           </Col>
         ))}
       </Row>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
-        <div className="table-responsive">
-          <Table className="erp-table" columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Ledger_ID"
-            pagination={{ pageSize: 20 }} size="small" scroll={{ x: 900 }} />
-        </div>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Ledger_ID"
+          pagination={{ pageSize: 20 }} size="middle" scroll={{ x: 900 }} />
       </Card>
 
       <Modal title="New Metal Ledger Entry" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} destroyOnClose>
@@ -107,7 +122,7 @@ export default function MetalTransactionLedgerPage() {
           <Form.Item name="Notes" label="Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Record Entry
           </Button>
         </Form>

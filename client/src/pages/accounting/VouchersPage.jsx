@@ -16,7 +16,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Tabs, Form, AutoComplete, InputNumber, DatePicker, Input, Button, Table,
-  Typography, Space, Tag, message, Popconfirm, Select,
+  Typography, Space, Tag, message, Popconfirm, Select, Card,
 } from 'antd';
 import { WalletOutlined, SwapOutlined, FileTextOutlined, HistoryOutlined, PlusOutlined, MinusCircleOutlined, UndoOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -60,7 +60,7 @@ function ReceiptForm({ options, onDone }) {
       </Form.Item>
       <Form.Item name="date" label="Date" initialValue={dayjs()}><DatePicker style={{ width: '100%' }} /></Form.Item>
       <Form.Item name="narration" label="Narration"><Input placeholder="What is this receipt for?" /></Form.Item>
-      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Record Receipt</Button>
+      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Record Receipt</Button>
     </Form>
   );
 }
@@ -82,7 +82,7 @@ function PaymentForm({ options, onDone }) {
       </Form.Item>
       <Form.Item name="date" label="Date" initialValue={dayjs()}><DatePicker style={{ width: '100%' }} /></Form.Item>
       <Form.Item name="narration" label="Narration"><Input placeholder="What is this payment for?" /></Form.Item>
-      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Record Payment</Button>
+      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Record Payment</Button>
     </Form>
   );
 }
@@ -107,7 +107,7 @@ function ContraForm({ options, onDone }) {
       </Form.Item>
       <Form.Item name="date" label="Date" initialValue={dayjs()}><DatePicker style={{ width: '100%' }} /></Form.Item>
       <Form.Item name="narration" label="Narration"><Input placeholder="e.g. Cash deposited into HDFC" /></Form.Item>
-      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Record Transfer</Button>
+      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Record Transfer</Button>
     </Form>
   );
 }
@@ -151,7 +151,7 @@ function JournalForm({ options, onDone }) {
           </>
         )}
       </Form.List>
-      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Record Journal</Button>
+      <Button type="primary" htmlType="submit" block loading={mutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Record Journal</Button>
     </Form>
   );
 }
@@ -185,7 +185,11 @@ function VoucherHistory() {
       ),
     },
   ];
-  return <Table size="small" columns={columns} dataSource={data?.items || []} loading={isLoading} rowKey="Journal_ID" pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }} />;
+  return (
+    <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+      <Table bordered size="middle" columns={columns} dataSource={data?.items || []} loading={isLoading} rowKey="Journal_ID" pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }} />
+    </Card>
+  );
 }
 
 export default function VouchersPage() {
@@ -202,12 +206,30 @@ export default function VouchersPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><WalletOutlined style={{ color: '#1890ff' }} />Voucher Entry</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <WalletOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Voucher Entry</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Receipt, Payment, Contra, Journal — manual entries that post through the same double-entry engine</Text>
+          </div>
+        </Space>
       </div>
 
       <div ref={formsRef} style={{ maxWidth: 480, marginBottom: 24 }}>
-        <Tabs items={[
+        <Tabs size="large" items={[
           { key: 'receipt', label: <span><WalletOutlined /> Receipt</span>, children: <ReceiptForm options={options} onDone={refreshAll} /> },
           { key: 'payment', label: <span><WalletOutlined /> Payment</span>, children: <PaymentForm options={options} onDone={refreshAll} /> },
           { key: 'contra', label: <span><SwapOutlined /> Contra</span>, children: <ContraForm options={options} onDone={refreshAll} /> },

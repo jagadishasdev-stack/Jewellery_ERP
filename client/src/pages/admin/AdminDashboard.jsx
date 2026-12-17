@@ -6,13 +6,13 @@
 import React, { useState, useRef } from 'react';
 import {
   Row, Col, Card, Typography, DatePicker, Space, Tag, Button,
-  Table, Statistic, Progress, Alert, Badge, Timeline, Divider,
+  Table, Progress, Badge, Timeline, Divider,
   Tabs,
 } from 'antd';
 import {
   DashboardOutlined, BarChartOutlined, GoldOutlined, SafetyOutlined,
   TeamOutlined, RiseOutlined, ShopOutlined, AuditOutlined,
-  UserOutlined, BranchesOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -20,6 +20,7 @@ import { auditApi, reportsApi, savingsApi, tenantApi, salesApi } from '../../api
 import { useAuthStore } from '../../store/authStore';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -36,6 +37,7 @@ export default function AdminDashboard() {
   const isAdmin = user?.roleName === 'Super Admin' || user?.roleName === 'Admin' || user?.permissions?.global_master || user?.permissions?.tenant_management;
 
   const [dateRange, setDateRange] = useState([dayjs().startOf('month'), dayjs()]);
+  const [activeTab, setActiveTab] = useState('overview');
   const fromDate = dateRange[0].format('YYYY-MM-DD');
   const toDate   = dateRange[1].format('YYYY-MM-DD');
   const today    = dayjs().format('YYYY-MM-DD');
@@ -85,15 +87,16 @@ export default function AdminDashboard() {
   const collectAchieved= parseFloat(s.total_collected || 0);
 
   const kpiCards = [
-    { title: "Today's Revenue",    value: parseFloat(ts.total_revenue  || 0), fmt: formatCurrency, color: '#B8860B',  icon: <RiseOutlined /> },
-    { title: "Today's Bills",      value: parseInt(ts.total_bills       || 0), color: '#1890ff',  icon: <ShopOutlined /> },
-    { title: 'Period Revenue',     value: salesAchieved,                        fmt: formatCurrency, color: '#52c41a',  icon: <BarChartOutlined /> },
-    { title: 'GST Collected',      value: parseFloat(s.total_gst        || 0), fmt: formatCurrency, color: '#722ed1',  icon: <SafetyOutlined /> },
-    { title: 'Stock (MRP)',        value: parseFloat(inv.total_mrp       || 0), fmt: formatCurrency, color: '#fa8c16',  icon: <GoldOutlined /> },
-    { title: 'Active Sessions',    value: parseInt(auditSummary?.activeSessions || 0), color: '#13c2c2',  icon: <UserOutlined /> },
-    { title: 'Scheme Members',     value: parseInt(sch.active_members   || 0), color: '#eb2f96', icon: <TeamOutlined /> },
-    { title: 'Total Stock Pieces', value: parseInt(inv.total_pieces      || 0), color: '#888',     icon: <GoldOutlined /> },
+    { title: "Today's Revenue",    value: parseFloat(ts.total_revenue  || 0), fmt: formatCurrency, color: '#3FC6E8',  icon: <RiseOutlined />,      secondary: `${parseInt(ts.total_bills || 0)} bills today` },
+    { title: "Today's Bills",      value: parseInt(ts.total_bills       || 0), color: '#1890ff',  icon: <ShopOutlined />,       secondary: ts.total_bills > 0 ? `avg ${formatCurrency(parseFloat(ts.total_revenue || 0) / parseInt(ts.total_bills))}` : null },
+    { title: 'Period Revenue',     value: salesAchieved,                        fmt: formatCurrency, color: '#52c41a',  icon: <BarChartOutlined />,  secondary: `${Math.round((salesAchieved / SALES_TARGET) * 100)}% of target` },
+    { title: 'GST Collected',      value: parseFloat(s.total_gst        || 0), fmt: formatCurrency, color: '#722ed1',  icon: <SafetyOutlined />,     secondary: 'this period' },
+    { title: 'Stock (MRP)',        value: parseFloat(inv.total_mrp       || 0), fmt: formatCurrency, color: '#fa8c16',  icon: <GoldOutlined />,       secondary: `${parseInt(inv.total_pieces || 0)} pcs` },
+    { title: 'Active Sessions',    value: parseInt(auditSummary?.activeSessions || 0), color: '#13c2c2',  icon: <UserOutlined />,       secondary: 'live right now' },
+    { title: 'Scheme Members',     value: parseInt(sch.active_members   || 0), color: '#eb2f96', icon: <TeamOutlined />,       secondary: `${parseInt(sch.overdue_members || 0)} overdue` },
+    { title: 'Total Stock Pieces', value: parseInt(inv.total_pieces      || 0), color: '#888',     icon: <GoldOutlined />,       secondary: 'across all branches' },
   ];
+  const kpiSpan = { xs: 12, sm: 12, md: 8, lg: 6, xl: 6 };
 
   const tabItems = [
     {
@@ -102,61 +105,51 @@ export default function AdminDashboard() {
         <>
           {/* KPI Row */}
           <div ref={kpiRef}>
-          <Row gutter={[10, 10]} style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             {kpiCards.map((c, i) => (
-              <Col xs={12} sm={8} lg={6} xl={3} key={i}>
-                <Card bodyStyle={{ padding: '12px 12px' }}
-                  style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${c.color}` }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <Statistic
-                      title={<Text style={{ fontSize: 10, color: '#888', lineHeight: 1.3 }}>{c.title}</Text>}
-                      value={c.value}
-                      formatter={c.fmt ? v => c.fmt(v) : undefined}
-                      valueStyle={{ color: c.color, fontSize: 16, fontWeight: 700 }}
-                    />
-                    <div style={{ color: c.color, fontSize: 18, opacity: 0.5 }}>{c.icon}</div>
-                  </div>
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.fmt} color={c.color}
+                icon={c.icon} secondary={c.secondary} span={kpiSpan} animDelay={i * 40} />
             ))}
           </Row>
           </div>
 
-          <Row gutter={[14, 14]}>
+          <Row gutter={[16, 16]}>
             {/* Sales vs Target */}
             <Col xs={24} md={8}>
               <div ref={targetRef}>
-              <Card title="🎯 Target Achievement" style={{ borderRadius: 8 }} bodyStyle={{ padding: '16px 20px' }}>
-                <div style={{ marginBottom: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Text strong style={{ fontSize: 12 }}>Sales Revenue</Text>
-                    <Text style={{ fontSize: 12, color: salesAchieved >= SALES_TARGET ? '#52c41a' : '#fa8c16' }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🎯 Target Achievement</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: '20px 24px' }}>
+                <div style={{ marginBottom: 22 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <Text strong style={{ fontSize: 13.5 }}>💰 Sales Revenue</Text>
+                    <Text strong style={{ fontSize: 13.5, color: salesAchieved >= SALES_TARGET ? '#52c41a' : '#fa8c16' }}>
                       {Math.round((salesAchieved / SALES_TARGET) * 100)}%
                     </Text>
                   </div>
                   <Progress
                     percent={Math.min(100, Math.round((salesAchieved / SALES_TARGET) * 100))}
-                    strokeColor={salesAchieved >= SALES_TARGET ? '#52c41a' : '#B8860B'}
-                    format={() => formatCurrency(salesAchieved)}
+                    strokeColor={salesAchieved >= SALES_TARGET ? '#52c41a' : '#3FC6E8'}
+                    strokeWidth={12}
+                    format={() => <Text strong style={{ fontSize: 13 }}>{formatCurrency(salesAchieved)}</Text>}
                   />
-                  <Text type="secondary" style={{ fontSize: 11 }}>Target: {formatCurrency(SALES_TARGET)}</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>Target: {formatCurrency(SALES_TARGET)}</Text>
                 </div>
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Text strong style={{ fontSize: 12 }}>Cash Collection</Text>
-                    <Text style={{ fontSize: 12, color: collectAchieved >= COLLECT_TARGET ? '#52c41a' : '#fa8c16' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <Text strong style={{ fontSize: 13.5 }}>🏦 Cash Collection</Text>
+                    <Text strong style={{ fontSize: 13.5, color: collectAchieved >= COLLECT_TARGET ? '#52c41a' : '#fa8c16' }}>
                       {Math.round((collectAchieved / COLLECT_TARGET) * 100)}%
                     </Text>
                   </div>
                   <Progress
                     percent={Math.min(100, Math.round((collectAchieved / COLLECT_TARGET) * 100))}
                     strokeColor={collectAchieved >= COLLECT_TARGET ? '#52c41a' : '#1890ff'}
-                    format={() => formatCurrency(collectAchieved)}
+                    strokeWidth={12}
+                    format={() => <Text strong style={{ fontSize: 13 }}>{formatCurrency(collectAchieved)}</Text>}
                   />
-                  <Text type="secondary" style={{ fontSize: 11 }}>Target: {formatCurrency(COLLECT_TARGET)}</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>Target: {formatCurrency(COLLECT_TARGET)}</Text>
                 </div>
-                <Divider style={{ margin: '12px 0 8px' }} />
-                <Button type="link" size="small" onClick={() => navigate('/reports/management-reports')}>
+                <Divider style={{ margin: '18px 0 12px' }} />
+                <Button type="link" size="middle" style={{ padding: 0, fontWeight: 600 }} onClick={() => navigate('/reports/management-reports')}>
                   View Full Report →
                 </Button>
               </Card>
@@ -165,22 +158,23 @@ export default function AdminDashboard() {
 
             {/* Daily trend table */}
             <Col xs={24} md={16}>
-              <Card title="📈 Daily Sales Trend" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-                extra={<Button type="link" size="small" onClick={() => navigate('/reports/sales-reports')}>Full Report →</Button>}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>📈 Daily Sales Trend</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
+                extra={<Button type="link" style={{ fontWeight: 600 }} onClick={() => navigate('/reports/sales-reports')}>Full Report →</Button>}>
                 <Table
+                  bordered
             scroll={{ x: "max-content" }}
-                  size="small"
+                  size="middle"
                   dataSource={(salesData?.dailyBreakdown || []).slice(-7)}
                   rowKey="date"
                   pagination={false}
                   columns={[
-                    { title: 'Date',    dataIndex: 'date',    render: v => <Text style={{ fontSize: 12 }}>{dayjs(v).format('ddd, DD-MMM')}</Text> },
-                    { title: 'Bills',   dataIndex: 'bills',   width: 60, render: v => <Tag color="blue">{v}</Tag> },
+                    { title: 'Date',    dataIndex: 'date',    render: v => <Text style={{ fontSize: 13 }}>{dayjs(v).format('ddd, DD-MMM')}</Text> },
+                    { title: 'Bills',   dataIndex: 'bills',   width: 70, render: v => <Tag color="blue">{v}</Tag> },
                     { title: 'Revenue', dataIndex: 'revenue', render: v => <Text strong style={{ color: '#52c41a' }}>{formatCurrency(v)}</Text> },
                     { title: 'GST',     dataIndex: 'gst',     render: v => formatCurrency(v || 0) },
                     { title: 'Trend', render: (_, r) => {
                       const max = Math.max(...(salesData?.dailyBreakdown || []).map(d => parseFloat(d.revenue || 0)), 1);
-                      return <Progress percent={Math.round((parseFloat(r.revenue || 0) / max) * 100)} strokeColor="#B8860B" showInfo={false} size="small" />;
+                      return <Progress percent={Math.round((parseFloat(r.revenue || 0) / max) * 100)} strokeColor="#3FC6E8" showInfo={false} size="small" />;
                     }},
                   ]}
                 />
@@ -188,24 +182,25 @@ export default function AdminDashboard() {
             </Col>
           </Row>
 
-          <Row gutter={[14, 14]} style={{ marginTop: 14 }}>
+          <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
             {/* Top selling items */}
             <Col xs={24} md={12}>
-              <Card title="🏆 Top Selling Items (Period)" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-                extra={<Button type="link" size="small" onClick={() => navigate('/reports/inventory-reports')}>Inventory →</Button>}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🏆 Top Selling Items (Period)</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
+                extra={<Button type="link" style={{ fontWeight: 600 }} onClick={() => navigate('/reports/inventory-reports')}>Inventory →</Button>}>
                 <Table
+                  bordered
             scroll={{ x: "max-content" }}
-                  size="small"
+                  size="middle"
                   dataSource={(itemSales || []).slice(0, 8)}
                   rowKey="Type_Name"
                   pagination={false}
                   columns={[
-                    { title: 'Item', dataIndex: 'Type_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
+                    { title: 'Item', dataIndex: 'Type_Name', render: v => <Text strong style={{ fontSize: 13 }}>{v}</Text> },
                     { title: 'Qty', dataIndex: 'qty_sold', width: 60, render: v => <Tag color="blue">{v}</Tag> },
-                    { title: 'Revenue', dataIndex: 'revenue', render: v => <Text style={{ color: '#B8860B', fontSize: 12 }}>{formatCurrency(v)}</Text> },
+                    { title: 'Revenue', dataIndex: 'revenue', render: v => <Text style={{ color: '#3FC6E8', fontSize: 12 }}>{formatCurrency(v)}</Text> },
                     { title: '% Share', render: (_, r) => {
                       const total = parseFloat(s.total_revenue || 1);
-                      return <Progress percent={Math.round((parseFloat(r.revenue || 0) / total) * 100)} size="small" strokeColor="#B8860B" showInfo={false} />;
+                      return <Progress percent={Math.round((parseFloat(r.revenue || 0) / total) * 100)} size="small" strokeColor="#3FC6E8" showInfo={false} />;
                     }},
                   ]}
                 />
@@ -214,18 +209,19 @@ export default function AdminDashboard() {
 
             {/* Counter performance */}
             <Col xs={24} md={12}>
-              <Card title="🛒 Counter Performance" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-                extra={<Button type="link" size="small" onClick={() => navigate('/reports/management-reports?tab=branch')}>Branch →</Button>}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🛒 Counter Performance</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
+                extra={<Button type="link" style={{ fontWeight: 600 }} onClick={() => navigate('/reports/management-reports?tab=branch')}>Branch →</Button>}>
                 <Table
+                  bordered
             scroll={{ x: "max-content" }}
-                  size="small"
+                  size="middle"
                   dataSource={(counterData?.counterStats || []).slice(0, 8)}
                   rowKey="counter"
                   pagination={false}
                   columns={[
-                    { title: 'Counter', dataIndex: 'counter', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
-                    { title: 'Bills', dataIndex: 'total_bills', width: 60, render: v => <Tag color="blue">{v}</Tag> },
-                    { title: 'Revenue', dataIndex: 'total_revenue', render: v => <Text style={{ color: '#52c41a', fontSize: 12 }}>{formatCurrency(v)}</Text> },
+                    { title: 'Counter', dataIndex: 'counter', render: v => <Text strong style={{ fontSize: 13 }}>{v}</Text> },
+                    { title: 'Bills', dataIndex: 'total_bills', width: 70, render: v => <Tag color="blue">{v}</Tag> },
+                    { title: 'Revenue', dataIndex: 'total_revenue', render: v => <Text style={{ color: '#52c41a', fontSize: 13 }}>{formatCurrency(v)}</Text> },
                     { title: 'Avg Bill', render: (_, r) => formatCurrency(r.total_bills > 0 ? parseFloat(r.total_revenue || 0) / parseInt(r.total_bills) : 0) },
                   ]}
                 />
@@ -239,41 +235,38 @@ export default function AdminDashboard() {
       key: 'security', label: <span><SafetyOutlined /> Security Overview</span>,
       children: (
         <>
-          <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             {[
-              { title: "Today's Actions", value: auditSummary?.todayLogs || 0, color: '#1890ff' },
-              { title: "Today's Logins",  value: auditSummary?.todayLogins || 0, color: '#52c41a' },
-              { title: 'Active Sessions', value: auditSummary?.activeSessions || 0, color: '#722ed1' },
-              { title: 'Deletions Today', value: auditSummary?.deletedToday || 0, color: '#ff4d4f' },
-              { title: 'Total Audit Logs',value: auditSummary?.totalLogs || 0, color: '#B8860B' },
+              { title: "Today's Actions", value: auditSummary?.todayLogs || 0, color: '#1890ff', icon: <AuditOutlined /> },
+              { title: "Today's Logins",  value: auditSummary?.todayLogins || 0, color: '#52c41a', icon: <UserOutlined /> },
+              { title: 'Active Sessions', value: auditSummary?.activeSessions || 0, color: '#722ed1', icon: <TeamOutlined /> },
+              { title: 'Deletions Today', value: auditSummary?.deletedToday || 0, color: '#ff4d4f', icon: <SafetyOutlined /> },
+              { title: 'Total Audit Logs',value: auditSummary?.totalLogs || 0, color: '#3FC6E8', icon: <BarChartOutlined /> },
             ].map((c, i) => (
-              <Col xs={12} sm={8} lg={4} key={i}>
-                <Card bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${c.color}` }}>
-                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                    value={c.value} valueStyle={{ color: c.color, fontSize: 20, fontWeight: 700 }} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} color={c.color} icon={c.icon}
+                span={{ xs: 12, sm: 8, md: 8, lg: 4, xl: 4 }} animDelay={i * 40} />
             ))}
           </Row>
 
-          <Row gutter={[14, 14]}>
+          <Row gutter={[16, 16]}>
             <Col xs={24} md={10}>
-              <Card title="Actions by Type — Today" style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>⚡ Actions by Type — Today</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
                 <Table
+                  bordered
             scroll={{ x: "max-content" }}
-                  size="small"
+                  size="middle"
                   dataSource={auditSummary?.byAction || []}
                   rowKey="Action_Type"
                   pagination={false}
                   columns={[
                     { title: 'Action', dataIndex: 'Action_Type', render: v => <Tag color={ACTION_COLORS[v] || 'default'}>{v}</Tag> },
-                    { title: 'Count', dataIndex: 'count', render: v => <Badge count={parseInt(v)} showZero style={{ background: '#B8860B' }} /> },
+                    { title: 'Count', dataIndex: 'count', render: v => <Badge count={parseInt(v)} showZero style={{ background: '#3FC6E8' }} /> },
                   ]}
                 />
               </Card>
             </Col>
             <Col xs={24} md={14}>
-              <Card title="Recent Security Events" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🕐 Recent Security Events</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: '20px 24px' }}>
                 <Timeline
                   items={(auditSummary?.recentActivity || []).map(a => ({
                     color: ACTION_COLORS[a.Action_Type] || 'blue',
@@ -302,16 +295,17 @@ export default function AdminDashboard() {
     {
       key: 'users', label: <span><UserOutlined /> User Analytics</span>,
       children: (
-        <Card title="User Activity Analytics" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+        <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>👤 User Activity Analytics</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
           <Table
+            bordered
             scroll={{ x: "max-content" }}
-            size="small"
+            size="middle"
             dataSource={activityData || []}
             rowKey="User_ID"
             pagination={{ pageSize: 20 }}
             columns={[
-              { title: 'User', render: (_, r) => <div><Text strong style={{ fontSize: 12 }}>{r.Full_Name || r.Username}</Text><br /><Text code style={{ fontSize: 11 }}>@{r.Username}</Text></div> },
-              { title: 'Total', dataIndex: 'total_actions', render: v => <Badge count={parseInt(v)} showZero style={{ background: '#B8860B' }} /> },
+              { title: 'User', render: (_, r) => <div><Text strong style={{ fontSize: 13 }}>{r.Full_Name || r.Username}</Text><br /><Text code style={{ fontSize: 11 }}>@{r.Username}</Text></div> },
+              { title: 'Total', dataIndex: 'total_actions', render: v => <Badge count={parseInt(v)} showZero style={{ background: '#3FC6E8' }} /> },
               { title: 'Creates', dataIndex: 'inserts',  render: v => <Tag color="green">{v || 0}</Tag> },
               { title: 'Updates', dataIndex: 'updates',  render: v => <Tag color="blue">{v || 0}</Tag> },
               { title: 'Deletes', dataIndex: 'deletes',  render: v => <Tag color="red">{v || 0}</Tag> },
@@ -320,7 +314,7 @@ export default function AdminDashboard() {
               { title: 'Last Active', dataIndex: 'last_activity', render: v => v ? dayjs(v).format('DD-MMM HH:mm') : '-' },
               { title: 'Activity', render: (_, r) => {
                 const max = Math.max(...(activityData || []).map(u => parseInt(u.total_actions || 0)), 1);
-                return <Progress percent={Math.round((parseInt(r.total_actions || 0) / max) * 100)} size="small" strokeColor="#B8860B" showInfo={false} />;
+                return <Progress percent={Math.round((parseInt(r.total_actions || 0) / max) * 100)} size="small" strokeColor="#3FC6E8" showInfo={false} />;
               }},
             ]}
           />
@@ -330,27 +324,21 @@ export default function AdminDashboard() {
     {
       key: 'scheme_analytics', label: <span><GoldOutlined /> Scheme Analytics</span>,
       children: (
-        <Row gutter={[14, 14]}>
+        <Row gutter={[16, 16]}>
           {[
-            { title: 'Active Members',    value: parseInt(sch.active_members  || 0), color: '#B8860B' },
-            { title: 'Matured Members',   value: parseInt(sch.matured_members || 0), color: '#52c41a' },
-            { title: 'Today Collection',  value: parseFloat(sch.today_collection || 0), color: '#1890ff', fmt: formatCurrency },
-            { title: 'Month Collection',  value: parseFloat(sch.month_collection || 0), color: '#722ed1', fmt: formatCurrency },
-            { title: 'Overdue Members',   value: parseInt(sch.overdue_members || 0), color: '#ff4d4f' },
-            { title: 'Maturity This Month', value: parseInt(sch.maturity_due_this_month || 0), color: '#fa8c16' },
+            { title: 'Active Members',    value: parseInt(sch.active_members  || 0), color: '#3FC6E8', icon: <TeamOutlined /> },
+            { title: 'Matured Members',   value: parseInt(sch.matured_members || 0), color: '#52c41a', icon: <SafetyOutlined /> },
+            { title: 'Today Collection',  value: parseFloat(sch.today_collection || 0), color: '#1890ff', fmt: formatCurrency, icon: <RiseOutlined /> },
+            { title: 'Month Collection',  value: parseFloat(sch.month_collection || 0), color: '#722ed1', fmt: formatCurrency, icon: <BarChartOutlined /> },
+            { title: 'Overdue Members',   value: parseInt(sch.overdue_members || 0), color: '#ff4d4f', icon: <UserOutlined /> },
+            { title: 'Maturity This Month', value: parseInt(sch.maturity_due_this_month || 0), color: '#fa8c16', icon: <GoldOutlined /> },
           ].map((c, i) => (
-            <Col xs={12} sm={8} lg={4} key={i}>
-              <Card bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${c.color}` }}>
-                <Statistic
-                  title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                  value={c.value} formatter={c.fmt ? v => c.fmt(v) : undefined}
-                  valueStyle={{ color: c.color, fontSize: 18, fontWeight: 700 }} />
-              </Card>
-            </Col>
+            <KPICard key={i} title={c.title} value={c.value} formatter={c.fmt} color={c.color} icon={c.icon}
+              span={{ xs: 12, sm: 8, md: 8, lg: 4, xl: 4 }} animDelay={i * 40} />
           ))}
-          <Col xs={24}>
-            <Button type="primary" onClick={() => navigate('/reports/scheme-reports')}
-              style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Col xs={24} style={{ marginTop: 4 }}>
+            <Button type="primary" size="large" onClick={() => navigate('/reports/scheme-reports')}
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600, borderRadius: 8 }}>
               Open Full Scheme Reports →
             </Button>
           </Col>
@@ -361,22 +349,45 @@ export default function AdminDashboard() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>
-            <DashboardOutlined style={{ color: '#B8860B', marginRight: 8 }} />
-            Admin Analytics Dashboard
-          </Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {user?.companyName} · {dayjs().format('dddd, D MMM YYYY')} ·
-            <Tag color="gold" style={{ marginLeft: 6 }}>{user?.roleName}</Tag>
-          </Text>
-        </div>
+      {/* Hero banner — same premium language as the main Dashboard page,
+          rather than a plain text header, since this is the flagship
+          admin screen. */}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DashboardOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>
+              Admin Analytics Dashboard
+            </Title>
+            <Space size={8} wrap>
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+                {user?.companyName} · {dayjs().format('dddd, D MMM YYYY')}
+              </Text>
+              <Tag style={{ background: 'rgba(255,255,255,0.22)', color: '#fff', border: 'none', fontWeight: 600 }}>
+                {user?.roleName}
+              </Tag>
+            </Space>
+          </div>
+        </Space>
         <div ref={dateRangeRef}>
         <RangePicker
+          size="large"
           value={dateRange}
           onChange={d => d && setDateRange(d)}
           format="DD-MMM-YYYY"
+          style={{ borderRadius: 8 }}
           presets={[
             { label: 'Today',      value: [dayjs(), dayjs()] },
             { label: 'This Week',  value: [dayjs().startOf('week'), dayjs()] },
@@ -387,7 +398,7 @@ export default function AdminDashboard() {
         </div>
       </div>
       <div ref={tabsRef}>
-      <Tabs activeKey="overview" type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
       </div>
 
       <PageTour steps={tourSteps} />

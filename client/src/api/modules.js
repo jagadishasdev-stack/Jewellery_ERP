@@ -67,6 +67,11 @@ export const customersApi = {
   update: (id, data) => api.put(`/customers/${id}`, data),
 };
 
+// ─── Gold Savings App integration ───────────────────────────────────────────
+export const goldSavingsApi = {
+  getCustomerSavings: (mobile) => api.get(`/integrations/gold-savings/customer-savings/${mobile}`),
+};
+
 // ─── Karigar ──────────────────────────────────────────────────────────────────
 export const karigarApi = {
   getList: () => api.get('/karigar/list'),
@@ -82,6 +87,7 @@ export const karigarApi = {
   returnGoods: (data) => api.post('/karigar/return', data),
   getSettlement: (params) => api.get('/karigar/settlement', { params }),
   processSettlement: (data) => api.post('/karigar/settle', data),
+  getProfile: (id) => api.get(`/karigar/${id}/profile`),
 };
 
 // ─── Sales ────────────────────────────────────────────────────────────────────
@@ -118,6 +124,7 @@ export const goldRateApi = {
   setRate: (data) => api.post('/gold-rate/set', data),
   getHistory: () => api.get('/gold-rate/history'),
   getAllTenants: () => api.get('/gold-rate/all-tenants'),
+  getExternalLive: () => api.get('/gold-rate/external-live'),
 };
 
 // ─── Super Admin ──────────────────────────────────────────────────────────────
@@ -263,6 +270,10 @@ export const binApi = {
   approvePurchase: (id) => api.post(`/bin/purchase/${id}/approve`),
   movePurchaseToStock: (id, data) => api.post(`/bin/purchase/${id}/move-to-stock`, data),
   getSalesReturn: (params) => api.get('/bin/sales-return', { params }),
+  // encodeURIComponent — real invoice numbers (e.g. migrated njm data like
+  // "NJM-SSB2627/2357") contain a literal "/", which otherwise gets sent as
+  // an extra path segment and 404s at the router.
+  lookupSalesReturn: (invoiceNumber) => api.get(`/bin/sales-return/lookup/${encodeURIComponent(invoiceNumber)}`),
   createSalesReturn: (data) => api.post('/bin/sales-return', data),
   updateSalesReturn: (id, data) => api.put(`/bin/sales-return/${id}`, data),
   moveSalesReturnToStock: (id, data) => api.post(`/bin/sales-return/${id}/move-to-stock`, data),
@@ -272,6 +283,7 @@ export const binApi = {
   updateOrderStatus: (id, status) => api.post(`/bin/orders/${id}/status`, { status }),
   linkOrderPurchase: (id, purchaseId) => api.post(`/bin/orders/${id}/link-purchase`, { Purchase_ID: purchaseId }),
   markOrderReady: (id) => api.post(`/bin/orders/${id}/mark-ready`, { QC_Passed: true }),
+  cancelOrder: (id, data) => api.post(`/bin/orders/${id}/cancel`, data),
   getPureGold: (params) => api.get('/bin/pure-gold', { params }),
   createPureGold: (data) => api.post('/bin/pure-gold', data),
   updatePureGold: (id, data) => api.put(`/bin/pure-gold/${id}`, data),
@@ -286,6 +298,13 @@ export const purchaseApi = {
   approve: (id) => api.post(`/purchase/${id}/approve`),
   receive: (id) => api.post(`/purchase/${id}/receive`),
   paySupplier: (id, data) => api.post(`/purchase/${id}/pay-supplier`, data),
+};
+
+// ─── Purchase Return ─────────────────────────────────────────────────────────
+export const purchaseReturnApi = {
+  getAll: (params) => api.get('/purchase-return', { params }),
+  create: (data) => api.post('/purchase-return', data),
+  lookupByPurchaseNumber: (purchaseNumber) => api.get(`/purchase-return/lookup/${encodeURIComponent(purchaseNumber)}`),
 };
 
 // ─── Customer Advance ───────────────────────────────────────────────────────
@@ -310,7 +329,11 @@ export const repairApi = {
   create: (data) => api.post('/repair', data),
   update: (id, data) => api.put(`/repair/${id}`, data),
   deliver: (id, data) => api.post(`/repair/${id}/deliver`, data),
-  lookupByInvoice: (invoiceNumber) => api.get(`/repair/lookup-by-invoice/${invoiceNumber}`),
+  // encodeURIComponent is required here — real invoice numbers (e.g. migrated
+  // njm data like "NJM-SSB2627/2357") contain a literal "/", which otherwise
+  // gets sent as an extra path segment and 404s at the router before the
+  // handler's own "no sale found" check ever runs.
+  lookupByInvoice: (invoiceNumber) => api.get(`/repair/lookup-by-invoice/${encodeURIComponent(invoiceNumber)}`),
 };
 
 // ─── Gold Saving Scheme ───────────────────────────────────────────────────────
@@ -458,6 +481,15 @@ export const smsApi = {
   getLog: (params) => api.get('/sms-config/log', { params }),
 };
 
+// ─── SMS Campaigns (bulk send to a chosen audience) ─────────────────────────
+export const smsCampaignsApi = {
+  getTemplates: () => api.get('/sms-campaigns/templates'),
+  previewAudience: (audienceType, groupId) => api.get('/sms-campaigns/audience-preview', { params: { audienceType, groupId } }),
+  list: () => api.get('/sms-campaigns'),
+  get: (id) => api.get(`/sms-campaigns/${id}`),
+  send: (data) => api.post('/sms-campaigns', data),
+};
+
 // ─── Push Notifications (Firebase Admin SDK) ───────────────────────────────────
 export const pushApi = {
   getConfig: (params) => api.get('/push-config/config', { params }),
@@ -518,6 +550,7 @@ export const catalogApi = {
   // Catalog
   getExhibition:   () => api.get('/catalog/exhibition'),
   toggleExhibition:(id, display) => api.put(`/catalog/exhibition/${id}`, { is_display: display }),
+  toggleTopPick:   (id, isTopPick) => api.put(`/catalog/top-pick/${id}`, { is_top_pick: isTopPick }),
   getDesigns:      () => api.get('/catalog/designs'),
   getSoldReport:   (params) => api.get('/catalog/sold-report', { params }),
   // Wishlist
@@ -551,6 +584,20 @@ export const modulesApi = {
   provision:      (businessType, tenantId) => api.post('/modules/provision', { businessType }, { params: tenantId ? { tenantId } : {} }),
   getTiers:       ()          => api.get('/modules/tiers'),
   setTier:        (tenantId, planName, billingCycle) => api.put(`/modules/tier/${tenantId}`, { Plan_Name: planName, Billing_Cycle: billingCycle }),
+};
+
+// Tenant Feature Flags (Super Admin) — ad-hoc, bespoke per-tenant
+// customizations, distinct from the fixed modulesApi catalog above. See
+// server/src/utils/featureFlags.js's doc comment for the full rationale.
+export const featureFlagsApi = {
+  list:   (tenantId)              => api.get(`/super-admin/tenant/${tenantId}/feature-flags`),
+  toggle: (tenantId, flagKey, enabled, description) =>
+    api.post(`/super-admin/tenant/${tenantId}/feature-flags`, { flagKey, enabled, description }),
+  remove: (tenantId, flagKey)     => api.delete(`/super-admin/tenant/${tenantId}/feature-flags/${flagKey}`),
+  // Self-service — any logged-in user checking their OWN tenant's flag
+  // (used by useFeatureFlag.js), as opposed to the Super Admin management
+  // calls above which can target any tenant by id.
+  check:  (flagKey)               => api.get(`/modules/feature-flag/${flagKey}`),
 };
 
 // Payments (Razorpay/PhonePe under /api/payments) was deleted from here —
@@ -818,6 +865,14 @@ export const jobcardPredictionApi = {
 export const backupApi = {
   tables: () => api.get('/backup/tables'),
   export: () => api.get('/backup/export'),
+  getSettings: () => api.get('/backup/settings'),
+  saveSettings: (data) => api.put('/backup/settings', data),
+  history: (limit = 50) => api.get('/backup/history', { params: { limit } }),
+  runNow: () => api.post('/backup/run-now'),
+  // Auth is a Bearer header (see authStore.js), not a cookie, so a plain
+  // <a href> to this endpoint would 401 — fetched as a blob instead, same
+  // pattern BackupPage.jsx already uses for the plain JSON export below.
+  download: (backupId, format) => api.get(`/backup/download/${backupId}/${format}`, { responseType: 'blob' }),
 };
 
 // ─── Metal Transaction Ledger ──────────────────────────────────────────────────────
@@ -865,4 +920,9 @@ export const notificationsApi = {
 // API-only with zero visibility into whether anything had actually synced.
 export const syncApi = {
   getStatus: () => api.get('/sync/status'),
+};
+
+// ─── Downloads (companion desktop/mobile apps) ────────────────────────────────
+export const downloadsApi = {
+  list: () => api.get('/downloads'),
 };

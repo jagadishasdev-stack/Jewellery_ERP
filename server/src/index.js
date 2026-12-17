@@ -15,6 +15,7 @@ const { setDataMode } = require('./middleware/dataMode');
 const { setBranchContext } = require('./middleware/branchMode');
 const { sendError } = require('./utils/response');
 const { initDisplayHub } = require('./sockets/displayHub');
+const { startBackupScheduler } = require('./services/backupScheduler');
 
 // Routes
 const authRoutes = require('./routes/auth');
@@ -35,6 +36,7 @@ const printLogRoutes = require('./routes/printLog');
 const oldGoldRoutes = require('./routes/oldGold');
 const transferRoutes = require('./routes/transfer');
 const purchaseRoutes = require('./routes/purchase');
+const purchaseReturnRoutes = require('./routes/purchaseReturn');
 const customerAdvanceRoutes = require('./routes/customerAdvance');
 const repairRoutes = require('./routes/repair');
 const schemeRoutes = require('./routes/scheme');
@@ -42,12 +44,14 @@ const superAdminRoutes = require('./routes/superAdmin');
 const invoiceStudioRoutes = require('./routes/invoiceStudio');
 const uploadRoutes = require('./routes/upload');
 const savingsSchemeRoutes = require('./routes/savingsScheme');
+const familyGroupsRoutes = require('./routes/familyGroups');
 const dayCloseRoutes = require('./routes/dayClose');
 const branchesRoutes = require('./routes/branches');
 const auditRoutes = require('./routes/audit');
 const modulesRoutes = require('./routes/modules');
 const productCatalogRoutes = require('./routes/productCatalog');
 const mobileAuthRoutes = require('./routes/mobileAuth');
+const goldSavingsIntegrationRoutes = require('./routes/goldSavingsIntegration');
 const paymentsRoutes = require('./routes/payments');
 const binManagementRoutes = require('./routes/binManagement');
 const packetStockRoutes = require('./routes/packetStock');
@@ -61,6 +65,7 @@ const dealerTransactionRoutes = require('./routes/dealerTransaction');
 const metalTransactionLedgerRoutes = require('./routes/metalTransactionLedger');
 const backupRoutes = require('./routes/backup');
 const smsConfigRoutes = require('./routes/smsConfig');
+const smsCampaignsRoutes = require('./routes/smsCampaigns');
 const pushConfigRoutes = require('./routes/pushConfig');
 const deviceLicensesRoutes = require('./routes/deviceLicenses');
 const webhooksRoutes = require('./routes/webhooks');
@@ -68,6 +73,8 @@ const policiesRoutes = require('./routes/policies');
 const approvalRoutes = require('./routes/approval');
 const pawnbrokingRoutes = require('./routes/pawnbroking');
 const insuranceAmcRoutes = require('./routes/insuranceAmc');
+const dealerPricingRoutes = require('./routes/dealerPricing');
+const stockCountRoutes = require('./routes/stockCount');
 const hrRoutes = require('./routes/hr');
 const crmRoutes = require('./routes/crm');
 const bankChequeRoutes = require('./routes/bankCheque');
@@ -81,6 +88,7 @@ const tallyRoutes = require('./routes/tally');
 const permissionsRoutes = require('./routes/permissions');
 const excelImportRoutes = require('./routes/excelImport');
 const syncRoutes = require('./routes/sync');
+const downloadsRoutes = require('./routes/downloads');
 const { core: savingsAppCoreRoutes, razorpayV2: savingsAppRazorpayV2Routes } = require('./routes/savingsAppCore');
 
 const app = express();
@@ -143,6 +151,24 @@ const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 min
   max: 20,
   message: { success: false, message: 'Too many login attempts. Please try again later.' },
+  // req.path is relative to this middleware's mount point ('/api/auth'), so
+  // '/refresh' here means /api/auth/refresh — skipped so it falls through to
+  // refreshLimiter below instead of sharing (and able to exhaust) login's budget.
+  skip: (req) => req.path === '/refresh',
+});
+// /auth/refresh used to share authLimiter's 20-per-15min budget with login,
+// but refresh fires automatically and often (the client's axios interceptor
+// retries it on every independently-failing request when a token has
+// expired, with no shared single-flight dedup — see axios.js), so a single
+// page load with a stale session can burn the whole budget in seconds and
+// then lock out real logins from that IP for 15 minutes. Routine refresh
+// traffic isn't the brute-force risk login is, so it gets its own, far more
+// generous allowance instead of competing with login attempts for the same one.
+const refreshLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 min
+  max: 60,
+  message: { success: false, message: 'Too many refresh attempts. Please try again shortly.' },
+  skip: (req) => req.path !== '/refresh',
 });
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 min
@@ -158,7 +184,7 @@ app.use('/api', setDataMode);   // injects req.dataMode (1/2/3) on every request
 app.use('/api', setBranchContext);   // injects req.branchId (specific branch / 'ALL' / null) on every request
 
 // ─── Routes ─────────────────────────────────────────────────────────────────
-app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/auth', authLimiter, refreshLimiter, authRoutes);
 app.use('/api/license', licenseRoutes);
 app.use('/api/master', masterRoutes);
 app.use('/api/ornaments', ornamentsRoutes);
@@ -176,6 +202,7 @@ app.use('/api/print-log', printLogRoutes);
 app.use('/api/old-gold', oldGoldRoutes);
 app.use('/api/transfer', transferRoutes);
 app.use('/api/purchase', purchaseRoutes);
+app.use('/api/purchase-return', purchaseReturnRoutes);
 app.use('/api/customer-advance', customerAdvanceRoutes);
 app.use('/api/repair', repairRoutes);
 app.use('/api/scheme', schemeRoutes);
@@ -183,6 +210,7 @@ app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/invoice-studio', invoiceStudioRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/savings', savingsSchemeRoutes);
+app.use('/api/family', familyGroupsRoutes);
 // Public compatibility routes for the savings_app mobile frontend — see
 // the file header comment in savingsAppCore.js for why these exist and
 // why they're public rather than behind `authenticate`.
@@ -194,6 +222,7 @@ app.use('/api/audit', auditRoutes);
 app.use('/api/modules', modulesRoutes);
 app.use('/api/catalog', productCatalogRoutes);
 app.use('/api/mobile', mobileAuthRoutes);
+app.use('/api/integrations/gold-savings', goldSavingsIntegrationRoutes);
 // Deliberately NOT mounted — routes/payments.js is dead legacy code with a
 // real security/accounting-integrity risk: its create-order route accepts
 // a CLIENT-SUPPLIED key_id/key_secret and uses them for a real Razorpay
@@ -217,6 +246,7 @@ app.use('/api/dealer-transaction', dealerTransactionRoutes);
 app.use('/api/metal-ledger', metalTransactionLedgerRoutes);
 app.use('/api/backup', backupRoutes);
 app.use('/api/sms-config', smsConfigRoutes);
+app.use('/api/sms-campaigns', smsCampaignsRoutes);
 app.use('/api/push-config', pushConfigRoutes);
 app.use('/api/device-licenses', deviceLicensesRoutes);
 app.use('/api/webhooks', webhooksRoutes);
@@ -224,6 +254,8 @@ app.use('/api/policies', policiesRoutes);
 app.use('/api/approval', approvalRoutes);
 app.use('/api/pawnbroking', pawnbrokingRoutes);
 app.use('/api/insurance-amc', insuranceAmcRoutes);
+app.use('/api/dealer-pricing', dealerPricingRoutes);
+app.use('/api/stock-count', stockCountRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/crm', crmRoutes);
 app.use('/api/bank-cheque', bankChequeRoutes);
@@ -237,8 +269,11 @@ app.use('/api/tally', tallyRoutes);
 app.use('/api/permissions', permissionsRoutes);
 app.use('/api/excel-import', excelImportRoutes);
 app.use('/api/sync', syncRoutes);
+app.use('/api/downloads', downloadsRoutes);
 // Serve uploaded files as static assets
 app.use('/uploads', require('express').static(require('./utils/uploadsDir').getUploadsRoot()));
+// Serve companion app installers (desktop .dmg/.exe, mobile .apk) as static downloads
+app.use('/downloads', require('express').static(require('./utils/downloadsDir').getDownloadsRoot()));
 
 // ─── Health Check ────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
@@ -259,7 +294,7 @@ const clientDistDir = process.env.CLIENT_DIST_DIR || path.join(__dirname, '../..
 if (fs.existsSync(path.join(clientDistDir, 'index.html'))) {
   app.use(express.static(clientDistDir));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/downloads')) return next();
     res.sendFile(path.join(clientDistDir, 'index.html'));
   });
 }
@@ -288,6 +323,7 @@ if (require.main === module) {
     console.log(`🌐 API: http://localhost:${PORT}/api`);
     console.log(`💚 Health: http://localhost:${PORT}/health\n`);
   });
+  startBackupScheduler();
 }
 
 module.exports = { app, server };

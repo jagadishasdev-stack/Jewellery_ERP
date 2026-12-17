@@ -35,7 +35,7 @@ export default function CustomerSearchModal({ open, onClose, onSelect }) {
             actions={[<Button type="link" size="small">Select</Button>]}
           >
             <List.Item.Meta
-              avatar={<Avatar icon={<UserOutlined />} style={{ background: '#B8860B' }} />}
+              avatar={<Avatar icon={<UserOutlined />} style={{ background: '#3FC6E8' }} />}
               title={<Text strong>{c.Customer_Name}</Text>}
               description={
                 <Space>

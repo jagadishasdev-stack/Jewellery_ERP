@@ -20,6 +20,7 @@ import { formatCurrency } from '../../utils/calculations';
 import { printFromInvoiceStudio } from '../../utils/thermalReceipt';
 import { useGoldRate } from '../../hooks/useGoldRate';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
 import { useActionShortcuts } from '../../hooks/useActionShortcuts';
@@ -36,7 +37,7 @@ const { TabPane } = Tabs;
 
 // ── Purchase Bill Type Definitions ────────────────────────────────────────────
 const PURCHASE_TYPES = [
-  { key: 'gold', icon: '🥇', title: 'Gold Purchase', subtitle: 'Buy gold stock from supplier', color: '#B8860B', badge: 'Gold', badgeColor: 'gold' },
+  { key: 'gold', icon: '🥇', title: 'Gold Purchase', subtitle: 'Buy gold stock from supplier', color: '#3FC6E8', badge: 'Gold', badgeColor: 'gold' },
   { key: 'silver', icon: '🥈', title: 'Silver Purchase', subtitle: 'Buy silver items from supplier', color: '#888', badge: 'Silver', badgeColor: 'default' },
   { key: 'diamond', icon: '💎', title: 'Diamond Purchase', subtitle: 'Buy diamond jewellery/stones', color: '#1890ff', badge: 'Diamond', badgeColor: 'blue' },
   { key: 'vendor', icon: '🏭', title: 'Vendor Purchase', subtitle: 'General vendor/supplier purchase', color: '#52c41a', badge: 'Vendor', badgeColor: 'green' },
@@ -57,7 +58,7 @@ const ADDITIONAL_TYPES = [
   { key: 'advance_receipt', icon: '💰', title: 'Advance Receipt', subtitle: 'Collect advance from customer', color: '#52c41a', badge: 'Advance', badgeColor: 'green' },
   { key: 'advance_adj', icon: '📋', title: 'Advance Adjustment', subtitle: 'Adjust advance against bill', color: '#1890ff', badge: 'Adjustment', badgeColor: 'blue' },
   { key: 'gift_voucher', icon: '🎁', title: 'Gift Voucher Bill', subtitle: 'Issue a gift voucher to customer', color: '#eb2f96', badge: 'Voucher', badgeColor: 'magenta' },
-  { key: 'scheme_receipt', icon: '🪙', title: 'Scheme Receipt', subtitle: 'Scheme installment receipt', color: '#B8860B', badge: 'Scheme', badgeColor: 'gold' },
+  { key: 'scheme_receipt', icon: '🪙', title: 'Scheme Receipt', subtitle: 'Scheme installment receipt', color: '#3FC6E8', badge: 'Scheme', badgeColor: 'gold' },
   { key: 'scheme_refund', icon: '↩️', title: 'Scheme Refund', subtitle: 'Opens Scheme Adjustment — payout a member', color: '#ff4d4f', badge: 'Refund', badgeColor: 'red' },
   { key: 'scheme_maturity', icon: '✅', title: 'Scheme Maturity Adj.', subtitle: 'Opens Scheme Adjustment — apply to a bill', color: '#13c2c2', badge: 'Maturity', badgeColor: 'cyan' },
 ];
@@ -67,14 +68,14 @@ const printBill = (title, rows, footer = '') => {
   const win = window.open('', '_blank', 'width=700,height=650');
   win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
     body{font-family:Arial,sans-serif;padding:20px;font-size:11pt}
-    h2{color:#B8860B;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#666;font-size:10pt;margin-bottom:12px}
-    .line{border-top:2px solid #B8860B;margin:10px 0}.dline{border-top:1px dashed #ccc;margin:6px 0}
+    h2{color:#3FC6E8;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#666;font-size:10pt;margin-bottom:12px}
+    .line{border-top:2px solid #3FC6E8;margin:10px 0}.dline{border-top:1px dashed #ccc;margin:6px 0}
     table{width:100%;border-collapse:collapse}
-    th{background:#B8860B;color:#fff;padding:6px 8px;text-align:left;font-size:10pt}
+    th{background:#3FC6E8;color:#fff;padding:6px 8px;text-align:left;font-size:10pt}
     td{padding:5px 8px;border-bottom:1px solid #f0f0f0;font-size:10pt}
     .row{display:flex;justify-content:space-between;padding:4px 0}
     .label{color:#888}.val{font-weight:bold}
-    .total{font-size:14pt;font-weight:bold;color:#B8860B}
+    .total{font-size:14pt;font-weight:bold;color:#3FC6E8}
     .footer{text-align:center;font-size:9pt;color:#888;margin-top:16px}
     @media print{body{padding:4mm}}
   </style></head><body>
@@ -470,7 +471,7 @@ export default function PurchaseHub() {
     { title: 'Date', dataIndex: 'Purchase_Date', render: v => dayjs(v).format('DD-MMM-YYYY') },
     { title: 'Supplier', dataIndex: 'Supplier_Name_Resolved', render: v => v || '-' },
     { title: 'Type', dataIndex: 'Purchase_Type', render: v => <Tag color="blue">{v}</Tag> },
-    { title: 'Amount', dataIndex: 'Total_Amount', render: v => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+    { title: 'Amount', dataIndex: 'Total_Amount', render: v => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
     { title: 'Status', dataIndex: 'Payment_Status', render: v => <Tag color={v === 'Paid' ? 'green' : 'orange'}>{v}</Tag> },
   ];
 
@@ -568,20 +569,51 @@ export default function PurchaseHub() {
     </Row>
   );
 
+  const totalPurchaseCount = (purchases || []).length;
+  const totalPurchaseAmount = (purchases || []).reduce((s, p) => s + parseFloat(p.Total_Amount || 0), 0);
+  const pendingPaymentCount = (purchases || []).filter((p) => p.Payment_Status !== 'Paid').length;
+
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}><ShoppingCartOutlined style={{ color: '#B8860B', marginRight: 8 }} />Purchase & Exchange Hub</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>Gold, Silver, Diamond, Vendor purchases · Old Gold · Exchanges · Advance & Scheme bills</Text>
-        </div>
-        <Button ref={historyBtnRef} icon={<GoldOutlined />} onClick={() => setActiveTab('history')} style={{ borderColor: '#B8860B', color: '#B8860B' }}>Purchase History</Button>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ShoppingCartOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Purchase & Exchange Hub</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Gold, Silver, Diamond, Vendor purchases · Old Gold · Exchanges · Advance & Scheme bills</Text>
+          </div>
+        </Space>
+        <Button ref={historyBtnRef} size="large" icon={<GoldOutlined />} onClick={() => setActiveTab('history')}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
+          Purchase History
+        </Button>
       </div>
 
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Purchase Entries" value={totalPurchaseCount} color="#3FC6E8" icon={<ShoppingCartOutlined />}
+          span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+        <KPICard title="Total Purchase Value" value={totalPurchaseAmount} formatter={formatCurrency} color="#52c41a" icon={<GoldOutlined />}
+          span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+        <KPICard title="Pending Payments" value={pendingPaymentCount} color="#fa8c16" icon={<WalletOutlined />}
+          span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
+      </Row>
+
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card">
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large">
         <TabPane tab="🥇 Purchase Bills" key="purchase">
-          <Title level={5} style={{ color: '#B8860B', marginBottom: 12 }}>Stock Purchase from Suppliers</Title>
+          <Title level={5} style={{ color: '#3FC6E8', marginBottom: 12 }}>Stock Purchase from Suppliers</Title>
           <div ref={purchaseCardsRef}>{renderCards(PURCHASE_TYPES, openModal)}</div>
         </TabPane>
 
@@ -596,10 +628,11 @@ export default function PurchaseHub() {
         </TabPane>
 
         <TabPane tab="📜 Purchase History" key="history">
-          <Card style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={purchases || []} loading={isLoading}
-              rowKey="Purchase_ID" size="small" pagination={{ pageSize: 20 }} />
+              rowKey="Purchase_ID" size="middle" pagination={{ pageSize: 20 }} />
           </Card>
         </TabPane>
       </Tabs>
@@ -645,7 +678,7 @@ export default function PurchaseHub() {
                     <div style={{ display: 'flex', gap: 20, alignItems: 'center', height: '100%', paddingTop: 30, justifyContent: 'flex-end' }}>
                       <Text type="secondary" style={{ fontSize: 12 }}>Subtotal: <Text strong>{formatCurrency(subtotal)}</Text></Text>
                       <Text type="secondary" style={{ fontSize: 12 }}>GST: <Text strong>{formatCurrency(gstAmount)}</Text></Text>
-                      <Text style={{ fontSize: 12 }}>Total: <Text strong style={{ color: '#B8860B', fontSize: 15 }}>{formatCurrency(total)}</Text></Text>
+                      <Text style={{ fontSize: 12 }}>Total: <Text strong style={{ color: '#3FC6E8', fontSize: 15 }}>{formatCurrency(total)}</Text></Text>
                     </div>
                   );
                 }}
@@ -654,7 +687,7 @@ export default function PurchaseHub() {
           </Row>
           <Form.Item name="Notes" label="Notes"><Input.TextArea rows={2} /></Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}>
             💾 Save Purchase & Add to Inventory
           </Button>
         </Form>
@@ -791,7 +824,7 @@ export default function PurchaseHub() {
             <Col xs={12}><Form.Item name="amount" label="Amount (₹)" rules={[{required:true}]}><InputNumber style={{width:'100%'}} min={1} formatter={v=>`₹ ${v}`} /></Form.Item></Col>
             <Col xs={12}><Form.Item name="payment_mode" label="Mode" initialValue="Cash"><Select><Option value="Cash">Cash</Option><Option value="UPI">UPI</Option><Option value="Cheque">Cheque</Option></Select></Form.Item></Col>
           </Row>
-          <Button type="primary" htmlType="submit" block size="large" style={{background:'#B8860B',borderColor:'#B8860B',fontWeight:700}}><PrinterOutlined /> Collect & Print Scheme Receipt</Button>
+          <Button type="primary" htmlType="submit" block size="large" style={{background:'#3FC6E8',borderColor:'#3FC6E8',fontWeight:700}}><PrinterOutlined /> Collect & Print Scheme Receipt</Button>
         </Form>
       </Modal>
 

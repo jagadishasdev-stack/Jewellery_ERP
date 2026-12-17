@@ -32,7 +32,7 @@ import {
 } from 'antd';
 import {
   SaveOutlined, PlusOutlined, DeleteOutlined, StarOutlined, StarFilled,
-  PrinterOutlined, InfoCircleOutlined, UploadOutlined,
+  PrinterOutlined, InfoCircleOutlined, UploadOutlined, TagOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
@@ -75,7 +75,7 @@ function LabelCanvasBlock({ block, selected, onSelect, onMove, scale }) {
       onClick={(e) => e.stopPropagation()}
       style={{
         position: 'absolute', left: block.x, top: block.y, width: block.w, height: block.h,
-        border: selected ? '2px solid #B8860B' : '1px dashed #d9d9d9',
+        border: selected ? '2px solid #3FC6E8' : '1px dashed #d9d9d9',
         background: selected ? '#FFF8E1' : 'rgba(255,255,255,0.85)',
         cursor: 'move', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: 9, color: '#555', userSelect: 'none', overflow: 'hidden', boxSizing: 'border-box',
@@ -379,15 +379,31 @@ export default function LabelDesignerPage() {
   // ══════════════════════════════════════════════════════════════════════
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>🏷️ Label Designer</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Design barcode/RFID price tags for jewellery stock — drag components, preview with real sample data, save for reuse.
-          </Text>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TagOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Label Designer</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Design barcode/RFID price tags — drag components, preview with real sample data, save for reuse
+            </Text>
+          </div>
+        </Space>
         <Space wrap>
           <Select
+            size="large"
             style={{ width: 220 }}
             placeholder="Load existing label…"
             loading={tmplLoading}
@@ -402,12 +418,17 @@ export default function LabelDesignerPage() {
               </Option>
             ))}
           </Select>
-          <Button icon={<PlusOutlined />} onClick={handleNewLabel}>New Label</Button>
+          <Button size="large" icon={<PlusOutlined />} onClick={handleNewLabel}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
+            New Label
+          </Button>
           <Tooltip title="Upload a photo of an existing tag design — fields are placed automatically based on where they appear in the photo.">
             <Button
+              size="large"
               icon={<UploadOutlined />}
               loading={analyzing}
               onClick={() => document.getElementById('label-tag-image-input')?.click()}
+              style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
             >
               Upload Tag Image
             </Button>
@@ -422,7 +443,7 @@ export default function LabelDesignerPage() {
         </Space>
       </div>
 
-      <div ref={tenantPickRef} style={{ background: '#fff', borderRadius: 8, padding: '10px 12px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div ref={tenantPickRef} className="dash-panel-enter erp-card-elevated" style={{ background: '#fff', borderRadius: 12, padding: '10px 12px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
         <Text strong style={{ fontSize: 12 }}>Designing for:</Text>
         {isSuperAdmin ? (
           <>
@@ -447,7 +468,7 @@ export default function LabelDesignerPage() {
           </>
         ) : (
           <>
-            <Tag color="gold" style={{ fontSize: 12 }}>{user?.companyName || 'Your Shop'}</Tag>
+            <Tag color="purple" style={{ fontSize: 12 }}>{user?.companyName || 'Your Shop'}</Tag>
             <Text type="secondary" style={{ fontSize: 11 }}>
               Your own tag design — isolated from every other tenant. No one else can see or edit this, and you can't see theirs.
             </Text>
@@ -464,7 +485,7 @@ export default function LabelDesignerPage() {
             style={{ width: 200, background: '#333', border: 'none', color: '#fff', fontWeight: 600 }}
             size="small"
           />
-          {isDefault && <Tag color="gold" style={{ fontSize: 10 }}>Default</Tag>}
+          {isDefault && <Tag color="purple" style={{ fontSize: 10 }}>Default</Tag>}
           {isDirty && <Tag color="orange" style={{ fontSize: 10 }}>● Unsaved</Tag>}
           <Divider type="vertical" style={{ borderColor: '#444' }} />
           <Radio.Group size="small" value={sizePreset} onChange={(e) => applyPreset(e.target.value)}>
@@ -484,7 +505,7 @@ export default function LabelDesignerPage() {
           <Tooltip title={editingId ? 'Make this the default label for new tags' : 'Save the label first'}>
             <Button size="small" icon={isDefault ? <StarFilled /> : <StarOutlined />}
               disabled={!editingId || isDefault}
-              style={{ borderColor: '#FFD700', color: '#FFD700' }}
+              style={{ borderColor: '#8CDDF1', color: '#8CDDF1' }}
               onClick={() => setDefaultMutation.mutate(editingId)}>
               Set as Default
             </Button>
@@ -495,7 +516,7 @@ export default function LabelDesignerPage() {
             </Popconfirm>
           )}
           <Button ref={saveRef} type="primary" size="small" icon={<SaveOutlined />} loading={saveMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}
             onClick={handleSave}>
             Save
           </Button>
@@ -552,7 +573,7 @@ export default function LabelDesignerPage() {
             {selectedBlock ? (
               <div>
                 <div style={{ background: '#FFF8E1', borderRadius: 6, padding: '4px 8px', marginBottom: 8 }}>
-                  <Text strong style={{ fontSize: 11, color: '#B8860B' }}>{LABEL_TYPE_LABEL[selectedBlock.type]}</Text>
+                  <Text strong style={{ fontSize: 11, color: '#3FC6E8' }}>{LABEL_TYPE_LABEL[selectedBlock.type]}</Text>
                 </div>
 
                 <Text style={{ fontSize: 9, color: '#aaa', fontWeight: 700 }}>POSITION &amp; SIZE (mm)</Text>

@@ -9,13 +9,14 @@
 import React, { useState, useRef } from 'react';
 import {
   Card, Typography, Table, Button, Space, Tag, Modal, Form, DatePicker,
-  Alert, message, Statistic, Row, Col, Empty,
+  Alert, message, Row, Col, Empty,
 } from 'antd';
 import { LockOutlined, HistoryOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -70,9 +71,27 @@ export default function FinancialYearClosePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><LockOutlined style={{ color: '#B8860B' }} />Financial Year Close</Space></Title>
-        <Button type="primary" icon={<LockOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={openModal}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <LockOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Financial Year Close</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Close a completed financial year and roll net profit/loss into Retained Earnings</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<LockOutlined />} style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={openModal}>
           Close a Financial Year
         </Button>
       </div>
@@ -85,18 +104,14 @@ export default function FinancialYearClosePage() {
 
       {lastClose && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-          <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-              <Statistic title="Last Closed Through" value={dayjs(lastClose.FY_End).format('DD-MMM-YYYY')} valueStyle={{ fontSize: 16 }} />
-            </Card>
-          </Col>
+          <KPICard title="Last Closed Through" value={dayjs(lastClose.FY_End).format('DD-MMM-YYYY')} icon={<HistoryOutlined />} color="#3FC6E8" span={{ xs: 24, md: 8 }} animDelay={0} />
         </Row>
       )}
 
       <div ref={tableRef}>
-        <Card title={<span><HistoryOutlined /> Close History</span>} style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+        <Card className="dash-panel-enter erp-card-elevated" title={<span><HistoryOutlined /> Close History</span>} style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
           <Table
-            scroll={{ x: 'max-content' }} size="small" columns={columns} dataSource={closes || []}
+            scroll={{ x: 'max-content' }} bordered size="middle" columns={columns} dataSource={closes || []}
             rowKey="Close_ID" loading={isLoading} pagination={{ pageSize: 10 }}
             locale={{ emptyText: <Empty description="No financial year has been closed yet." /> }}
           />

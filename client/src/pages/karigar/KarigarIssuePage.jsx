@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { Form, Input, InputNumber, Select, DatePicker, Button, Card, Row, Col, Typography, message } from 'antd';
+import { Form, Input, InputNumber, Select, DatePicker, Button, Card, Row, Col, Space, Typography, message } from 'antd';
+import { GoldOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { karigarApi, masterApi } from '../../api/modules';
 import { useNavigate } from 'react-router-dom';
@@ -62,14 +63,32 @@ export default function KarigarIssuePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Issue Gold to Karigar</Title>
-        <Button onClick={() => navigate('/karigar')}>Back</Button>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Issue Gold to Karigar</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Hand gold to a goldsmith for making — tracked against them until it's returned</Text>
+          </div>
+        </Space>
+        <Button size="large" style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={() => navigate('/karigar')}>Back</Button>
       </div>
 
-      <Row gutter={[16, 0]}>
+      <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
-          <Card style={{ borderRadius: 8 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <Form form={form} layout="vertical" onFinish={onFinish}>
               <div ref={karigarRef}>
               <Row gutter={16}>
@@ -141,7 +160,7 @@ export default function KarigarIssuePage() {
 
               <Button ref={submitRef} type="primary" htmlType="submit" size="large" block
                 loading={issueMutation.isPending}
-                style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}>
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}>
                 Issue Gold
               </Button>
             </Form>
@@ -149,9 +168,9 @@ export default function KarigarIssuePage() {
         </Col>
 
         <Col xs={24} lg={10}>
-          <Card title="Current Gold Rate" style={{ borderRadius: 8 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Current Gold Rate</Text>} style={{ borderRadius: 12 }}>
             <div style={{ textAlign: 'center', padding: '20px 0' }}>
-              <Text style={{ fontSize: 36, fontWeight: 700, color: '#B8860B' }}>
+              <Text style={{ fontSize: 36, fontWeight: 700, color: '#3FC6E8' }}>
                 {formatCurrency(goldRate)}/g
               </Text>
               <br />

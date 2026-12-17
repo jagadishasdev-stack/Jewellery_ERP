@@ -10,6 +10,7 @@ const { requireValidBranch, withBranch, resolveBranchForInsert } = require('../u
 const { postJournal } = require('../utils/accountingEngine');
 const { resolveLedgerForPayment } = require('../utils/paymentLedgerMap');
 const { resolveStockLedger } = require('../utils/stockLedgerMap');
+const goldSavingsBridge = require('../services/goldSavingsBridge');
 const dayjs = require('dayjs');
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -116,18 +117,6 @@ router.post('/create', authenticate, requirePermission('sales'), requireValidBra
   const errors = validationResult(req);
   if (!errors.isEmpty()) return sendValidationError(res, errors.array());
 
-  // Unofficial mode sales are cash-only, no exceptions — checked here (server
-  // is authoritative) even though the client already restricts the UI to Cash.
-  if (modeVal(req) === 2) {
-    if ((req.body.Payment_Mode || '').trim() !== 'Cash') {
-      return sendError(res, 400, 'Unofficial mode sales must be paid in Cash only.');
-    }
-    const badSplit = (req.body.payments || []).find(p => (p.mode || p.Payment_Mode || '').trim() !== 'Cash');
-    if (badSplit) {
-      return sendError(res, 400, 'Unofficial mode sales must be paid in Cash only.');
-    }
-  }
-
   const trx = await db.transaction();
   try {
     const tenantId = req.user.tenantId;
@@ -162,15 +151,16 @@ router.post('/create', authenticate, requirePermission('sales'), requireValidBra
       }
     }
 
-    // Hidden stock can be billed from either screen now — Official/Practice
-    // mode's own search/barcode lookups already keep a hidden item from
-    // being FOUND in the first place (applyStockVisibility) unless someone
-    // deliberately goes looking for it, but the booking step itself no
-    // longer blocks it. What matters is that the sale carries its own
-    // permanent record of having touched hidden stock (Contains_Hidden_Stock,
-    // plus the HINV-/HSAL- number prefixes below) — independent of Data_Mode
-    // — so Official-mode reports can keep excluding it even though it's no
-    // longer impossible for such a sale to have Data_Mode=3.
+    // Hidden stock can be billed from Full Inventory or Practice mode —
+    // the Sales Floor's own search/barcode lookups never find a hidden
+    // item in the first place (applyStockVisibility never honors
+    // includeHidden for Sales Floor), so this booking step only ever sees
+    // one here via Full Inventory/Practice. What matters is that the sale
+    // carries its own permanent record of having touched hidden stock
+    // (Contains_Hidden_Stock, plus the HINV-/HSAL- number prefixes below)
+    // — independent of Data_Mode — so the Sales Floor's own day-to-day
+    // reports can keep excluding it, while the real GST return (gstr1/
+    // gstr3b) never does.
     const containsHiddenStock = requestedOrnamentIds.some((id) => ownedById.get(String(id)).Is_Hidden);
 
     // Multi-Branch Management §19 — only actually inserts a branch segment
@@ -701,6 +691,13 @@ router.post('/create', authenticate, requirePermission('sales'), requireValidBra
       });
     }
 
+    // Gold Savings App integration (SA_MASTER only — see goldSavingsBridge.js).
+    // Fire-and-forget, same as the stock-add push in ornaments.js.
+    for (const id of requestedOrnamentIds) {
+      goldSavingsBridge.syncOrnamentStock(tenantId, ownedById.get(String(id)), false)
+        .catch((err) => console.error('[GoldSavingsBridge] stock sync failed:', err.message));
+    }
+
     return sendSuccess(res, { sale: fullSale, items: details, payments: paymentBreakdown, voucherId }, 'Sale created successfully.', 201);
   } catch (err) {
     await trx.rollback();
@@ -772,7 +769,15 @@ router.get('/invoice/:number', authenticate, async (req, res) => {
     const sale = await db('tbl_sales_header').where({ Invoice_Number: req.params.number, Tenant_ID: req.user.tenantId }).first();
     if (!sale) return sendError(res, 404, 'Invoice not found.');
 
-    const items = await db('tbl_sales_details').where({ Sale_ID: sale.Sale_ID });
+    // Current_Is_Sold/Current_Is_On_Display — the item's status RIGHT NOW,
+    // not at the time of this sale. An item sold here could have come back
+    // via Sales Return and be back in stock today; a bare historical line
+    // item can't tell staff that on its own (migrated from the Image App's
+    // bill-lookup, which specifically needs this live distinction).
+    const items = await db('tbl_sales_details as d')
+      .leftJoin('tbl_ornament_master as o', 'd.Ornament_ID', 'o.Ornament_ID')
+      .where('d.Sale_ID', sale.Sale_ID)
+      .select('d.*', 'o.Is_Sold as Current_Is_Sold', 'o.Is_On_Display as Current_Is_On_Display', 'o.Product_Image_URL');
     return sendSuccess(res, { sale, items });
   } catch (err) {
     return sendError(res, 500, 'Failed to fetch invoice.');

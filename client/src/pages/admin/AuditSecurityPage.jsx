@@ -21,6 +21,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { auditApi } from '../../api/modules';
 import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -53,7 +54,11 @@ const exportCSV = (data, name) => {
 export default function AuditSecurityPage() {
   const { user } = useAuthStore();
   const qc = useQueryClient();
-  const isAdmin = user?.roleName === 'Super Admin' || user?.roleName === 'Admin' || user?.permissions?.global_master;
+  // Matches the actual nav visibility logic (MainLayout.jsx only shows this
+  // link at all under `global_master || tenant_management`) — this check was
+  // missing tenant_management, so every regular Client Admin got a visible
+  // sidebar link that then rejected them the moment they clicked it.
+  const isAdmin = user?.roleName === 'Super Admin' || user?.roleName === 'Admin' || user?.permissions?.global_master || user?.permissions?.tenant_management;
 
   const [activeTab, setActiveTab] = useState('summary');
   const [dateRange, setDateRange] = useState([dayjs().subtract(7, 'day'), dayjs()]);
@@ -160,7 +165,7 @@ export default function AuditSecurityPage() {
       title: 'Table / Module', dataIndex: 'Table_Name', width: 160,
       render: (v, r) => (
         <div>
-          <Text style={{ fontSize: 11, fontWeight: 600, color: '#B8860B' }}>{v?.replace('tbl_', '').replace(/_/g, ' ').toUpperCase()}</Text>
+          <Text style={{ fontSize: 11, fontWeight: 600, color: '#3FC6E8' }}>{v?.replace('tbl_', '').replace(/_/g, ' ').toUpperCase()}</Text>
           {r.Record_ID && <><br /><Text code style={{ fontSize: 10 }}>#{r.Record_ID}</Text></>}
         </div>
       ),
@@ -195,43 +200,38 @@ export default function AuditSecurityPage() {
   // ── Summary Tab ────────────────────────────────────────────────────────────
   const SummaryTab = () => (
     <>
-      <Row gutter={[10, 10]} style={{ marginBottom: 16 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         {[
-          { title: 'Total Audit Logs', value: summary?.totalLogs || 0, color: '#B8860B', icon: <AuditOutlined /> },
-          { title: "Today's Activity", value: summary?.todayLogs || 0, color: '#1890ff', icon: <HistoryOutlined /> },
-          { title: "Today's Logins", value: summary?.todayLogins || 0, color: '#52c41a', icon: <LoginOutlined /> },
-          { title: 'Active Sessions', value: summary?.activeSessions || 0, color: '#722ed1', icon: <TeamOutlined /> },
-          { title: 'Deletes Today', value: summary?.deletedToday || 0, color: '#ff4d4f', icon: <DeleteOutlined /> },
+          { title: 'Total Audit Logs', value: summary?.totalLogs || 0, color: '#3FC6E8', icon: <AuditOutlined />, secondary: 'all time' },
+          { title: "Today's Activity", value: summary?.todayLogs || 0, color: '#1890ff', icon: <HistoryOutlined />, secondary: 'actions logged' },
+          { title: "Today's Logins", value: summary?.todayLogins || 0, color: '#52c41a', icon: <LoginOutlined />, secondary: 'sign-ins today' },
+          { title: 'Active Sessions', value: summary?.activeSessions || 0, color: '#722ed1', icon: <TeamOutlined />, secondary: 'right now' },
+          { title: 'Deletes Today', value: summary?.deletedToday || 0, color: '#ff4d4f', icon: <DeleteOutlined />, secondary: 'preserved below' },
         ].map((c, i) => (
-          <Col xs={12} sm={8} lg={4} key={i}>
-            <Card bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${c.color}` }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                  value={c.value} valueStyle={{ color: c.color, fontSize: 20, fontWeight: 700 }} />
-                <div style={{ color: c.color, fontSize: 22, opacity: 0.5, marginTop: 4 }}>{c.icon}</div>
-              </div>
-            </Card>
-          </Col>
+          <KPICard key={i} title={c.title} value={c.value} color={c.color} icon={c.icon} secondary={c.secondary}
+            span={{ xs: 12, sm: 8, md: 8, lg: 4, xl: 4 }} animDelay={i * 40} />
         ))}
       </Row>
 
-      <Row gutter={[14, 14]}>
+      <Row gutter={[16, 16]}>
         {/* Action breakdown */}
         <Col xs={24} md={10}>
-          <Card title="Today's Actions by Type" style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>📊 Today's Actions by Type</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
+              bordered
             scroll={{ x: "max-content" }}
+              size="middle"
               columns={[
                 { title: 'Action', dataIndex: 'Action_Type', render: v => { const m = ACTION_META[v]||{color:'default',icon:'•',label:v}; return <Tag color={m.color}>{m.icon} {m.label}</Tag>; } },
-                { title: 'Count', dataIndex: 'count', render: v => <Badge count={parseInt(v)} style={{ background: '#B8860B' }} showZero /> },
+                { title: 'Count', dataIndex: 'count', render: v => <Badge count={parseInt(v)} style={{ background: '#3FC6E8' }} showZero /> },
               ]}
-              dataSource={summary?.byAction || []} rowKey="Action_Type" size="small" pagination={false} />
+              dataSource={summary?.byAction || []} rowKey="Action_Type" pagination={false} />
           </Card>
         </Col>
         {/* Recent activity */}
         <Col xs={24} md={14}>
-          <Card title="Recent Activity (Live)" style={{ borderRadius: 8 }}
-            extra={<Text style={{ fontSize: 11, color: '#888' }}>Auto-refreshes every 30s</Text>}>
+          <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🕐 Recent Activity (Live)</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: '20px 24px' }}
+            extra={<Tag color="success" style={{ fontWeight: 600 }}>Auto-refreshes every 30s</Tag>}>
             <Timeline
               items={(summary?.recentActivity || []).map(a => ({
                 color: ACTION_META[a.Action_Type]?.color || 'blue',
@@ -261,13 +261,15 @@ export default function AuditSecurityPage() {
 
   // ── User Activity Tab ──────────────────────────────────────────────────────
   const ActivityTab = () => (
-    <Card title="User Activity Summary" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-      extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(activityData, 'user_activity')}>CSV</Button>}>
+    <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>👤 User Activity Summary</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
+      extra={<Button icon={<DownloadOutlined />} style={{ fontWeight: 600 }} onClick={() => exportCSV(activityData, 'user_activity')}>Export CSV</Button>}>
       <Table
+            bordered
             scroll={{ x: "max-content" }}
+            size="middle"
         columns={[
-          { title: 'User', render: (_, r) => <div><Text strong style={{ fontSize: 12 }}>{r.Full_Name || r.Username}</Text><br /><Text code style={{ fontSize: 11 }}>@{r.Username}</Text></div> },
-          { title: 'Total Actions', dataIndex: 'total_actions', render: v => <Badge count={parseInt(v)} style={{ background: '#B8860B' }} showZero /> },
+          { title: 'User', render: (_, r) => <div><Text strong style={{ fontSize: 13 }}>{r.Full_Name || r.Username}</Text><br /><Text code style={{ fontSize: 11 }}>@{r.Username}</Text></div> },
+          { title: 'Total Actions', dataIndex: 'total_actions', render: v => <Badge count={parseInt(v)} style={{ background: '#3FC6E8' }} showZero /> },
           { title: 'Creates', dataIndex: 'inserts', render: v => <Tag color="green">{v}</Tag> },
           { title: 'Updates', dataIndex: 'updates', render: v => <Tag color="blue">{v}</Tag> },
           { title: 'Deletes', dataIndex: 'deletes', render: v => <Tag color="red">{v}</Tag> },
@@ -275,7 +277,7 @@ export default function AuditSecurityPage() {
           { title: 'Prints', dataIndex: 'prints', render: v => <Tag color="orange">{v}</Tag> },
           { title: 'Last Active', dataIndex: 'last_activity', render: v => v ? <Text style={{ fontSize: 12 }}>{dayjs(v).format('DD-MMM HH:mm')}</Text> : '-' },
         ]}
-        dataSource={activityData || []} rowKey="User_ID" size="small" pagination={{ pageSize: 20 }} />
+        dataSource={activityData || []} rowKey="User_ID" pagination={{ pageSize: 20 }} />
     </Card>
   );
 
@@ -284,34 +286,35 @@ export default function AuditSecurityPage() {
     <>
       {/* Filters */}
       <div ref={filtersRef}>
-      <Card size="small" style={{ borderRadius: 8, marginBottom: 12 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '18px 20px' }}>
         <Row gutter={12} align="middle">
           <Col xs={24} md={6}>
-            <Input prefix={<SearchOutlined />} placeholder="Search user, record ID, description"
+            <Input prefix={<SearchOutlined />} placeholder="Search user, record ID, description" size="large"
               value={filters.search} onChange={e => setFilters(f => ({ ...f, search: e.target.value, page: 1 }))} allowClear />
           </Col>
           <Col xs={12} md={4}>
-            <Select style={{ width: '100%' }} placeholder="Action Type" value={filters.actionType || undefined}
+            <Select style={{ width: '100%' }} size="large" placeholder="Action Type" value={filters.actionType || undefined}
               onChange={v => setFilters(f => ({ ...f, actionType: v || '', page: 1 }))} allowClear>
               {Object.entries(ACTION_META).map(([k, v]) => <Option key={k} value={k}>{v.icon} {v.label}</Option>)}
             </Select>
           </Col>
           <Col xs={12} md={5}>
-            <Input placeholder="Table name (e.g. tbl_sales_header)" value={filters.tableName}
+            <Input placeholder="Table name (e.g. tbl_sales_header)" size="large" value={filters.tableName}
               onChange={e => setFilters(f => ({ ...f, tableName: e.target.value, page: 1 }))} allowClear />
           </Col>
           <Col xs={24} md={5}>
-            <Button block icon={<DownloadOutlined />} onClick={() => exportCSV(logsData?.items, 'audit_log')}>Export CSV</Button>
+            <Button block size="large" icon={<DownloadOutlined />} style={{ fontWeight: 600 }} onClick={() => exportCSV(logsData?.items, 'audit_log')}>Export CSV</Button>
           </Col>
         </Row>
       </Card>
       </div>
-      <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+      <Card className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }}
           columns={logColumns}
           dataSource={logsData?.items || []} rowKey="Log_ID"
-          size="small" loading={logsLoading}
+          size="middle" loading={logsLoading}
           pagination={{ total: logsData?.total, pageSize: 50, current: filters.page, onChange: p => setFilters(f => ({ ...f, page: p })), showTotal: t => `${t} records` }} />
       </Card>
     </>
@@ -320,10 +323,11 @@ export default function AuditSecurityPage() {
   // ── Deleted Entries Tab ────────────────────────────────────────────────────
   const DeletedTab = () => (
     <>
-      <Alert message="These are records that were deleted by users. The original data is preserved here for audit purposes." type="warning" showIcon style={{ marginBottom: 12 }} />
-      <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-        extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(deletedData, 'deleted_entries')}>CSV</Button>}>
+      <Alert message="These are records that were deleted by users. The original data is preserved here for audit purposes." type="warning" showIcon style={{ marginBottom: 16, borderRadius: 8 }} />
+      <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🗑️ Deleted Entries</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
+        extra={<Button icon={<DownloadOutlined />} style={{ fontWeight: 600 }} onClick={() => exportCSV(deletedData, 'deleted_entries')}>Export CSV</Button>}>
         <Table
+            bordered
             scroll={{ x: "max-content" }}
           columns={[
             ...logColumns.slice(0, 4),
@@ -332,7 +336,7 @@ export default function AuditSecurityPage() {
             ) : '-' },
             logColumns[5], // Device/IP
           ]}
-          dataSource={deletedData || []} rowKey="Log_ID" size="small" pagination={{ pageSize: 20 }} />
+          dataSource={deletedData || []} rowKey="Log_ID" size="middle" pagination={{ pageSize: 20 }} />
       </Card>
     </>
   );
@@ -341,10 +345,12 @@ export default function AuditSecurityPage() {
   const SessionsTab = () => (
     <>
       <Alert message={`${sessionsData?.length || 0} active sessions right now. You can force-terminate any suspicious session.`}
-        type="info" showIcon style={{ marginBottom: 12 }} />
-      <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+        type="info" showIcon style={{ marginBottom: 16, borderRadius: 8 }} />
+      <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>💻 Active Sessions</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }}
+            size="middle"
           columns={[
             { title: 'User', render: (_, r) => <div><Text strong>{r.Full_Name || r.Username}</Text><br /><Text code style={{ fontSize: 11 }}>@{r.Username}</Text></div> },
             { title: 'Session Start', dataIndex: 'Session_Start', render: v => dayjs(v).format('DD-MMM-YYYY HH:mm') },
@@ -360,17 +366,19 @@ export default function AuditSecurityPage() {
               </Popconfirm>
             )},
           ]}
-          dataSource={sessionsData || []} rowKey="Session_ID" size="small" />
+          dataSource={sessionsData || []} rowKey="Session_ID" />
       </Card>
     </>
   );
 
   // ── Login History Tab ──────────────────────────────────────────────────────
   const LoginsTab = () => (
-    <Card title="Login History" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
-      extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(loginHistory, 'login_history')}>CSV</Button>}>
+    <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>🔑 Login History</Text>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
+      extra={<Button icon={<DownloadOutlined />} style={{ fontWeight: 600 }} onClick={() => exportCSV(loginHistory, 'login_history')}>Export CSV</Button>}>
       <Table
+            bordered
             scroll={{ x: "max-content" }}
+            size="middle"
         columns={[
           { title: 'Date & Time', dataIndex: 'Created_Date', render: v => dayjs(v).format('DD-MMM-YYYY HH:mm:ss') },
           { title: 'User', render: (_, r) => <div><Text strong>{r.Full_Name || r.Username}</Text></div> },
@@ -381,7 +389,7 @@ export default function AuditSecurityPage() {
           { title: 'IP Address', dataIndex: 'IP_Address', render: v => <Text code style={{ fontSize: 11 }}>{v || '-'}</Text> },
           { title: 'Device', dataIndex: 'Device_Info', render: v => <Tooltip title={v}><Text style={{ fontSize: 11 }}>{v?.split(' ')[0] || '-'}</Text></Tooltip> },
         ]}
-        dataSource={loginHistory || []} rowKey="Log_ID" size="small" pagination={{ pageSize: 25 }} />
+        dataSource={loginHistory || []} rowKey="Log_ID" pagination={{ pageSize: 25 }} />
     </Card>
   );
 
@@ -414,7 +422,7 @@ export default function AuditSecurityPage() {
             </Title>
             {changed.map(k => (
               <div key={k} style={{ marginBottom: 10, padding: '8px 12px', background: '#fff9f0', borderRadius: 6, border: '1px solid #ffd591' }}>
-                <Text strong style={{ fontSize: 12, color: '#B8860B' }}>{k}</Text>
+                <Text strong style={{ fontSize: 12, color: '#3FC6E8' }}>{k}</Text>
                 <div style={{ display: 'flex', gap: 12, marginTop: 4, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1 }}>
                     <Text style={{ fontSize: 10, color: '#888' }}>PREVIOUS VALUE</Text>
@@ -455,29 +463,42 @@ export default function AuditSecurityPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>
-            <SafetyOutlined style={{ color: '#ff4d4f', marginRight: 8 }} />
-            Audit & Security
-          </Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Complete activity tracking · Every action is logged with user, time, device, IP, and field-level changes
-          </Text>
-        </div>
+      {/* Hero banner — same premium language as the other Admin screens */}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SafetyOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Audit & Security</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Every action logged with user, time, device, IP, and field-level changes
+            </Text>
+          </div>
+        </Space>
         <div ref={dateRangeRef}>
-        <Space>
           <RangePicker
+            size="large"
             value={dateRange}
             onChange={d => d && setDateRange(d)}
             format="DD-MMM-YYYY"
+            style={{ borderRadius: 8 }}
             presets={[
               { label: 'Today',      value: [dayjs(), dayjs()] },
               { label: 'Last 7 Days',value: [dayjs().subtract(7,'day'), dayjs()] },
               { label: 'This Month', value: [dayjs().startOf('month'), dayjs()] },
             ]}
           />
-        </Space>
         </div>
       </div>
 
@@ -486,6 +507,7 @@ export default function AuditSecurityPage() {
         activeKey={activeTab}
         onChange={setActiveTab}
         type="card"
+        size="large"
         items={tabItems}
       />
       </div>
@@ -494,7 +516,7 @@ export default function AuditSecurityPage() {
       <Modal
         title={
           <Space>
-            <HistoryOutlined style={{ color: '#B8860B' }} />
+            <HistoryOutlined style={{ color: '#3FC6E8' }} />
             <span>Change Details</span>
             {detailModal && (
               <Tag color={ACTION_META[detailModal.Action_Type]?.color || 'blue'}>

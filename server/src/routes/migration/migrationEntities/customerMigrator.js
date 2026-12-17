@@ -3,9 +3,9 @@
  * runWithTenantDb(targetConn, ...) block (the caller's responsibility).
  * Customer_Code generation replicates customers.js's own
  * generateCustomerCode() (not exported for reuse) — same format, same
- * per-(tenant,Data_Mode) sequence — migrated customers land in Official
- * mode (Data_Mode=3), the correct default for real historical business
- * data, not a demo/practice import.
+ * per-(tenant,Data_Mode) sequence — migrated customers land in Sales
+ * Floor mode (Data_Mode=3), the correct default for real historical
+ * business data, not a demo/practice import.
  */
 const { batchInsertWithIdMap, logSkipped } = require('../migrationIdMap');
 

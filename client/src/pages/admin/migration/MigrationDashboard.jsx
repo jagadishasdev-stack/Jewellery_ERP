@@ -5,10 +5,11 @@
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Typography, Card, Table, Button, Tag, Row, Col, Statistic, Space, Collapse, Steps } from 'antd';
+import { Typography, Card, Table, Button, Tag, Row, Space, Collapse, Steps } from 'antd';
 import { PlusOutlined, SwapOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { migrationApi } from '../../../api/modules';
+import KPICard from '../../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text, Paragraph } = Typography;
@@ -40,7 +41,7 @@ export default function MigrationDashboard() {
 
   const counts = data?.counts || {};
   const summaryTiles = [
-    { key: 'Total', value: (data?.migrations || []).length, color: '#B8860B' },
+    { key: 'Total', value: (data?.migrations || []).length, color: '#3FC6E8' },
     { key: 'RUNNING', value: counts.RUNNING || 0, color: '#1890ff' },
     { key: 'COMPLETED', value: counts.COMPLETED || 0, color: '#52c41a' },
     { key: 'FAILED', value: counts.FAILED || 0, color: '#ff4d4f' },
@@ -58,9 +59,27 @@ export default function MigrationDashboard() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><SwapOutlined style={{ color: '#B8860B', marginRight: 8 }} />Data Migration Center</Title>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => navigate('/admin/data-migration/new')}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Data Migration Center</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Bring a customer's old ERP data into this tenant, safely</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />} style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={() => navigate('/admin/data-migration/new')}>
           New Migration
         </Button>
       </div>
@@ -69,7 +88,7 @@ export default function MigrationDashboard() {
         defaultActiveKey={['how-to']} style={{ marginBottom: 16, borderRadius: 8 }}
         items={[{
           key: 'how-to',
-          label: <Space><QuestionCircleOutlined style={{ color: '#B8860B' }} /><Text strong>How to Use Data Migration</Text></Space>,
+          label: <Space><QuestionCircleOutlined style={{ color: '#3FC6E8' }} /><Text strong>How to Use Data Migration</Text></Space>,
           children: (
             <>
               <Paragraph type="secondary" style={{ fontSize: 12.5, marginBottom: 16 }}>
@@ -82,19 +101,16 @@ export default function MigrationDashboard() {
         }]}
       />
 
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {summaryTiles.map((s) => (
-          <Col xs={12} md={6} key={s.key}>
-            <Card bodyStyle={{ padding: '14px 16px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-              <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{s.key}</Text>} value={s.value} valueStyle={{ color: s.color, fontSize: 20, fontWeight: 700 }} />
-            </Card>
-          </Col>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        {summaryTiles.map((s, i) => (
+          <KPICard key={s.key} title={s.key} value={s.value} color={s.color} span={{ xs: 12, md: 6 }} animDelay={i * 40} />
         ))}
       </Row>
 
-      <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+      <Card className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
         <Table
-          scroll={{ x: 'max-content' }} size="small" loading={isLoading} rowKey="Migration_ID" pagination={{ pageSize: 15 }}
+          bordered
+          scroll={{ x: 'max-content' }} size="middle" loading={isLoading} rowKey="Migration_ID" pagination={{ pageSize: 15 }}
           dataSource={data?.migrations || []} columns={columns}
           locale={{ emptyText: 'No migrations yet — click "New Migration" to bring in a customer\'s old ERP data.' }}
         />

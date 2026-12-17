@@ -279,11 +279,11 @@ router.delete('/hidden-locations/:id', authenticate, requirePermission('tenant_m
 
 // ── GET /api/floors/hidden-stock  ─────────────────────────────────────────────
 // Lists currently-hidden stock with its floor/counter/tray/hidden-location breakdown.
-// Details never surface in Official mode — only visible after switching to
-// Unofficial (Ctrl+F5), even for admins with the permission to manage hiding.
+// Details never surface on the Sales Floor — only visible after switching to
+// Full Inventory (Ctrl+F5), even for admins with the permission to manage hiding.
 router.get('/hidden-stock', authenticate, requirePermission('tenant_management'), async (req, res) => {
   if (modeVal(req) !== 2) {
-    return sendError(res, 403, 'Hidden stock details are only visible in Unofficial mode.');
+    return sendError(res, 403, 'Hidden stock details are only visible in Full Inventory mode.');
   }
   try {
     let items = db('tbl_ornament_master as o')
@@ -299,7 +299,7 @@ router.get('/hidden-stock', authenticate, requirePermission('tenant_management')
       // even though it's gone from the shop and the numeric hidden_count
       // above already correctly stopped counting it once sold.
       // Data_Mode IN (2,3) — same rule applyStockVisibility uses for
-      // Unofficial mode — so Practice/Dummy-mode test stock (Data_Mode=1)
+      // Full Inventory mode — so Practice-mode test stock (Data_Mode=1)
       // can never leak into this real business report, matching every
       // other stock-visibility query in the app.
       .where('o.Tenant_ID', req.user.tenantId).where('o.Is_Hidden', true).where('o.Is_Sold', false)
@@ -333,10 +333,10 @@ router.get('/hidden-stock', authenticate, requirePermission('tenant_management')
 // report" — Is_Hidden is deliberately never cleared when a hidden item
 // sells (see /hidden-stock above), which is exactly what makes an item
 // identifiable here as "was hidden stock" after the fact. Same
-// Unofficial-only gate as its siblings; defaults to today if no range given.
+// Full-Inventory-only gate as its siblings; defaults to today if no range given.
 router.get('/reports/hidden-stock-sales', authenticate, requirePermission('tenant_management'), async (req, res) => {
   if (modeVal(req) !== 2) {
-    return sendError(res, 403, 'Hidden stock details are only visible in Unofficial mode.');
+    return sendError(res, 403, 'Hidden stock details are only visible in Full Inventory mode.');
   }
   const fromDate = req.query.fromDate || dayjs().format('YYYY-MM-DD');
   const toDate = req.query.toDate || dayjs().format('YYYY-MM-DD');
@@ -371,7 +371,7 @@ router.get('/reports/hidden-stock-sales', authenticate, requirePermission('tenan
 
 // ── GET /api/floors/stock  ────────────────────────────────────────────────────
 // Live stock, grouped by floor / counter / tray / the legacy free-text location.
-// Official mode excludes hidden stock; Unofficial mode shows the complete
+// Sales Floor excludes hidden stock; Full Inventory shows the complete
 // inventory (see applyStockVisibility in dataModeFilter.js).
 router.get('/stock', authenticate, requireValidBranch, async (req, res) => {
   const { groupBy = 'location' } = req.query;
@@ -416,11 +416,11 @@ router.get('/stock', authenticate, requireValidBranch, async (req, res) => {
 
 // ── GET /api/floors/reports/visibility-comparison  ────────────────────────────
 // Reconciles total inventory vs visible vs hidden — confirms the core rule that
-// actual quantity never changes, only visibility does. Same Unofficial-only
+// actual quantity never changes, only visibility does. Same Full-Inventory-only
 // gate as /hidden-stock — the hidden/total breakdown is itself a "detail."
 router.get('/reports/visibility-comparison', authenticate, requirePermission('tenant_management'), async (req, res) => {
   if (modeVal(req) !== 2) {
-    return sendError(res, 403, 'Hidden stock details are only visible in Unofficial mode.');
+    return sendError(res, 403, 'Hidden stock details are only visible in Full Inventory mode.');
   }
   try {
     // Data_Mode IN (2,3), same as /hidden-stock above — Practice/Dummy

@@ -55,18 +55,34 @@ export default function WindowPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Window</div>
-          <div className="page-header-sub">Workspace controls — recent screens, fullscreen, second screen, shortcuts</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DesktopOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Window</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Workspace controls — recent screens, fullscreen, second screen, shortcuts</Text>
+          </div>
+        </Space>
       </div>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
           <Card
-            className="erp-card"
-            title={<Space><HistoryOutlined style={{ color: '#B8860B' }} />Recently Visited</Space>}
+            className="dash-panel-enter erp-card-elevated"
+            style={{ borderRadius: 12 }}
+            title={<Space><HistoryOutlined style={{ color: '#3FC6E8' }} />Recently Visited</Space>}
             extra={recentItems.length > 0 && (
               <Popconfirm title="Clear recent windows?" onConfirm={clear} okText="Clear" okButtonProps={{ danger: true }}>
                 <Button size="small" type="text" icon={<DeleteOutlined />} danger>Clear</Button>
@@ -100,7 +116,7 @@ export default function WindowPage() {
 
         <Col xs={24} md={12}>
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Card className="erp-card" title="Workspace">
+            <Card className="erp-card-elevated" style={{ border: '1px solid var(--ink-300, #d1d5db)', borderRadius: 12 }} title="Workspace">
               <Space wrap>
                 <Button icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />} onClick={toggleFullscreen}>
                   {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
@@ -112,7 +128,7 @@ export default function WindowPage() {
               </Space>
             </Card>
 
-            <Card className="erp-card" title="Open in a New Tab — a second workspace side-by-side">
+            <Card className="erp-card-elevated" style={{ border: '1px solid var(--ink-300, #d1d5db)', borderRadius: 12 }} title="Open in a New Tab — a second workspace side-by-side">
               <Space wrap>
                 {QUICK_WORKSPACES.map((w) => (
                   <Button key={w.path} icon={<ExportOutlined />} onClick={() => window.open(w.path, '_blank')}>
@@ -122,9 +138,9 @@ export default function WindowPage() {
               </Space>
             </Card>
 
-            <Card className="erp-card" title="Keyboard Shortcuts (this tenant's configured keys)">
+            <Card className="erp-card-elevated" style={{ border: '1px solid var(--ink-300, #d1d5db)', borderRadius: 12 }} title="Keyboard Shortcuts (this tenant's configured keys)">
               <Table
-                size="small" pagination={false} showHeader={false}
+                bordered size="middle" pagination={false} showHeader={false}
                 dataSource={[
                   { action: 'globalSearch', key: 'Ctrl+K / Cmd+K' },
                   ...shortcutRows,

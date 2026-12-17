@@ -12,6 +12,21 @@ const { resolveLedgerForPayment } = require('../utils/paymentLedgerMap');
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+// Shared by the return-handler's accrual (one issue, the moment it
+// reconciles to Completed) and computeKarigarSettlement's preview/settle
+// (many issues at once) — pulled out so both ever compute "what does this
+// issue owe the karigar" the same way. Wastage is only deducted from wages
+// for the portion that EXCEEDS the allowance; the allowance itself is a
+// normal cost of business the karigar isn't charged for.
+function computeIssueWages({ issuedWeight, returnedWeight, wastageWeight, wastageAllowedPercent, wagesRate, goldRate }) {
+  const allowedWeight = issuedWeight * (parseFloat(wastageAllowedPercent || 0) / 100);
+  const deductibleWastageWeight = Math.max(0, round2(wastageWeight - allowedWeight));
+  const grossWages = round2(returnedWeight * parseFloat(wagesRate || 0));
+  const wastageDeduction = round2(deductibleWastageWeight * parseFloat(goldRate || 0));
+  const netWages = round2(grossWages - wastageDeduction);
+  return { deductibleWastageWeight, grossWages, wastageDeduction, netWages };
+}
+
 // ─── GET /api/karigar/list ────────────────────────────────────────────────────
 router.get('/list', authenticate, async (req, res) => {
   try {
@@ -211,6 +226,32 @@ router.post('/return', authenticate, requirePermission('karigar_management'), [
     ];
     if (totalValueReturned >= 0.01) journalLines.push({ account: 'Gold Stock Account', group: 'Assets', sub: 'Inventory', type: 'Dr', amount: round2(totalValueReturned), narration: `Returned | ${returnNumber}` });
     if (wastageValue >= 0.01) journalLines.push({ account: 'Karigar Wastage Expense Account', group: 'Expenses', sub: 'Direct Expense', type: 'Dr', amount: wastageValue, narration: `Wastage | ${returnNumber}` });
+
+    // Wages become a real liability the moment the job reconciles — not
+    // just a number shown on a later Settlement preview. Before this, the
+    // karigar's Current_Balance (and the books) had zero idea any wages
+    // were owed between "Completed" and whenever someone got around to
+    // running Settlement — accrue the full double-entry pair here (same
+    // Dr Expense / Cr Payable shape purchase.js already uses for
+    // suppliers), and have /settle (below) pay down the payable instead
+    // of re-expensing the same wages a second time.
+    let netWagesAccrued = 0;
+    if (newStatus === 'Completed') {
+      const { netWages } = computeIssueWages({
+        issuedWeight: parseFloat(issue.Gold_Weight_Issued), returnedWeight: newReturnedWeight, wastageWeight: newWastageUsed,
+        wastageAllowedPercent: issue.Wastage_Allowed_Percent, wagesRate: issue.Karigar_Wages_Rate, goldRate: goldRateAtReturn,
+      });
+      netWagesAccrued = netWages;
+      if (netWagesAccrued >= 0.01) {
+        await db('tbl_vendor_master').where({ Vendor_ID: issue.Karigar_ID, Tenant_ID: tenantId })
+          .update({ Current_Balance: db.raw(`"Current_Balance" + ?`, [netWagesAccrued]) });
+        journalLines.push(
+          { account: 'Making Charges Paid to Karigar Account', group: 'Expenses', sub: 'Direct Expense', type: 'Dr', amount: netWagesAccrued, narration: `Wages accrued | ${issue.Issue_Number}` },
+          { account: 'Karigar Wages Payable Account', group: 'Liabilities', sub: 'Payable', type: 'Cr', amount: netWagesAccrued, narration: `Wages accrued | ${issue.Issue_Number}` },
+        );
+      }
+    }
+
     await postJournal({
       tenantId, sourceType: 'JOURNAL', sourceId: returnRecord.Return_ID, reference: `KARIGAR-RETURN-${returnNumber}`, branchId: issue.Branch_ID,
       narration: `Gold returned from karigar — ${returnNumber}`, createdBy: req.user.username, dataMode: modeVal(req),
@@ -277,14 +318,10 @@ async function computeKarigarSettlement(req, karigarId, fromDate, toDate) {
     const issuedWeight = parseFloat(row.Gold_Weight_Issued || 0);
     const returnedWeight = parseFloat(row.Gross_Weight_Returned || 0);
     const wastageWeight = parseFloat(row.Wastage_Weight || 0);
-    const allowedWeight = issuedWeight * (parseFloat(row.Wastage_Allowed_Percent || 0) / 100);
-    const deductibleWastageWeight = Math.max(0, round2(wastageWeight - allowedWeight));
     const goldRate = parseFloat(row.Gold_Rate_At_Return || 0);
-    const wagesRate = parseFloat(row.Karigar_Wages_Rate || 0);
-
-    const grossWages = round2(returnedWeight * wagesRate);
-    const wastageDeduction = round2(deductibleWastageWeight * goldRate);
-    const netWages = round2(grossWages - wastageDeduction);
+    const { deductibleWastageWeight, grossWages, wastageDeduction, netWages } = computeIssueWages({
+      issuedWeight, returnedWeight, wastageWeight, wastageAllowedPercent: row.Wastage_Allowed_Percent, wagesRate: row.Karigar_Wages_Rate, goldRate,
+    });
 
     items.push({ ...row, Gross_Weight_Returned: returnedWeight, Wastage_Weight: wastageWeight, Deductible_Wastage_Weight: deductibleWastageWeight, Gross_Wages: grossWages, Wastage_Deduction: wastageDeduction, Net_Wages: netWages });
     totals.totalIssued = round2(totals.totalIssued + issuedWeight);
@@ -352,8 +389,10 @@ router.post('/settle', authenticate, requirePermission('karigar_management'), re
     // This used to ONLY move the karigar's own running balance — a real
     // wage payment (cash/bank actually leaving the business) that never
     // touched the double-entry ledger at all, invisible to Trial
-    // Balance, Cash Book, and P&L. Dr the wage expense, Cr wherever the
-    // money actually came from.
+    // Balance, Cash Book, and P&L. The expense itself was already Dr'd
+    // when each issue hit Completed (return handler's accrual, above) —
+    // this is purely paying down that same payable, so it Dr's the
+    // Payable account, never the expense account a second time.
     const ledger = await resolveLedgerForPayment(db, tenantId, paymentMode || 'Cash', bankAccountId);
     // Awaited — was fire-and-forget, so the response could go out before
     // this journal was guaranteed committed (see sales.js's identical fix
@@ -368,7 +407,7 @@ router.post('/settle', authenticate, requirePermission('karigar_management'), re
       tenantId, sourceType: 'JOURNAL', reference: `KARIGAR-SETTLE-${karigarId}-${Date.now()}`, branchId: settleBranchId,
       narration: `Karigar wages settled — ${karigar.Vendor_Name} (${items.length} issue${items.length !== 1 ? 's' : ''})${remarks ? ' | ' + remarks : ''}`, createdBy: req.user.username,
       lines: [
-        { account: 'Making Charges Paid to Karigar Account', group: 'Expenses', sub: 'Direct Expense', type: 'Dr', amount },
+        { account: 'Karigar Wages Payable Account', group: 'Liabilities', sub: 'Payable', type: 'Dr', amount },
         { account: ledger.account, group: ledger.group, sub: ledger.sub, type: 'Cr', amount },
       ],
     }).catch((e) => console.error('[Karigar] Settlement ledger post failed (settlement still recorded fine):', e.message));
@@ -532,6 +571,67 @@ router.get('/outstanding', authenticate, async (req, res) => {
     return sendSuccess(res, rows);
   } catch (err) {
     return sendError(res, 500, 'Failed to fetch karigar outstanding summary.');
+  }
+});
+
+// ─── GET /api/karigar/:id/profile ──────────────────────────────────────────────
+// A karigar's "profile" — everything in one place instead of three separate
+// screens (Vendors list has their balance, Karigar Outstanding has their
+// open-issue summary, and assigned Repair Orders were only visible by
+// filtering the whole Repair Orders table by eye). Pulls gold-issue
+// history, every repair job ever assigned to them, and how many ornaments
+// they're recorded as the original maker of.
+router.get('/:id/profile', authenticate, async (req, res) => {
+  try {
+    const tenantId = req.user.tenantId;
+    const karigarId = req.params.id;
+
+    const karigar = await db('tbl_vendor_master').where({ Vendor_ID: karigarId, Tenant_ID: tenantId }).first();
+    if (!karigar) return sendError(res, 404, 'Karigar/vendor not found.');
+
+    const issues = await db('tbl_issue_to_karigar as i')
+      .leftJoin('tbl_purity_master as p', 'i.Purity_ID', 'p.Purity_ID')
+      .where({ 'i.Karigar_ID': karigarId, 'i.Tenant_ID': tenantId })
+      .select(
+        'i.Issue_ID', 'i.Issue_Number', 'i.Issue_Date', 'i.Gold_Weight_Issued', 'p.Purity_Code',
+        'i.Returned_Weight', 'i.Wastage_Used', 'i.Missing_Weight', 'i.Status', 'i.Is_Settled', 'i.Final_Wages_Paid',
+      )
+      .orderBy('i.Issue_Date', 'desc')
+      .limit(50);
+
+    // Assigned_Karigar_ID is who's doing THIS repair; distinct from
+    // Original_Karigar_ID (who made the item being repaired, resolved
+    // server-side on creation — see POST /api/repair).
+    const repairOrders = await db('tbl_repair_orders as r')
+      .leftJoin('tbl_repair_category_master as rc', 'r.Category_ID', 'rc.Category_ID')
+      .where({ 'r.Assigned_Karigar_ID': karigarId, 'r.Tenant_ID': tenantId })
+      .select(
+        'r.Repair_ID', 'r.Job_Card_Number', 'r.Customer_Name', 'r.Item_Description', 'rc.Category_Name',
+        'r.Status', 'r.Received_Date', 'r.Expected_Delivery', 'r.Actual_Delivery', 'r.Total_Charge',
+      )
+      .orderBy('r.Received_Date', 'desc')
+      .limit(50);
+
+    const { count: itemsMadeCount } = await db('tbl_ornament_master')
+      .where({ Karigar_ID: karigarId, Tenant_ID: tenantId }).count('Ornament_ID as count').first();
+
+    const summary = {
+      openIssues: issues.filter((i) => i.Status !== 'Completed').length,
+      // Current_Balance is the authoritative figure — accrued the moment an
+      // issue reconciles (return handler) and paid down at Settlement, so
+      // it's never a second, independently-computed number that could
+      // drift from what Settlement actually pays.
+      wagesPayable: parseFloat(karigar.Current_Balance || 0),
+      repairPending: repairOrders.filter((r) => ['Received', 'In-Progress'].includes(r.Status)).length,
+      repairReady: repairOrders.filter((r) => r.Status === 'Ready').length,
+      repairDelivered: repairOrders.filter((r) => r.Status === 'Delivered').length,
+      itemsMade: parseInt(itemsMadeCount || 0),
+    };
+
+    return sendSuccess(res, { karigar, issues, repairOrders, summary });
+  } catch (err) {
+    console.error('[Karigar] Profile fetch failed:', err.message);
+    return sendError(res, 500, 'Failed to fetch karigar profile.');
   }
 });
 

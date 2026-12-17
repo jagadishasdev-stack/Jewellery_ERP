@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { resolveLiveRatePerGram, repriceOrnament } from '../utils/calculations';
 
 export const useCartStore = create((set, get) => ({
   items: [],
@@ -13,12 +14,31 @@ export const useCartStore = create((set, get) => ({
   setCustomer: (customer) => set({ customer }),
   setPaymentMode: (mode) => set({ paymentMode: mode }),
 
-  addItem: (ornament) => {
+  // `rates` (today's live metal rates, from useGoldRate) is optional so
+  // existing callers that don't pass it keep working exactly as before —
+  // but every real POS add-to-cart call now passes it, so the item bills
+  // at TODAY's rate for its own purity rather than whatever
+  // Current_Gold_Rate was stored on it back at stock-entry time.
+  addItem: (ornament, rates) => {
     const { items } = get();
     const exists = items.find((i) => i.Ornament_ID === ornament.Ornament_ID);
     if (exists) return; // already in cart
 
-    set({ items: [...items, { ...ornament, cartKey: Date.now() }] });
+    let item = ornament;
+    if (rates) {
+      const liveRate = resolveLiveRatePerGram(ornament.Purity_Code, ornament.Purity_Percentage, ornament.Purity_Metal_Type, rates);
+      if (liveRate > 0) item = repriceOrnament(ornament, { goldRate: liveRate });
+    }
+    set({ items: [...items, { ...item, cartKey: Date.now() }] });
+  },
+
+  // Recomputes one cart line's pricing from the item's own current fields
+  // plus whichever overrides are passed (making charge/gram, wastage%,
+  // discount%, rate override) — used by the POS edit-item drawer.
+  updateItem: (ornamentId, overrides) => {
+    set({
+      items: get().items.map((i) => (i.Ornament_ID === ornamentId ? repriceOrnament(i, overrides) : i)),
+    });
   },
 
   removeItem: (ornamentId) => {

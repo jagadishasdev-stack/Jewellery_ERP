@@ -7,7 +7,7 @@ import GenericCrudTab from '../../components/GenericCrudTab';
 import PageTour from '../../components/PageTour';
 import dayjs from 'dayjs';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 function LeadsTab() {
   const qc = useQueryClient();
@@ -101,11 +101,29 @@ export default function CrmPage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><ContactsOutlined style={{ color: '#B8860B' }} />CRM — Leads & Feedback</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ContactsOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>CRM — Leads & Feedback</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Capture leads, log follow-ups, convert to customers, and track feedback</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs items={[
+      <Tabs size="large" items={[
         { key: 'leads', label: 'Leads', children: <LeadsTab /> },
         { key: 'followups', label: 'Follow-ups', children: <FollowupsTab /> },
         { key: 'feedback', label: 'Feedback', children: <FeedbackTab /> },

@@ -11,7 +11,7 @@ import GenericCrudTab from '../../components/GenericCrudTab';
 import PageTour from '../../components/PageTour';
 import dayjs from 'dayjs';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 const { Option } = Select;
 
 function useStaff() {
@@ -97,7 +97,7 @@ function SalaryStructureTab() {
               <Col span={12}><Form.Item name="ESI_Pct" label="ESI %"><InputNumber style={{ width: '100%' }} min={0} step={0.1} /></Form.Item></Col>
               <Col span={24}><Form.Item name="Effective_From" label="Effective From" initialValue={dayjs()} rules={[{ required: true }]}><DatePicker style={{ width: '100%' }} /></Form.Item></Col>
             </Row>
-            <Button type="primary" htmlType="submit" block loading={save.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save</Button>
+            <Button type="primary" htmlType="submit" block loading={save.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save</Button>
           </Form>
         </Card>
       )}
@@ -181,7 +181,7 @@ function PayrollTab() {
             <InputNumber style={{ width: 100 }} />
           </Form.Item>
           <Form.Item>
-            <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={generate.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={generate.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
               Generate Payroll
             </Button>
           </Form.Item>
@@ -235,11 +235,29 @@ export default function HrPayrollPage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><TeamOutlined style={{ color: '#B8860B' }} />HR, Attendance & Payroll</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TeamOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>HR, Attendance & Payroll</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Daily attendance, salary structures, incentive slabs, holidays, and payroll runs</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs items={[
+      <Tabs size="large" items={[
         { key: 'attendance', label: 'Attendance', children: <AttendanceTab /> },
         { key: 'salary', label: 'Salary Structure', children: <SalaryStructureTab /> },
         { key: 'incentive-slabs', label: 'Incentive Slabs', children: <IncentiveSlabsTab /> },

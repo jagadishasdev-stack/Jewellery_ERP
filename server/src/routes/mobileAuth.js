@@ -11,7 +11,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../db/knex');
 const { sendSuccess, sendError } = require('../utils/response');
 const { auditLog } = require('../utils/auditLogger');
-const { runWithTenantDb } = require('../db/tenantDb');
+const { tenantDb, runWithTenantDb } = require('../db/tenantDb');
 const { getTenantDb } = require('../db/tenantDbResolver');
 const { sendSms } = require('../utils/smsService');
 const { authenticate } = require('../middleware/auth');
@@ -229,15 +229,20 @@ router.post('/login', async (req, res) => {
         await db('tbl_mobile_otp').where('OTP_ID', otpRecord.OTP_ID).update({ Is_Used: true });
       }
 
+      // tbl_customer_master / tbl_scheme_members are per-tenant tables —
+      // same reasoning as /verify-otp above.
+      const tenantDbConn = await getTenantDb(resolvedTenantId);
+      return runWithTenantDb(tenantDbConn, async () => {
+
       // For customer mobile login — find or create customer record
-      let customer = await db('tbl_customer_master')
+      let customer = await tenantDb('tbl_customer_master')
         .where({ Tenant_ID: resolvedTenantId })
         .where(function() { this.where('Mobile_1', mobile).orWhere('Mobile_2', mobile); })
         .first();
 
       if (!customer) {
         // Check scheme members table (savings app legacy)
-        const member = await db('tbl_scheme_members')
+        const member = await tenantDb('tbl_scheme_members')
           .where({ Tenant_ID: resolvedTenantId, Mobile: mobile })
           .first();
 
@@ -293,6 +298,7 @@ router.post('/login', async (req, res) => {
           loginType:   'customer',
         },
       }, 'Customer login successful.');
+      }); // end runWithTenantDb
     }
 
     // ── loginType: 'staff' — username/password (ERP standard) ─────────────────
@@ -438,9 +444,10 @@ router.get('/tenant-info/:tenantId', async (req, res) => {
 router.get('/check-member/:tenantId/:mobile', async (req, res) => {
   const { tenantId, mobile } = req.params;
   try {
-    const member = await db('tbl_scheme_members')
+    const tenantDbConn = await getTenantDb(tenantId);
+    const member = await runWithTenantDb(tenantDbConn, () => tenantDb('tbl_scheme_members')
       .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })
-      .first();
+      .first());
     return sendSuccess(res, { enrolled: !!member });
   } catch (err) {
     console.error('Check member error:', err.message);
@@ -460,17 +467,24 @@ router.post('/send-otp', async (req, res) => {
     const tenant = await db('tbl_tenant_master').where({ Tenant_ID: tenantId, Is_Active: true }).first();
     if (!tenant) return sendError(res, 404, 'Tenant not found.');
 
-    // Determine requester type
-    const isAgent = await db('tbl_agent_master')
-      .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })
-      .first();
-    const isMember = await db('tbl_scheme_members')
-      .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })
-      .first();
-    const isCustomer = await db('tbl_customer_master')
-      .where({ Tenant_ID: tenantId })
-      .where(function () { this.where('Mobile_1', mobile).orWhere('Mobile_2', mobile); })
-      .first();
+    // Determine requester type. tbl_agent_master / tbl_scheme_members /
+    // tbl_customer_master are per-tenant tables (confirmed: for a
+    // dedicated-DB tenant they live only in that tenant's own database),
+    // so this must run through getTenantDb/runWithTenantDb — the flat `db`
+    // above is only correct for tbl_tenant_master, a genuinely central table.
+    const tenantDbConn = await getTenantDb(tenantId);
+    const { isAgent, isMember, isCustomer } = await runWithTenantDb(tenantDbConn, async () => ({
+      isAgent: await tenantDb('tbl_agent_master')
+        .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })
+        .first(),
+      isMember: await tenantDb('tbl_scheme_members')
+        .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })
+        .first(),
+      isCustomer: await tenantDb('tbl_customer_master')
+        .where({ Tenant_ID: tenantId })
+        .where(function () { this.where('Mobile_1', mobile).orWhere('Mobile_2', mobile); })
+        .first(),
+    }));
 
     if (purpose === 'LOGIN' && !isAgent && !isMember && !isCustomer) {
       return sendError(res, 404, 'Mobile number not registered. Please visit the store to enroll first.');
@@ -554,8 +568,15 @@ router.post('/verify-otp', async (req, res) => {
       await db('tbl_mobile_otp').where('OTP_ID', otpRecord.OTP_ID).update({ Is_Used: true });
     }
 
+    // tbl_agent_master / tbl_customer_master / tbl_scheme_members are
+    // per-tenant tables — everything below that touches them must run
+    // through getTenantDb/runWithTenantDb (see the same note in send-otp
+    // above), so the rest of this handler's body runs inside that context.
+    const tenantDbConn = await getTenantDb(tenantId);
+    return runWithTenantDb(tenantDbConn, async () => {
+
     // ── Check if Agent ────────────────────────────────────────────────────────
-    const agent = await db('tbl_agent_master')
+    const agent = await tenantDb('tbl_agent_master')
       .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })
       .first();
 
@@ -589,14 +610,14 @@ router.post('/verify-otp', async (req, res) => {
     }
 
     // ── Check Customer in CRM ─────────────────────────────────────────────────
-    let customer = await db('tbl_customer_master')
+    let customer = await tenantDb('tbl_customer_master')
       .where({ Tenant_ID: tenantId })
       .where(function () { this.where('Mobile_1', mobile).orWhere('Mobile_2', mobile); })
       .first();
 
     if (!customer) {
       // Fallback: check scheme members
-      const member = await db('tbl_scheme_members')
+      const member = await tenantDb('tbl_scheme_members')
         .where({ Tenant_ID: tenantId, Mobile: mobile })
         .first();
 
@@ -606,10 +627,10 @@ router.post('/verify-otp', async (req, res) => {
         // (For purpose=LOGIN this correctly falls through to a 404 below.)
         if (purpose !== 'REGISTER') return sendError(res, 404, 'User not found for this tenant.');
 
-        const custCount = await db('tbl_customer_master').where({ Tenant_ID: tenantId }).count('Customer_ID as c').first();
+        const custCount = await tenantDb('tbl_customer_master').where({ Tenant_ID: tenantId }).count('Customer_ID as c').first();
         const customerCode = `CUST-${tenantId.replace(/_/g, '')}-${String(parseInt(custCount.c) + 1).padStart(5, '0')}`;
 
-        const [newCustomer] = await db('tbl_customer_master').insert({
+        const [newCustomer] = await tenantDb('tbl_customer_master').insert({
           Tenant_ID: tenantId,
           Customer_Code: customerCode,
           Customer_Name: signupData?.name?.trim() || `Customer ${mobile}`,
@@ -696,6 +717,7 @@ router.post('/verify-otp', async (req, res) => {
         roleName:    'Customer',
       },
     }, 'Customer login successful.');
+    }); // end runWithTenantDb
   } catch (err) {
     console.error('Verify OTP error:', err.message);
     return sendError(res, 500, 'OTP verification failed.');
@@ -711,11 +733,12 @@ router.get('/branches/:tenantId', async (req, res) => {
       .first();
     if (!tenant) return sendError(res, 404, 'Tenant not found.');
 
-    const branches = await db('tbl_branch_master')
+    const tenantDbConn = await getTenantDb(req.params.tenantId);
+    const branches = await runWithTenantDb(tenantDbConn, () => tenantDb('tbl_branch_master')
       .where({ Tenant_ID: req.params.tenantId, Is_Active: true })
       .orderBy('Is_Head_Office', 'desc')
       .orderBy('Branch_Name')
-      .select('Branch_ID', 'Branch_Name', 'Branch_Code', 'City', 'Is_Head_Office');
+      .select('Branch_ID', 'Branch_Name', 'Branch_Code', 'City', 'Is_Head_Office'));
 
     return sendSuccess(res, branches);
   } catch (err) {
@@ -732,9 +755,24 @@ router.get('/app-config/:tenantId', async (req, res) => {
       .where('Tenant_ID', req.params.tenantId)
       .first();
 
-    if (!cfg) return sendError(res, 404, 'App config not found for this tenant.');
+    if (cfg) return sendSuccess(res, cfg);
 
-    return sendSuccess(res, cfg);
+    // No tenant has ever explicitly set up tbl_tenant_app_config (mobile-
+    // specific branding: store icon, app colors, store links) — rather
+    // than 404 and leave every mobile app (Image App, Savings App)
+    // branding-less until someone fills that table in, fall back to the
+    // same tenant theme the main web ERP already uses day one
+    // (tbl_tenant_ui_theme, set via Admin -> Theme Settings).
+    const theme = await db('tbl_tenant_ui_theme').where('Tenant_ID', req.params.tenantId).first();
+    if (!theme) return sendError(res, 404, 'App config not found for this tenant.');
+
+    return sendSuccess(res, {
+      Tenant_ID: req.params.tenantId,
+      Logo_URL: theme.Logo_URL,
+      Primary_Color: theme.Primary_Color,
+      Secondary_Color: null,
+      isFallbackFromWebTheme: true,
+    });
   } catch (err) {
     return sendError(res, 500, 'Failed to load app config.');
   }

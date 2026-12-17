@@ -18,7 +18,7 @@ import {
   ApiOutlined, CheckCircleOutlined, InfoCircleOutlined,
   TeamOutlined, KeyOutlined, UserOutlined, LockOutlined, UnlockOutlined,
   ControlOutlined, ApartmentOutlined, MessageOutlined, BellOutlined, CreditCardOutlined,
-  FileTextOutlined, MinusCircleOutlined, LoginOutlined,
+  FileTextOutlined, MinusCircleOutlined, LoginOutlined, ShopOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tenantApi, superAdminApi, smsApi, pushApi } from '../../api/modules';
@@ -26,6 +26,7 @@ import { printFromInvoiceStudio } from '../../utils/thermalReceipt';
 import { printHTML } from '../../utils/printService';
 import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import { STANDARD_ACTIONS, ACTION_LABELS, DEFAULT_SHORTCUTS } from '../../utils/shortcuts';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -36,7 +37,7 @@ const { Option } = Select;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const BUSINESS_TYPES = [
-  { key: 'RETAILER',     color: '#B8860B', label: '🏪 Retailer',     desc: 'Retail shop selling directly to end customers' },
+  { key: 'RETAILER',     color: '#3FC6E8', label: '🏪 Retailer',     desc: 'Retail shop selling directly to end customers' },
   { key: 'WHOLESALER',   color: '#1890ff', label: '🏭 Wholesaler',    desc: 'Bulk sales to dealers / retailers' },
   { key: 'MANUFACTURER', color: '#52c41a', label: '⚙️ Manufacturer',  desc: 'Goldsmith & karigar manufacturing workflow' },
   { key: 'HYBRID',       color: '#722ed1', label: '💎 Hybrid',        desc: 'All modules — Retail + Wholesale + Manufacturing' },
@@ -56,7 +57,7 @@ const MODULE_GROUPS = {
 };
 
 const GROUP_COLOR = {
-  Core:'#888', Inventory:'#52c41a', Sales:'#B8860B', Purchase:'#fa8c16',
+  Core:'#888', Inventory:'#52c41a', Sales:'#3FC6E8', Purchase:'#fa8c16',
   Manufacturing:'#ff4d4f', CRM:'#1890ff', Schemes:'#722ed1',
   Accounts:'#13c2c2', Reports:'#eb2f96', Operations:'#555',
 };
@@ -749,39 +750,49 @@ export default function TenantManagePage() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>🏢 Tenant Management</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>ERP Provider Panel — manage all client tenants</Text>
-        </div>
-        <Button ref={createButtonRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ShopOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Tenant Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>ERP Provider Panel — manage every client tenant, license, module, and user</Text>
+          </div>
+        </Space>
+        <Button ref={createButtonRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={() => { setCreateOpen(true); setWizardStep(0); }}>
           Create Tenant
         </Button>
       </div>
 
       {/* Summary */}
-      <Row ref={summaryRef} gutter={[10, 10]} style={{ marginBottom: 14 }}>
-        {[
-          { label: 'Total',           value: (tenants||[]).length,                                                                                          color: '#B8860B' },
-          { label: 'Active',          value: (tenants||[]).filter(t => t.Is_Active).length,                                                                 color: '#52c41a' },
-          { label: 'Expiring (30d)',  value: (tenants||[]).filter(t => t.Is_Active && dayjs(t.License_Expiry_Date).diff(dayjs(),'day') < 30 && dayjs(t.License_Expiry_Date).isAfter(dayjs())).length, color: '#fa8c16' },
-          { label: 'Expired',         value: (tenants||[]).filter(t => dayjs(t.License_Expiry_Date).isBefore(dayjs())).length,                             color: '#ff4d4f' },
-        ].map((s, i) => (
-          <Col xs={12} sm={6} key={i}>
-            <Card bodyStyle={{ padding: '10px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${s.color}` }}>
-              <Text style={{ fontSize: 11, color: '#888' }}>{s.label}</Text>
-              <div style={{ fontSize: 22, fontWeight: 700, color: s.color }}>{s.value}</div>
-            </Card>
-          </Col>
-        ))}
+      <Row ref={summaryRef} gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total" value={(tenants||[]).length} icon={<ShopOutlined />} color="#3FC6E8"
+          span={{ xs: 12, sm: 6 }} animDelay={0} />
+        <KPICard title="Active" value={(tenants||[]).filter(t => t.Is_Active).length} icon={<CheckCircleOutlined />} color="#52c41a"
+          span={{ xs: 12, sm: 6 }} animDelay={40} />
+        <KPICard title="Expiring (30d)" value={(tenants||[]).filter(t => t.Is_Active && dayjs(t.License_Expiry_Date).diff(dayjs(),'day') < 30 && dayjs(t.License_Expiry_Date).isAfter(dayjs())).length} icon={<InfoCircleOutlined />} color="#fa8c16"
+          span={{ xs: 12, sm: 6 }} animDelay={80} />
+        <KPICard title="Expired" value={(tenants||[]).filter(t => dayjs(t.License_Expiry_Date).isBefore(dayjs())).length} icon={<DeleteOutlined />} color="#ff4d4f"
+          span={{ xs: 12, sm: 6 }} animDelay={120} />
       </Row>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
-        <Table columns={columns} dataSource={tenants || []} loading={isLoading}
-          rowKey="Tenant_ID" size="small" scroll={{ x: 1000 }} pagination={{ pageSize: 20 }} />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={tenants || []} loading={isLoading}
+          rowKey="Tenant_ID" size="middle" scroll={{ x: 1000 }} pagination={{ pageSize: 20 }} />
       </Card>
       </div>
 
@@ -1025,7 +1036,7 @@ export default function TenantManagePage() {
           </Form.Item>
           <Form.Item name="Notes" label="Notes"><Input.TextArea rows={2} /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={updateMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}>
             Save Changes
           </Button>
         </Form>
@@ -1147,7 +1158,7 @@ export default function TenantManagePage() {
         onCancel={() => setBranchTenant(null)} footer={null} width={720} destroyOnClose>
         <Space style={{ marginBottom: 12 }}>
           <Button type="primary" icon={<PlusOutlined />}
-            style={{ background: '#B8860B', border: 'none' }} onClick={openAddBranch}>
+            style={{ background: '#3FC6E8', border: 'none' }} onClick={openAddBranch}>
             Add Branch
           </Button>
         </Space>
@@ -1158,7 +1169,7 @@ export default function TenantManagePage() {
             { title: 'Branch', dataIndex: 'Branch_Name', render: (v, b) => (
               <Space>
                 {v}
-                {b.Is_Head_Office && <Tag color="gold">Head Office</Tag>}
+                {b.Is_Head_Office && <Tag color="purple">Head Office</Tag>}
                 {!b.Is_Active && <Tag color="default">Inactive</Tag>}
               </Space>
             ) },
@@ -1215,7 +1226,7 @@ export default function TenantManagePage() {
             </Row>
             <Button type="primary" htmlType="submit" block
               loading={createBranchMutation.isPending || updateBranchMutation.isPending}
-              style={{ background: '#B8860B', border: 'none', fontWeight: 700 }}>
+              style={{ background: '#3FC6E8', border: 'none', fontWeight: 700 }}>
               {editingBranch ? 'Save Changes' : 'Create Branch'}
             </Button>
           </Form>
@@ -1608,7 +1619,7 @@ export default function TenantManagePage() {
             {
               title: 'User', render: (_, r) => (
                 <Space>
-                  <Avatar size={32} style={{ background: r.Is_Active ? '#B8860B' : '#d9d9d9', fontWeight: 700 }}>
+                  <Avatar size={32} style={{ background: r.Is_Active ? '#3FC6E8' : '#d9d9d9', fontWeight: 700 }}>
                     {r.Full_Name?.charAt(0)?.toUpperCase() || 'U'}
                   </Avatar>
                   <div>
@@ -1749,7 +1760,7 @@ export default function TenantManagePage() {
                 {resetPwdTarget.user?.Default_Password
                   ? <Text
                       copyable={{ text: resetPwdTarget.user.Default_Password, tooltips: ['Copy', 'Copied!'] }}
-                      style={{ marginLeft: 8, fontSize: 14, fontFamily: 'monospace', color: '#B8860B', fontWeight: 700, letterSpacing: 1 }}>
+                      style={{ marginLeft: 8, fontSize: 14, fontFamily: 'monospace', color: '#3FC6E8', fontWeight: 700, letterSpacing: 1 }}>
                       {resetPwdTarget.user.Default_Password}
                     </Text>
                   : <Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>

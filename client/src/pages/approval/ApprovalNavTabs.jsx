@@ -21,6 +21,7 @@ export default function ApprovalNavTabs() {
 
   return (
     <Tabs
+      size="large"
       activeKey={location.pathname}
       onChange={(key) => navigate(key)}
       items={TABS.map(t => ({ key: t.key, label: t.label }))}

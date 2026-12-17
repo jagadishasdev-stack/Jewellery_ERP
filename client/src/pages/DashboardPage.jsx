@@ -14,18 +14,21 @@ import {
   ShoppingCartOutlined, TeamOutlined, GoldOutlined, RiseOutlined,
   WarningOutlined, ClockCircleOutlined, BankOutlined, DollarOutlined,
   ShopOutlined, SafetyOutlined, ToolOutlined, BarChartOutlined,
-  AppstoreOutlined, UserOutlined, GoldFilled,
+  AppstoreOutlined, UserOutlined, GoldFilled, DownloadOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { tenantApi, salesApi, ornamentsApi, reportsApi, savingsApi } from '../api/modules';
 import { useAuthStore } from '../store/authStore';
 import { useModules } from '../hooks/useModules';
+import { useFeatureFlag } from '../hooks/useFeatureFlag';
 import { formatCurrency } from '../utils/calculations';
 import MetalRateDashboard from '../components/MetalRateDashboard';
 import ClosingStockTodayWidget from '../components/ClosingStockTodayWidget';
 import PageTour from '../components/PageTour';
 import KPICard from '../components/KPICard';
+import StockByTypeChart from '../components/dashboard/StockByTypeChart';
+import PaymentModeDonut from '../components/dashboard/PaymentModeDonut';
 import EmptyState from '../components/states/EmptyState';
 import { SkeletonKPIRow } from '../components/states/Skeletons';
 import dayjs from 'dayjs';
@@ -43,6 +46,9 @@ const pctChange = (today, yesterday) => {
 export default function DashboardPage() {
   const { user } = useAuthStore();
   const { businessType, isEnabled } = useModules();
+  // Demo of the per-tenant Custom Feature Flags mechanism (Super Admin →
+  // Module Management) — off for every tenant until explicitly enabled.
+  const { enabled: vipBannerEnabled } = useFeatureFlag('vip_banner_demo');
   const navigate = useNavigate();
   const today = dayjs().format('YYYY-MM-DD');
   const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
@@ -117,11 +123,32 @@ export default function DashboardPage() {
     enabled: isEnabled('retail_sales'),
   });
 
+  // Customer/Supplier outstanding — existing per-row reports (already used
+  // by Customer Reports / Bin Management) reused here as dashboard rollups;
+  // no new backend needed, the aggregation happens client-side the same
+  // way karigarData's issued/returned totals already do below.
+  const { data: customerOutstanding } = useQuery({
+    queryKey: ['dash-customer-outstanding'],
+    queryFn: () => reportsApi.customerOutstanding().then(r => r.data.data),
+    enabled: isEnabled('customers'),
+  });
+
+  const { data: supplierOutstanding } = useQuery({
+    queryKey: ['dash-supplier-outstanding'],
+    queryFn: () => reportsApi.supplierOutstanding().then(r => r.data.data),
+    enabled: isEnabled('purchase') || isEnabled('old_gold'),
+  });
+
   const ds = dailySales?.summary || {};
   const ys = yesterdaySales?.summary || {};
   const ms = monthlySales?.summary || {};
   const inv = inventory?.overall || {};
   const sch = schemeDash || {};
+  const custOutstandingTotal = (customerOutstanding || []).reduce((s, r) => s + parseFloat(r.outstanding || 0), 0);
+  const suppOutstandingTotal = (supplierOutstanding || []).reduce((s, r) => s + parseFloat(r.outstanding || 0), 0);
+  const karigarIssuedTotal = (karigarData || []).reduce((s, r) => s + parseFloat(r.total_issued || 0), 0);
+  const karigarReturnedTotal = (karigarData || []).reduce((s, r) => s + parseFloat(r.total_returned || 0), 0);
+  const karigarPendingWeight = karigarIssuedTotal - karigarReturnedTotal;
 
   const revenueChange = pctChange(ds.total_revenue, ys.total_revenue);
   const billsChange = pctChange(ds.total_bills, ys.total_bills);
@@ -130,10 +157,10 @@ export default function DashboardPage() {
 
   // ── Business-type header colours ──────────────────────────────────────────
   const BT_CONFIG = {
-    RETAILER:     { color: '#B8860B', label: '🏪 Retailer Dashboard',     bg: '#B8860B' },
+    RETAILER:     { color: '#3FC6E8', label: '🏪 Retailer Dashboard',     bg: '#3FC6E8' },
     WHOLESALER:   { color: '#69b1ff', label: '🏭 Wholesaler Dashboard',    bg: '#69b1ff' }, // light blue (was AntD primary blue #1890ff)
     MANUFACTURER: { color: '#52c41a', label: '⚙️ Manufacturer Dashboard', bg: '#52c41a' },
-    HYBRID:       { color: '#722ed1', label: '💎 JewelSphere Dashboard', bg: '#722ed1' },
+    HYBRID:       { color: '#3FC6E8', label: '💎 JewelSphere Dashboard', bg: '#3FC6E8' },
   };
   const btCfg = BT_CONFIG[businessType] || BT_CONFIG.HYBRID;
 
@@ -141,7 +168,7 @@ export default function DashboardPage() {
   const RetailerSection = () => (
     <>
       <Row ref={kpiRef} gutter={[10, 10]} style={{ marginBottom: 14 }}>
-        <KPICard title="Today's Bills"    value={parseInt(ds.total_bills||0)}    color="#B8860B" icon={<ShoppingCartOutlined />} suffix="bills" comparison={billsComparison} onClick={() => navigate('/pos')} />
+        <KPICard title="Today's Bills"    value={parseInt(ds.total_bills||0)}    color="#3FC6E8" icon={<ShoppingCartOutlined />} suffix="bills" comparison={billsComparison} onClick={() => navigate('/pos')} />
         <KPICard title="Today's Revenue"  value={parseFloat(ds.total_revenue||0)} formatter={formatCurrency} color="#52c41a" icon={<RiseOutlined />} comparison={revenueComparison} onClick={() => navigate('/reports/sales-reports')} />
         <KPICard title="Month Revenue"    value={parseFloat(ms.total_revenue||0)} formatter={formatCurrency} color="#1890ff" icon={<BarChartOutlined />} />
         <KPICard title="GST Collected"    value={parseFloat(ds.total_gst||0)}    formatter={formatCurrency} color="#722ed1" icon={<SafetyOutlined />} />
@@ -152,11 +179,11 @@ export default function DashboardPage() {
       <Row ref={detailRef} gutter={[14, 14]}>
         {/* Counter Performance */}
         <Col xs={24} lg={12}>
-          <Card title="🛒 Counter Performance — Today" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card className="dash-panel-enter" title="🛒 Counter Performance — Today" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
             extra={<Button type="link" size="small" onClick={() => navigate('/pos')}>Open POS →</Button>}>
             {(counterToday?.counterStats || []).length === 0
               ? <EmptyState icon={<ShoppingCartOutlined />} title="No sales today" hint="Open POS to start billing — today's counter performance will show here." actionLabel="Open POS" onAction={() => navigate('/pos')} compact />
-              : <Table
+              : <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={counterToday?.counterStats || []} rowKey="counter" pagination={false}
                   columns={[
                     { title: 'Counter', dataIndex: 'counter', render: v => <Tag color="blue">{v}</Tag> },
@@ -171,13 +198,13 @@ export default function DashboardPage() {
         {/* Scheme Status */}
         {isEnabled('savings_scheme') && (
           <Col xs={24} lg={12}>
-            <Card title="🪙 Savings Scheme Status" bodyStyle={{ padding: '14px 20px' }} style={{ borderRadius: 8 }}
+            <Card className="dash-panel-enter" title="🪙 Savings Scheme Status" bodyStyle={{ padding: '14px 20px' }} style={{ borderRadius: 8 }}
               extra={<Button type="link" size="small" onClick={() => navigate('/savings')}>View Club →</Button>}>
               <Row gutter={[12, 12]}>
                 {[
                   { label: 'Active Members', value: parseInt(sch.active_members||0), color: '#722ed1' },
                   { label: 'Matured (Ready)', value: parseInt(sch.matured_members||0), color: '#52c41a' },
-                  { label: 'Today Collection', value: parseFloat(sch.today_collection||0), fmt: formatCurrency, color: '#B8860B' },
+                  { label: 'Today Collection', value: parseFloat(sch.today_collection||0), fmt: formatCurrency, color: '#3FC6E8' },
                   { label: 'Overdue Members', value: parseInt(sch.overdue_members||0), color: '#ff4d4f' },
                 ].map((s, i) => (
                   <Col xs={12} key={i}>
@@ -191,34 +218,123 @@ export default function DashboardPage() {
           </Col>
         )}
 
-        {/* Stock by Type */}
+        {/* Stock by Type — chart */}
         <Col xs={24} lg={12}>
-          <Card title="📦 Stock by Item Type" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card className="dash-panel-enter dash-chart-card" title="📦 Stock by Item Type (MRP)" bodyStyle={{ padding: '14px 8px 6px' }} style={{ borderRadius: 8 }}
             extra={<Button type="link" size="small" onClick={() => navigate('/inventory')}>View All →</Button>}>
-            <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={(inventory?.byType || []).slice(0, 6)} rowKey="Type_Code" pagination={false}
-              columns={[
-                { title: 'Type', dataIndex: 'Type_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
-                { title: 'Pcs', dataIndex: 'count', width: 60 },
-                { title: 'Net Wt', dataIndex: 'total_weight', width: 90, render: v => `${parseFloat(v||0).toFixed(2)}g` },
-                { title: 'MRP', dataIndex: 'total_mrp', render: v => <Text style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
-              ]} />
+            <StockByTypeChart data={inventory?.byType || []} />
+          </Card>
+        </Col>
+
+        {/* Payment Mode Split — chart */}
+        <Col xs={24} lg={12}>
+          <Card className="dash-panel-enter dash-chart-card" title="💳 Payment Mode — Today" bodyStyle={{ padding: '14px 18px' }} style={{ borderRadius: 8 }}>
+            <PaymentModeDonut data={dailySales?.byPaymentMode || []} />
           </Card>
         </Col>
 
         {/* Low Stock Alerts */}
         {isEnabled('inventory') && (
           <Col xs={24} lg={12}>
-            <Card title="⚠️ Low Stock Alerts" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+            <Card className="dash-panel-enter" title="⚠️ Low Stock Alerts" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
               {!(stockAlerts || []).length
                 ? <Alert message="All stock levels healthy ✅" type="success" showIcon style={{ margin: 16 }} />
-                : <Table
+                : <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={stockAlerts || []} rowKey="Ornament_ID" pagination={{ pageSize: 5 }}
                     columns={[
                       { title: 'Article', dataIndex: 'Article_Number', render: v => <Text code style={{ fontSize: 10 }}>{v}</Text> },
                       { title: 'Type', dataIndex: 'Type_Name' },
                       { title: 'Purity', dataIndex: 'Purity_Code', width: 60 },
                       { title: 'Qty', dataIndex: 'Stock_Quantity', width: 50, render: v => <Tag color="red">{v}</Tag> },
+                    ]} />
+              }
+            </Card>
+          </Col>
+        )}
+
+        {/* Customer Outstanding */}
+        {isEnabled('customers') && (
+          <Col xs={24} lg={12}>
+            <Card className="dash-panel-enter" title="🧑‍🤝‍🧑 Customer Outstanding" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+              extra={<Button type="link" size="small" onClick={() => navigate('/reports/customer-reports')}>View All →</Button>}>
+              <Row gutter={0} style={{ padding: '14px 20px 6px' }}>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Customers With Dues</Text>}
+                    value={(customerOutstanding || []).length} valueStyle={{ color: '#ff4d4f', fontSize: 18, fontWeight: 700 }} />
+                </Col>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Total Outstanding</Text>}
+                    value={custOutstandingTotal} formatter={formatCurrency} valueStyle={{ color: '#ff4d4f', fontSize: 18, fontWeight: 700 }} />
+                </Col>
+              </Row>
+              {!(customerOutstanding || []).length
+                ? <Alert message="No outstanding customer dues ✅" type="success" showIcon style={{ margin: 16 }} />
+                : <Table bordered
+                    scroll={{ x: 'max-content' }} size="small" dataSource={(customerOutstanding || []).slice(0, 5)} rowKey="Customer_ID" pagination={false}
+                    columns={[
+                      { title: 'Customer', dataIndex: 'Customer_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v || 'Walk-in'}</Text> },
+                      { title: 'Outstanding', dataIndex: 'outstanding', render: v => <Text style={{ color: '#ff4d4f', fontWeight: 600 }}>{formatCurrency(v)}</Text> },
+                    ]} />
+              }
+            </Card>
+          </Col>
+        )}
+
+        {/* Supplier Outstanding */}
+        {(isEnabled('purchase') || isEnabled('old_gold')) && (
+          <Col xs={24} lg={12}>
+            <Card className="dash-panel-enter" title="🏭 Supplier Outstanding" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+              extra={<Button type="link" size="small" onClick={() => navigate('/karigar')}>View All →</Button>}>
+              <Row gutter={0} style={{ padding: '14px 20px 6px' }}>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Suppliers With Dues</Text>}
+                    value={(supplierOutstanding || []).length} valueStyle={{ color: '#fa8c16', fontSize: 18, fontWeight: 700 }} />
+                </Col>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Total Outstanding</Text>}
+                    value={suppOutstandingTotal} formatter={formatCurrency} valueStyle={{ color: '#fa8c16', fontSize: 18, fontWeight: 700 }} />
+                </Col>
+              </Row>
+              {!(supplierOutstanding || []).length
+                ? <Alert message="No outstanding supplier dues ✅" type="success" showIcon style={{ margin: 16 }} />
+                : <Table bordered
+                    scroll={{ x: 'max-content' }} size="small" dataSource={(supplierOutstanding || []).slice(0, 5)} rowKey="Vendor_ID" pagination={false}
+                    columns={[
+                      { title: 'Supplier', dataIndex: 'Vendor_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v || 'Walk-in'}</Text> },
+                      { title: 'Outstanding', dataIndex: 'outstanding', render: v => <Text style={{ color: '#fa8c16', fontWeight: 600 }}>{formatCurrency(v)}</Text> },
+                    ]} />
+              }
+            </Card>
+          </Col>
+        )}
+
+        {/* Karigar Work Status — only once the Karigar/Goldsmith module is on */}
+        {(isEnabled('goldsmith') || isEnabled('manufacturing')) && (
+          <Col xs={24} lg={12}>
+            <Card className="dash-panel-enter" title="⚒️ Karigar Work Status" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+              extra={<Button type="link" size="small" onClick={() => navigate('/karigar')}>Karigar List →</Button>}>
+              <Row gutter={0} style={{ padding: '14px 20px 6px' }}>
+                <Col xs={8}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Gold Issued</Text>}
+                    value={`${karigarIssuedTotal.toFixed(3)}g`} valueStyle={{ color: '#fa8c16', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+                <Col xs={8}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Returned</Text>}
+                    value={`${karigarReturnedTotal.toFixed(3)}g`} valueStyle={{ color: '#52c41a', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+                <Col xs={8}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Pending</Text>}
+                    value={`${karigarPendingWeight.toFixed(3)}g`} valueStyle={{ color: karigarPendingWeight > 0 ? '#ff4d4f' : '#52c41a', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+              </Row>
+              {!(karigarData || []).length
+                ? <Alert message="No gold currently issued to any karigar ✅" type="success" showIcon style={{ margin: 16 }} />
+                : <Table bordered
+                    scroll={{ x: 'max-content' }} size="small" dataSource={karigarData || []} rowKey={(_, i) => i} pagination={{ pageSize: 5 }}
+                    columns={[
+                      { title: 'Karigar', dataIndex: 'Vendor_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
+                      { title: 'Status', dataIndex: 'Status', render: v => <Tag color={v === 'Completed' ? 'green' : 'orange'}>{v}</Tag> },
+                      { title: 'Pending', dataIndex: 'pending_weight', render: v => <Tag color={parseFloat(v) > 0 ? 'red' : 'green'}>{parseFloat(v || 0).toFixed(3)}g</Tag> },
                     ]} />
               }
             </Card>
@@ -233,7 +349,7 @@ export default function DashboardPage() {
     <>
       <Row ref={kpiRef} gutter={[10, 10]} style={{ marginBottom: 14 }}>
         <KPICard title="Month Revenue"   value={parseFloat(ms.total_revenue||0)} formatter={formatCurrency} color="#1890ff" icon={<RiseOutlined />} />
-        <KPICard title="Today's Bills"   value={parseInt(ds.total_bills||0)}     color="#B8860B" icon={<ShoppingCartOutlined />} suffix="bills" comparison={billsComparison} />
+        <KPICard title="Today's Bills"   value={parseInt(ds.total_bills||0)}     color="#3FC6E8" icon={<ShoppingCartOutlined />} suffix="bills" comparison={billsComparison} />
         <KPICard title="Total Stock"     value={parseInt(inv.total_pieces||0)}   color="#52c41a" icon={<AppstoreOutlined />} suffix="pcs" />
         <KPICard title="Stock Value"     value={parseFloat(inv.total_mrp||0)}    formatter={formatCurrency} color="#fa8c16" icon={<GoldOutlined />} />
         <KPICard title="Pending Collect" value={parseFloat(ms.total_pending||0)} formatter={formatCurrency} color="#ff4d4f" icon={<ClockCircleOutlined />} />
@@ -241,8 +357,8 @@ export default function DashboardPage() {
       </Row>
       <Row ref={detailRef} gutter={[14, 14]}>
         <Col xs={24} lg={12}>
-          <Card title="📦 Warehouse Stock by Category" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-            <Table
+          <Card className="dash-panel-enter" title="📦 Warehouse Stock by Category" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+            <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={(inventory?.byType || []).slice(0, 8)} rowKey="Type_Code" pagination={false}
               columns={[
                 { title: 'Category', dataIndex: 'Type_Name', render: v => <Text strong>{v}</Text> },
@@ -253,8 +369,8 @@ export default function DashboardPage() {
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card title="💰 Payment Mode Split — Today" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-            <Table
+          <Card className="dash-panel-enter" title="💰 Payment Mode Split — Today" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+            <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={dailySales?.byPaymentMode || []} rowKey="Payment_Mode" pagination={false}
               columns={[
                 { title: 'Mode', dataIndex: 'Payment_Mode', render: v => <Tag color="blue">{v||'Other'}</Tag> },
@@ -279,14 +395,14 @@ export default function DashboardPage() {
           <KPICard title="Gold Returned"    value={`${returned.toFixed(3)}g`} color="#52c41a" icon={<RiseOutlined />} />
           <KPICard title="Pending w/Karigar"value={`${pending.toFixed(3)}g`}  color="#ff4d4f" icon={<ClockCircleOutlined />} />
           <KPICard title="Active Karigars"  value={(karigarData||[]).filter(r => r.Status !== 'Completed').length} color="#1890ff" icon={<TeamOutlined />} suffix="working" />
-          <KPICard title="Stock Value"      value={parseFloat(inv.total_mrp||0)} formatter={formatCurrency} color="#B8860B" icon={<GoldFilled />} />
+          <KPICard title="Stock Value"      value={parseFloat(inv.total_mrp||0)} formatter={formatCurrency} color="#3FC6E8" icon={<GoldFilled />} />
           <KPICard title="Total Pieces"     value={parseInt(inv.total_pieces||0)} color="#888" icon={<AppstoreOutlined />} suffix="pcs" />
         </Row>
         <Row ref={detailRef} gutter={[14, 14]}>
           <Col xs={24} lg={14}>
-            <Card title="⚒️ Karigar Work Status" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+            <Card className="dash-panel-enter" title="⚒️ Karigar Work Status" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
               extra={<Button type="link" size="small" onClick={() => navigate('/karigar')}>Karigar List →</Button>}>
-              <Table
+              <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={karigarData || []} rowKey={(_, i) => i} pagination={{ pageSize: 8 }}
                 columns={[
                   { title: 'Karigar', dataIndex: 'Vendor_Name', render: v => <Text strong>{v}</Text> },
@@ -298,8 +414,8 @@ export default function DashboardPage() {
             </Card>
           </Col>
           <Col xs={24} lg={10}>
-            <Card title="📦 Finished Goods Inventory" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-              <Table
+            <Card className="dash-panel-enter" title="📦 Finished Goods Inventory" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+              <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={(inventory?.byType || []).slice(0, 6)} rowKey="Type_Code" pagination={false}
                 columns={[
                   { title: 'Type', dataIndex: 'Type_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
@@ -317,7 +433,7 @@ export default function DashboardPage() {
   const HybridSection = () => (
     <>
       <Row ref={kpiRef} gutter={[10, 10]} style={{ marginBottom: 14 }}>
-        <KPICard title="Today's Revenue"  value={parseFloat(ds.total_revenue||0)}  formatter={formatCurrency} color="#B8860B" icon={<RiseOutlined />} comparison={revenueComparison} onClick={() => navigate('/reports/sales-reports')} />
+        <KPICard title="Today's Revenue"  value={parseFloat(ds.total_revenue||0)}  formatter={formatCurrency} color="#3FC6E8" icon={<RiseOutlined />} comparison={revenueComparison} onClick={() => navigate('/reports/sales-reports')} />
         <KPICard title="Today's Bills"    value={parseInt(ds.total_bills||0)}       color="#1890ff" icon={<ShoppingCartOutlined />} suffix="bills" comparison={billsComparison} onClick={() => navigate('/pos')} />
         <KPICard title="Month Revenue"    value={parseFloat(ms.total_revenue||0)}   formatter={formatCurrency} color="#52c41a" icon={<BarChartOutlined />} />
         <KPICard title="Stock (MRP)"      value={parseFloat(inv.total_mrp||0)}      formatter={formatCurrency} color="#fa8c16" icon={<GoldOutlined />} onClick={() => navigate('/inventory')} />
@@ -330,11 +446,11 @@ export default function DashboardPage() {
       <Row ref={detailRef} gutter={[14, 14]}>
         {/* Counter + Payment split */}
         <Col xs={24} lg={12}>
-          <Card title="🛒 Counter Performance — Today" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card className="dash-panel-enter" title="🛒 Counter Performance — Today" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
             extra={<Button type="link" size="small" onClick={() => navigate('/pos')}>Open POS →</Button>}>
             {(counterToday?.counterStats||[]).length === 0
               ? <EmptyState icon={<ShoppingCartOutlined />} title="No sales today" hint="Open POS to start billing — today's counter performance will show here." actionLabel="Open POS" onAction={() => navigate('/pos')} compact />
-              : <Table
+              : <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={counterToday?.counterStats||[]} rowKey="counter" pagination={false}
                   columns={[
                     { title: 'Counter', dataIndex: 'counter', render: v => <Tag color="blue">{v}</Tag> },
@@ -345,31 +461,31 @@ export default function DashboardPage() {
           </Card>
         </Col>
 
-        {/* Stock summary */}
+        {/* Stock summary — chart */}
         <Col xs={24} lg={12}>
-          <Card title="📦 Stock Summary" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card className="dash-panel-enter dash-chart-card" title="📦 Stock by Item Type (MRP)" bodyStyle={{ padding: '14px 8px 6px' }} style={{ borderRadius: 8 }}
             extra={<Button type="link" size="small" onClick={() => navigate('/inventory')}>View →</Button>}>
-            <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={(inventory?.byType||[]).slice(0,5)} rowKey="Type_Code" pagination={false}
-              columns={[
-                { title: 'Type', dataIndex: 'Type_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
-                { title: 'Pcs', dataIndex: 'count', width: 55 },
-                { title: 'Gross Wt', dataIndex: 'total_weight', width: 90, render: v => `${parseFloat(v||0).toFixed(2)}g` },
-                { title: 'MRP', dataIndex: 'total_mrp', render: v => <Text style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
-              ]} />
+            <StockByTypeChart data={inventory?.byType || []} />
+          </Card>
+        </Col>
+
+        {/* Payment Mode Split — chart */}
+        <Col xs={24} lg={12}>
+          <Card className="dash-panel-enter dash-chart-card" title="💳 Payment Mode — Today" bodyStyle={{ padding: '14px 18px' }} style={{ borderRadius: 8 }}>
+            <PaymentModeDonut data={dailySales?.byPaymentMode || []} />
           </Card>
         </Col>
 
         {/* Scheme status */}
         {isEnabled('savings_scheme') && (
           <Col xs={24} lg={12}>
-            <Card title="🪙 Savings Scheme" bodyStyle={{ padding: '14px 20px' }} style={{ borderRadius: 8 }}
+            <Card className="dash-panel-enter" title="🪙 Savings Scheme" bodyStyle={{ padding: '14px 20px' }} style={{ borderRadius: 8 }}
               extra={<Button type="link" size="small" onClick={() => navigate('/savings')}>View Club →</Button>}>
               <Row gutter={[10, 10]}>
                 {[
                   { label: 'Active Members', value: parseInt(sch.active_members||0), color: '#722ed1' },
                   { label: 'Matured Ready', value: parseInt(sch.matured_members||0), color: '#52c41a' },
-                  { label: 'Today Collection', value: parseFloat(sch.today_collection||0), fmt: formatCurrency, color: '#B8860B' },
+                  { label: 'Today Collection', value: parseFloat(sch.today_collection||0), fmt: formatCurrency, color: '#3FC6E8' },
                   { label: 'Overdue', value: parseInt(sch.overdue_members||0), color: '#ff4d4f' },
                 ].map((s, i) => (
                   <Col xs={12} key={i}>
@@ -386,14 +502,64 @@ export default function DashboardPage() {
         {/* Karigar status if enabled */}
         {isEnabled('goldsmith') && (
           <Col xs={24} lg={12}>
-            <Card title="⚒️ Karigar Summary" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+            <Card className="dash-panel-enter" title="⚒️ Karigar Summary" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
               extra={<Button type="link" size="small" onClick={() => navigate('/karigar')}>Karigar →</Button>}>
-              <Table
+              <Table bordered
             scroll={{ x: "max-content" }} size="small" dataSource={(karigarData||[]).slice(0,5)} rowKey={(_, i) => i} pagination={false}
                 columns={[
                   { title: 'Karigar', dataIndex: 'Vendor_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v}</Text> },
                   { title: 'Issued', dataIndex: 'total_issued', width: 75, render: v => `${parseFloat(v||0).toFixed(2)}g` },
                   { title: 'Pending', dataIndex: 'pending_weight', width: 80, render: v => <Tag color={parseFloat(v)>0?'red':'green'}>{parseFloat(v||0).toFixed(2)}g</Tag> },
+                ]} />
+            </Card>
+          </Col>
+        )}
+
+        {/* Customer Outstanding */}
+        {isEnabled('customers') && (customerOutstanding || []).length > 0 && (
+          <Col xs={24} lg={12}>
+            <Card className="dash-panel-enter" title="🧑‍🤝‍🧑 Customer Outstanding" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+              extra={<Button type="link" size="small" onClick={() => navigate('/reports/customer-reports')}>View All →</Button>}>
+              <Row gutter={0} style={{ padding: '14px 20px 6px' }}>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>With Dues</Text>}
+                    value={(customerOutstanding || []).length} valueStyle={{ color: '#ff4d4f', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Total Outstanding</Text>}
+                    value={custOutstandingTotal} formatter={formatCurrency} valueStyle={{ color: '#ff4d4f', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+              </Row>
+              <Table bordered
+                scroll={{ x: 'max-content' }} size="small" dataSource={(customerOutstanding || []).slice(0, 5)} rowKey="Customer_ID" pagination={false}
+                columns={[
+                  { title: 'Customer', dataIndex: 'Customer_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v || 'Walk-in'}</Text> },
+                  { title: 'Outstanding', dataIndex: 'outstanding', render: v => <Text style={{ color: '#ff4d4f', fontWeight: 600 }}>{formatCurrency(v)}</Text> },
+                ]} />
+            </Card>
+          </Col>
+        )}
+
+        {/* Supplier Outstanding */}
+        {(isEnabled('purchase') || isEnabled('old_gold')) && (supplierOutstanding || []).length > 0 && (
+          <Col xs={24} lg={12}>
+            <Card className="dash-panel-enter" title="🏭 Supplier Outstanding" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+              extra={<Button type="link" size="small" onClick={() => navigate('/karigar')}>View All →</Button>}>
+              <Row gutter={0} style={{ padding: '14px 20px 6px' }}>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>With Dues</Text>}
+                    value={(supplierOutstanding || []).length} valueStyle={{ color: '#fa8c16', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+                <Col xs={12}>
+                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Total Outstanding</Text>}
+                    value={suppOutstandingTotal} formatter={formatCurrency} valueStyle={{ color: '#fa8c16', fontSize: 16, fontWeight: 700 }} />
+                </Col>
+              </Row>
+              <Table bordered
+                scroll={{ x: 'max-content' }} size="small" dataSource={(supplierOutstanding || []).slice(0, 5)} rowKey="Vendor_ID" pagination={false}
+                columns={[
+                  { title: 'Supplier', dataIndex: 'Vendor_Name', render: v => <Text strong style={{ fontSize: 12 }}>{v || 'Walk-in'}</Text> },
+                  { title: 'Outstanding', dataIndex: 'outstanding', render: v => <Text style={{ color: '#fa8c16', fontWeight: 600 }}>{formatCurrency(v)}</Text> },
                 ]} />
             </Card>
           </Col>
@@ -418,7 +584,7 @@ export default function DashboardPage() {
   return (
     <div className="page-wrapper">
       {/* Business-type header bar */}
-      <div ref={headerRef} style={{
+      <div ref={headerRef} className="dash-header-premium" style={{
         background:    `linear-gradient(135deg, ${btCfg.color}, ${btCfg.color}cc)`,
         borderRadius:  12,
         padding:       '14px 20px',
@@ -430,7 +596,7 @@ export default function DashboardPage() {
         gap:           8,
         boxShadow:     '0 4px 12px rgba(0,0,0,.15)',
       }}>
-        <div>
+        <div style={{ position: 'relative', zIndex: 1 }}>
           <Title level={4} style={{ margin: 0, color: 'white', fontSize: 'clamp(14px, 2.5vw, 18px)' }}>
             {btCfg.label}
           </Title>
@@ -438,15 +604,27 @@ export default function DashboardPage() {
             {user?.companyName} &nbsp;·&nbsp; {dayjs().format('ddd, D MMM YYYY')}
           </Text>
         </div>
-        <Space wrap>
+        <Space wrap style={{ position: 'relative', zIndex: 1 }}>
           <Tag color="rgba(255,255,255,0.25)" style={{ color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontSize: 11 }}>
             {businessType}
           </Tag>
           <Tag color="rgba(255,255,255,0.25)" style={{ color: 'white', border: '1px solid rgba(255,255,255,0.4)', fontSize: 11 }}>
             {user?.roleName}
           </Tag>
+          <Button size="small" ghost icon={<DownloadOutlined />} onClick={() => navigate('/downloads')} style={{ borderColor: 'rgba(255,255,255,0.5)' }}>
+            Get Our Apps
+          </Button>
         </Space>
       </div>
+
+      {vipBannerEnabled && (
+        <Alert
+          type="success" showIcon
+          message="🌟 VIP Customer — Custom Feature Flag Demo"
+          description="This banner only renders for tenants with the 'vip_banner_demo' flag enabled (Super Admin → Module Management → Custom Feature Flags)."
+          style={{ marginBottom: 16, borderRadius: 8 }}
+        />
+      )}
 
       <div ref={metalRateRef}>
         <MetalRateDashboard />

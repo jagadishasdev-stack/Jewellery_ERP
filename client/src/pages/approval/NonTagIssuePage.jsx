@@ -126,15 +126,33 @@ export default function NonTagIssuePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header" ref={conceptRef}>
-        <Title level={4} style={{ margin: 0 }}><TagsOutlined style={{ color: '#B8860B', marginRight: 8 }} />Non-Tagged Approval Issue</Title>
+      <div ref={conceptRef} style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TagsOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Non-Tagged Approval Issue</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>For items without a shop barcode — entered by hand</Text>
+          </div>
+        </Space>
       </div>
 
       <ApprovalNavTabs />
 
       <Row gutter={14}>
         <Col xs={24} lg={8}>
-          <Card size="small" title="Voucher Details" style={{ borderRadius: 8, marginBottom: 14 }}>
+          <Card size="small" title="Voucher Details" className="erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14, border: '1px solid var(--ink-300, #d1d5db)' }}>
             <Space direction="vertical" style={{ width: '100%' }} size={10}>
               <div>
                 <Text style={{ fontSize: 12, color: '#888' }}>Party</Text>
@@ -169,7 +187,7 @@ export default function NonTagIssuePage() {
             </Space>
           </Card>
 
-          <Card size="small" title="Summary" style={{ borderRadius: 8 }}>
+          <Card size="small" title="Summary" className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text type="secondary">Items</Text><Text strong>{items.length}</Text>
             </div>
@@ -177,10 +195,10 @@ export default function NonTagIssuePage() {
               <Text type="secondary">Total Weight</Text><Text strong>{formatWeight(totals.weight)}</Text>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text type="secondary">Total Value</Text><Text strong style={{ color: '#B8860B' }}>{formatCurrency(totals.value)}</Text>
+              <Text type="secondary">Total Value</Text><Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(totals.value)}</Text>
             </div>
             <Button ref={submitRef} type="primary" block size="large" loading={issueMutation.isPending} disabled={items.length === 0}
-              style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={submitIssue}>
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={submitIssue}>
               Create Non-Tag Approval Issue
             </Button>
           </Card>
@@ -188,7 +206,7 @@ export default function NonTagIssuePage() {
 
         <Col xs={24} lg={16}>
           <div ref={draftRef}>
-          <Card size="small" title="Add Item (Manual Entry)" style={{ borderRadius: 8, marginBottom: 14 }}>
+          <Card size="small" title="Add Item (Manual Entry)" className="erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14, border: '1px solid var(--ink-300, #d1d5db)' }}>
             <Row gutter={10}>
               <Col xs={12} md={8}><Input placeholder="Item Type (e.g. Necklace)" value={draft.Item_Type} onChange={e => setDraft(p => ({ ...p, Item_Type: e.target.value }))} style={{ marginBottom: 8 }} /></Col>
               <Col xs={12} md={8}><Input placeholder="Design Type" value={draft.Design_Type} onChange={e => setDraft(p => ({ ...p, Design_Type: e.target.value }))} style={{ marginBottom: 8 }} /></Col>
@@ -207,15 +225,15 @@ export default function NonTagIssuePage() {
               </Col>
               <Col xs={24}><Input placeholder="Remarks" value={draft.Remarks} onChange={e => setDraft(p => ({ ...p, Remarks: e.target.value }))} style={{ marginBottom: 8 }} /></Col>
             </Row>
-            <Button block icon={<PlusOutlined />} onClick={addDraftItem} style={{ borderColor: '#B8860B', color: '#B8860B' }}>Add Item to Voucher</Button>
+            <Button block icon={<PlusOutlined />} onClick={addDraftItem} style={{ borderColor: '#3FC6E8', color: '#3FC6E8' }}>Add Item to Voucher</Button>
           </Card>
           </div>
 
           <div ref={itemsCardRef}>
-          <Card size="small" title={`Items to Issue (${items.length})`} style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card size="small" title={`Items to Issue (${items.length})`} className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }} bodyStyle={{ padding: 0 }}>
             {items.length === 0
               ? <Empty description="No items added yet" style={{ padding: '20px 0' }} />
-              : <Table scroll={{ x: 'max-content' }} columns={itemColumns} dataSource={items} rowKey="key" size="small" pagination={false} />}
+              : <Table bordered scroll={{ x: 'max-content' }} columns={itemColumns} dataSource={items} rowKey="key" size="middle" pagination={false} />}
           </Card>
           </div>
         </Col>
@@ -233,7 +251,7 @@ export default function NonTagIssuePage() {
             <Col xs={12}><Form.Item name="GST_Number" label="GST Number"><Input /></Form.Item></Col>
           </Row>
           <Form.Item name="Address" label="Address"><Input.TextArea rows={2} /></Form.Item>
-          <Button type="primary" htmlType="submit" block loading={addPartyMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={addPartyMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save Party
           </Button>
         </Form>
@@ -249,7 +267,7 @@ export default function NonTagIssuePage() {
               <Button icon={<PrinterOutlined />} onClick={() => printNonTagIssueVoucher(createdVoucher, createdVoucher.items)}>
                 Print Voucher
               </Button>
-              <Button type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }}
+              <Button type="primary" style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
                 onClick={() => { setCreatedVoucher(null); navigate('/approval'); }}>
                 Done
               </Button>

@@ -168,7 +168,7 @@ router.post('/template', authenticate, async (req, res) => {
   const {
     Document_Type, Template_Name, Template_Code, Paper_Size = 'A4',
     Components = [], GST_Config = {}, Variables = {},
-    Primary_Color = '#B8860B', Secondary_Color = '#1A1A1A',
+    Primary_Color = '#3FC6E8', Secondary_Color = '#0D2630',
     Font_Family = 'Arial', Base_Font_Size = 10,
     Custom_CSS, Custom_JS, Logo_URL, Stamp_URL, Signature_URL,
     Is_Default = false, Canvas_Width_MM, Canvas_Height_MM,
@@ -840,7 +840,7 @@ function classifyLabelBlocks(rawBlocks) {
     result.push({ id: `${type}_${Date.now()}_${i}`, type, xMm: b.xMm, yMm: b.yMm, wMm: b.wMm, hMm: b.hMm, content: { detectedText: b.text } });
   });
 
-  claim((t) => PRICE_RE.test(t), 'price', { bold: true, align: 'right', color: '#B8860B' });
+  claim((t) => PRICE_RE.test(t), 'price', { bold: true, align: 'right', color: '#3FC6E8' });
   claim((t) => ITEM_TYPE_WORDS.test(t), 'item_type', { align: 'left' });
   claim((t) => CODE_RE.test(t), 'article_no', { bold: true, align: 'left' });
 

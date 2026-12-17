@@ -44,7 +44,7 @@ function EinvoiceTab() {
     <div>
       <Space style={{ marginBottom: 12 }}>
         <InputNumber placeholder="Sale ID" value={saleId} onChange={setSaleId} />
-        <Button type="primary" onClick={generate} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Generate e-Invoice</Button>
+        <Button type="primary" onClick={generate} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Generate e-Invoice</Button>
       </Space>
       <Table
         size="small" loading={isLoading} dataSource={log || []} rowKey="Log_ID" pagination={{ pageSize: 10 }}
@@ -81,7 +81,7 @@ function RedemptionValueCard() {
       <Space>
         <InputNumber addonBefore="₹" min={0} step={0.25} value={current} onChange={setValue} style={{ width: 140 }} />
         <Text type="secondary">per point</Text>
-        <Button type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }}
+        <Button type="primary" style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
           loading={saveMutation.isPending} onClick={() => saveMutation.mutate(current)}>
           Save
         </Button>
@@ -170,7 +170,7 @@ function HuidTab() {
           <Space.Compact style={{ width: '100%', marginBottom: 12 }}>
             <Input prefix={<SearchOutlined />} placeholder="HUID Number (e.g. AZ4E2D7F)" value={lookupNumber}
               onChange={(e) => setLookupNumber(e.target.value)} onPressEnter={doLookup} />
-            <Button type="primary" loading={lookupLoading} onClick={doLookup} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Look Up</Button>
+            <Button type="primary" loading={lookupLoading} onClick={doLookup} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Look Up</Button>
           </Space.Compact>
           {lookupResult === null && <Alert type="warning" showIcon message="No HUID on record with that number for this tenant." />}
           {lookupResult && (
@@ -207,7 +207,7 @@ function HuidTab() {
             <Form.Item name="Assay_Centre" label="Assay & Hallmarking Centre"><Input /></Form.Item>
             <Form.Item name="Hallmark_Date" label="Hallmark Date"><DatePicker style={{ width: '100%' }} format="DD-MMM-YYYY" /></Form.Item>
             <Form.Item name="Certificate_URL" label="Certificate URL (optional)"><Input placeholder="Link to the BIS certificate, if scanned" /></Form.Item>
-            <Button type="primary" htmlType="submit" block loading={registerMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            <Button type="primary" htmlType="submit" block loading={registerMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
               Register HUID
             </Button>
           </Form>
@@ -227,11 +227,29 @@ export default function CompliancePage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><FileProtectOutlined style={{ color: '#B8860B' }} />Compliance: HSN, e-Invoice, Loyalty & HUID</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileProtectOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Compliance</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>HSN codes, e-Invoice log, loyalty slabs, and BIS HUID registry</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs items={[
+      <Tabs size="large" items={[
         { key: 'hsn', label: 'HSN Codes', children: <HsnTab /> },
         { key: 'einvoice', label: 'e-Invoice Log', children: <EinvoiceTab /> },
         { key: 'loyalty', label: 'Loyalty Slabs', children: <LoyaltySlabsTab /> },

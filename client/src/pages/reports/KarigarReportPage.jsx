@@ -1,13 +1,14 @@
 import React, { useState, useRef } from 'react';
 import {
   Table, Card, Typography, DatePicker, Button, Space, Tag, Row, Col,
-  Statistic, Descriptions, Modal, Divider, message, Tabs, Alert, Tooltip,
+  Descriptions, Modal, Divider, message, Tabs, Alert, Tooltip,
 } from 'antd';
 import { DownloadOutlined, PrinterOutlined, EyeOutlined, TrophyOutlined, ToolOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { karigarApi, reportsApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -117,7 +118,7 @@ export default function KarigarReportPage() {
     { title: 'In Stock', dataIndex: 'pieces_in_stock', width: 90 },
     { title: 'Sell-Through', dataIndex: 'sell_through_rate', width: 120, render: v => <Tag color={v >= 70 ? 'green' : v >= 40 ? 'orange' : 'red'}>{v}%</Tag> },
     { title: 'Avg Days to Sell', dataIndex: 'avg_days_to_sell', width: 130, render: v => v == null ? '-' : `${v}d` },
-    { title: 'Revenue', dataIndex: 'revenue', render: v => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+    { title: 'Revenue', dataIndex: 'revenue', render: v => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
     {
       title: (
         <Space size={4}>
@@ -134,12 +135,31 @@ export default function KarigarReportPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Karigar Reports</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ToolOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Karigar Reports</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Issue/Return register, and per-karigar performance & quality</Text>
+          </div>
+        </Space>
       </div>
 
       <Tabs
         defaultActiveKey="register"
+        size="large"
         items={[
           {
             key: 'register',
@@ -164,34 +184,27 @@ export default function KarigarReportPage() {
                 </div>
 
                 {/* Summary cards */}
-                <Row ref={summaryRef} gutter={[12, 12]} style={{ marginBottom: 16 }}>
+                <Row ref={summaryRef} gutter={[16, 16]} style={{ marginBottom: 16 }}>
                   {[
-                    { title: 'Total Issues', value: filtered.length, color: '#B8860B' },
+                    { title: 'Total Issues', value: filtered.length, color: '#3FC6E8' },
                     { title: 'Gold Issued (g)', value: `${totalIssued.toFixed(3)}g`, color: '#fa8c16' },
                     { title: 'Gold Returned (g)', value: `${totalReturned.toFixed(3)}g`, color: '#52c41a' },
                     { title: 'Pending with Karigar', value: `${totalPending.toFixed(3)}g`, color: totalPending > 0 ? '#ff4d4f' : '#52c41a' },
                     { title: 'Total Wages Paid', value: totalWages, formatter: formatCurrency, color: '#1890ff' },
                   ].map((s, i) => (
-                    <Col xs={12} md={6} lg={4} key={i}>
-                      <Card bodyStyle={{ padding: '12px 14px' }}
-                        style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-                        <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{s.title}</Text>}
-                          value={s.value}
-                          formatter={s.formatter ? v => s.formatter(v) : undefined}
-                          valueStyle={{ color: s.color, fontSize: 16, fontWeight: 700 }} />
-                      </Card>
-                    </Col>
+                    <KPICard key={i} title={s.title} value={s.value} formatter={s.formatter} color={s.color} span={{ xs: 12, md: 6, lg: 4 }} animDelay={i * 40} />
                   ))}
                 </Row>
 
                 <div ref={tableRef}>
-                <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }} bodyStyle={{ padding: 0 }}>
                   <Table
+                    bordered
                     columns={columns}
                     dataSource={filtered}
                     loading={isLoading}
                     rowKey="Issue_ID"
-                    size="small"
+                    size="middle"
                     pagination={{ pageSize: 20 }}
                     scroll={{ x: 1100 }}
                     rowClassName={r => r.Status === 'Issued' && r.Expected_Return_Date && dayjs(r.Expected_Return_Date).isBefore(dayjs()) ? 'ant-table-row-warning' : ''}
@@ -207,20 +220,21 @@ export default function KarigarReportPage() {
             children: (
               <>
                 <Alert
-                  type="info" showIcon style={{ marginBottom: 12, borderRadius: 8 }}
+                  type="info" showIcon style={{ marginBottom: 16, borderRadius: 10 }}
                   message="Sell-through and repair rate, from real records"
                   description="Manufactured/sold/in-stock counts come from actual stock and sales data. Repair Rate is derived from the original-sale link entered on each repair job card (Repair Orders → New Repair → Original Sale Invoice Number) — not a manual score, so it's only as complete as staff entering that invoice number at intake."
                 />
-                <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }} bodyStyle={{ padding: 0 }}
                   extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(performance || [], 'karigar_performance')}>CSV</Button>}
                   title="Per-Karigar Performance">
                   <Table
+                    bordered
                     scroll={{ x: 'max-content' }}
                     columns={perfColumns}
                     dataSource={performance || []}
                     loading={perfLoading}
                     rowKey="Karigar_ID"
-                    size="small"
+                    size="middle"
                     pagination={{ pageSize: 20 }}
                   />
                 </Card>

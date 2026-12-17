@@ -12,13 +12,14 @@
  * - Tenant-isolated templates
  * - Print / PDF / WhatsApp / Email ready
  */
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { useNavigate } from 'react-router-dom';
 import {
   Layout, Select, Button, Space, Typography, Form, Input,
   InputNumber, Switch, Tooltip, Tag, message, Modal,
   Tabs, Row, Col, Card, Divider, Alert, Badge, Upload, Steps,
-  Drawer, Radio, Spin, Progress, Popconfirm, Table,
+  Drawer, Radio, Spin, Progress, Popconfirm, Table, Grid,
 } from 'antd';
 import {
   SaveOutlined, PrinterOutlined, PlusOutlined, DeleteOutlined,
@@ -38,13 +39,14 @@ import EmptyState from '../../components/states/EmptyState';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
+const { useBreakpoint } = Grid;
 const { Sider, Content } = Layout;
 const { Dragger } = Upload;
 
 // ── Invoice type categories ───────────────────────────────────────────────────
 const INVOICE_CATEGORIES = [
   {
-    group: 'Sales', color: '#B8860B', icon: '🛒',
+    group: 'Sales', color: '#3FC6E8', icon: '🛒',
     types: [
       { key: 'SALES_BILL',     label: 'Sales Bill' },
       { key: 'SALES_RETURN',   label: 'Sales Return' },
@@ -203,7 +205,7 @@ const mkGridCell = (text = '') => ({ text, colspan: 1, rowspan: 1, merged: false
 
 const buildDefaultGrid = () => {
   const numCols = 4;
-  const header = ['Item', 'Qty', 'Rate', 'Amount'].map(t => ({ ...mkGridCell(t), bold: true, align: 'center', bg: '#B8860B', color: '#ffffff' }));
+  const header = ['Item', 'Qty', 'Rate', 'Amount'].map(t => ({ ...mkGridCell(t), bold: true, align: 'center', bg: '#3FC6E8', color: '#ffffff' }));
   const blankRow = () => Array.from({ length: numCols }, () => mkGridCell());
   return {
     numCols, showBorders: true, fontSize: 10,
@@ -317,7 +319,7 @@ function ExcelGridEditorModal({ open, content, onChange, onClose }) {
 
   return (
     <Modal title="📊 Edit Excel-Style Grid" open={open} onCancel={onClose} width={800} destroyOnClose
-      footer={<Button type="primary" onClick={onClose} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Done</Button>}>
+      footer={<Button type="primary" onClick={onClose} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Done</Button>}>
       <Space wrap size={6} style={{ marginBottom: 10 }}>
         <Button size="small" onClick={() => apply(gridAddRow)}>+ Row</Button>
         <Button size="small" disabled={!active} onClick={() => apply(gc => gridDeleteRow(gc, active.r))}>− Row</Button>
@@ -370,7 +372,7 @@ function ExcelGridEditorModal({ open, content, onChange, onClose }) {
                       style={{
                         border: content.showBorders !== false ? '1px solid #ccc' : '1px dashed #eee',
                         background: cell.bg || '#fff',
-                        boxShadow: isActive ? 'inset 0 0 0 2px #B8860B' : 'none',
+                        boxShadow: isActive ? 'inset 0 0 0 2px #3FC6E8' : 'none',
                         padding: 0, minWidth: 64,
                       }}>
                       <input
@@ -411,9 +413,9 @@ const ERP_VARIABLES = [
 
 // ── Ready-made templates library ──────────────────────────────────────────────
 const TEMPLATE_LIBRARY = [
-  { id: 'classic',    name: 'Classic Jewellery',    desc: 'Traditional A4 with gold header and footer',  preview: '#B8860B', popular: true },
+  { id: 'classic',    name: 'Classic Jewellery',    desc: 'Traditional A4 with gold header and footer',  preview: '#3FC6E8', popular: true },
   { id: 'modern',     name: 'Modern Minimal',        desc: 'Clean layout with sidebar customer section',  preview: '#1890ff', popular: true },
-  { id: 'premium',    name: 'Premium Gold',           desc: 'Luxury design with gold accents and stamp',   preview: '#FFD700', popular: false },
+  { id: 'premium',    name: 'Premium Gold',           desc: 'Luxury design with gold accents and stamp',   preview: '#8CDDF1', popular: false },
   { id: 'wholesale',  name: 'Wholesale Dealer',       desc: 'Bulk format with dealer terms and GST split', preview: '#52c41a', popular: false },
   { id: 'gst_std',    name: 'GST Standard',           desc: 'Government-compliant Tax Invoice format',     preview: '#13c2c2', popular: true },
   { id: 'thermal',    name: 'Thermal POS 80mm',       desc: 'Compact thermal receipt format',              preview: '#555',    popular: false },
@@ -438,16 +440,200 @@ const defaultContent = (type) => {
     bank_details:  { show_account: true, show_ifsc: true, show_upi: true },
     terms:         { text: '1. Goods once sold will not be taken back.\n2. Subject to local jurisdiction.\n3. E.&O.E.' },
     signature:     { label: 'Authorised Signatory', show_stamp: true },
-    stamp:         { text: 'RECEIVED', color: '#B8860B' },
+    stamp:         { text: 'RECEIVED', color: '#3FC6E8' },
     qr_code:       { data: '{{invoice_no}}', size: 80 },
     barcode:       { data: '{{invoice_no}}', height: 40 },
     text:          { text: 'Double-click to edit', fontSize: 12, bold: false, align: 'left', color: '#333' },
-    line:          { color: '#B8860B', thickness: 1, style: 'solid' },
+    line:          { color: '#3FC6E8', thickness: 1, style: 'solid' },
     image:         { url: '', width: 100, height: 60 },
-    rectangle:     { fillColor: 'transparent', borderColor: '#B8860B', borderWidth: 1, borderRadius: 0 },
+    rectangle:     { fillColor: 'transparent', borderColor: '#3FC6E8', borderWidth: 1, borderRadius: 0 },
   };
   return map[type] || { text: type };
 };
+
+// ── Shared block content renderer — the ONE place that knows what every
+// block type actually looks like. Used by the design canvas itself, the
+// Live Preview panel, AND the editor's own Print button — previously each
+// of those three had its own copy (the canvas showed a bare icon+label
+// placeholder with no real content at all, and Print dumped literal block
+// TYPE NAMES like "items_table" as the page's actual text), so what you
+// saw while dragging never matched what the preview showed, and Print
+// matched neither. One function now, so all three are always consistent.
+//
+// `scale` converts the block's stored A4-at-96dpi px into whatever this
+// caller is rendering at (1 for the canvas, which scales the whole page
+// via a CSS transform already; a fraction for the Live Preview thumbnail).
+//
+// Every block type has its own sensible BASE font size for its most
+// prominent text. The universal "Font Size" property (content.fontSizeRatio,
+// shown in Properties as a 50%-200% control) is a RATIO against that base,
+// not a literal point size — set it bigger and every piece of text in that
+// block scales up TOGETHER, so a table's header stays visually bigger than
+// its body instead of everything flattening to one size. The "text" block
+// is the one exception: its own existing content.fontSize control has
+// always been a literal point size, so that semantics is preserved exactly
+// as before (and is deliberately a different field — fontSize, not
+// fontSizeRatio — so the two never collide).
+function renderBlockContent(b, { scale, sampleShop, sampleCustomer, typeLabel, logoUrl, relative = false }) {
+  // `relative`: used inside CanvasBlock, which already owns an absolutely-
+  // positioned wrapper (for drag handling) — this just fills it, rather
+  // than applying a SECOND, conflicting absolute position/size.
+  const style = relative
+    ? { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', boxSizing: 'border-box' }
+    : { position: 'absolute', left: b.x * scale, top: b.y * scale, width: b.w * scale, height: b.h * scale, overflow: 'hidden', boxSizing: 'border-box' };
+  // Bold is additive-only: ON forces every line in the block bold; OFF/unset
+  // leaves each line's own default (e.g. a table header staying bold on its
+  // own, "NET PAYABLE" staying bold, regular rows staying regular).
+  const fw = (defaultBold) => (b.content?.bold ? 700 : (defaultBold ? 700 : 400));
+  const ratio = (base) => base * (b.content?.fontSizeRatio ?? 1) * scale;
+
+  switch (b.type) {
+    case 'logo':
+      return <div key={b.id} style={style}>{(b.content?.url || logoUrl) ? <img src={b.content?.url || logoUrl} alt="logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : <div style={{ width: '100%', height: '100%', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 * scale, color: '#aaa' }}>LOGO</div>}</div>;
+    case 'shop_header': {
+      const r = ratio(14);
+      return <div key={b.id} style={{ ...style, textAlign: 'center', fontSize: r }}>
+        <div style={{ fontWeight: fw(true) }}>{sampleShop.name}</div>
+        <div style={{ fontSize: r * 0.72, color: '#666' }}>{sampleShop.address}</div>
+        <div style={{ fontSize: r * 0.72, color: '#666' }}>GST: {sampleShop.gst} | Ph: {sampleShop.phone}</div>
+      </div>;
+    }
+    case 'invoice_meta': {
+      const r = ratio(11);
+      return <div key={b.id} style={{ ...style, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: r }}>
+        <div><div style={{ fontWeight: fw(true) }}>Invoice No: INV-SAMPLE-001</div><div>Date: {new Date().toLocaleDateString('en-IN')}</div></div>
+        <div style={{ textAlign: 'right' }}><div>Type: {typeLabel || 'Sales Bill'}</div></div>
+      </div>;
+    }
+    case 'customer': {
+      const r = ratio(11);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <div style={{ fontWeight: fw(true) }}>Bill To:</div>
+        <div>{sampleCustomer.name}</div><div>{sampleCustomer.mobile}</div><div>{sampleCustomer.address}</div>
+      </div>;
+    }
+    case 'items_table': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, borderTop: `${Math.max(1, scale)}px solid #3FC6E8`, fontSize: r }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead style={{ background: '#3FC6E8', color: '#fff' }}>
+            <tr>{['#', 'Item', 'Purity', 'Gross Wt', 'Net Wt', 'Rate', 'Making', 'Amount'].map(h => <th key={h} style={{ padding: '2px 4px', textAlign: 'left', fontWeight: fw(true) }}>{h}</th>)}</tr>
+          </thead>
+          <tbody><tr>{['1', 'Gold Necklace 22K', '22K', '25.5g', '24.8g', '₹6,250', '₹6,200', '₹1,70,826'].map((c, i) => <td key={i} style={{ padding: '2px 4px' }}>{c}</td>)}</tr></tbody>
+        </table>
+      </div>;
+    }
+    case 'totals': {
+      const r = ratio(11);
+      return <div key={b.id} style={{ ...style, borderTop: `${Math.max(1, scale)}px solid #3FC6E8`, fontSize: r }}>
+        {[['Subtotal', '₹1,65,850', false], ['GST (3%)', '₹4,976', false], ['NET PAYABLE', '₹1,70,827', true]].map(([l, v, em]) => (
+          <div key={l} style={{ display: 'flex', justifyContent: 'space-between', fontWeight: fw(em), marginBottom: 2 }}>
+            <span>{l}</span><span style={{ color: em ? '#3FC6E8' : 'inherit' }}>{v}</span>
+          </div>
+        ))}
+      </div>;
+    }
+    case 'gst_block': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <div style={{ fontWeight: fw(true), marginBottom: 2 }}>GST Breakdown</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>CGST 1.5%</span><span>₹2,488</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SGST 1.5%</span><span>₹2,488</span></div>
+      </div>;
+    }
+    case 'payment': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <div style={{ fontWeight: fw(true), marginBottom: 2 }}>Payment Details</div>
+        <div>Mode: Cash | Ref: —</div><div>Balance: ₹0.00</div>
+      </div>;
+    }
+    case 'old_gold': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <div style={{ fontWeight: fw(true), marginBottom: 2 }}>Old Gold Exchange</div>
+        <div>Weight: 4.200g | Purity: 91.67%</div><div>Value: ₹24,150</div>
+      </div>;
+    }
+    case 'scheme_block': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <div style={{ fontWeight: fw(true), marginBottom: 2 }}>Scheme Details</div>
+        <div>MGP-A170 | Balance: ₹14,000 | Maturity: 11/11</div>
+      </div>;
+    }
+    case 'karigar_table': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr>{['Item', 'Issued Wt', 'Return Wt', 'Wastage', 'Wages'].map(h => <th key={h} style={{ padding: '2px 4px', textAlign: 'left', fontWeight: fw(true), borderBottom: '1px solid #ccc' }}>{h}</th>)}</tr></thead>
+          <tbody><tr>{['Necklace', '100.0g', '97.2g', '2.8g', '₹19,440'].map((c, i) => <td key={i} style={{ padding: '2px 4px' }}>{c}</td>)}</tr></tbody>
+        </table>
+      </div>;
+    }
+    case 'line':
+      return <div key={b.id} style={relative
+        ? { width: '100%', height: Math.max(1, (b.content?.thickness || 1) * scale), background: b.content?.color || '#3FC6E8' }
+        : { position: 'absolute', left: b.x * scale, top: b.y * scale, width: b.w * scale, height: Math.max(1, (b.content?.thickness || 1) * scale), background: b.content?.color || '#3FC6E8' }} />;
+    case 'signature': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, borderTop: '1px solid #333', paddingTop: 4, fontSize: r, textAlign: 'center' }}>{b.content?.label || 'Authorised Signatory'}</div>;
+    }
+    case 'terms': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r, color: '#888' }}>
+        <div style={{ fontWeight: fw(true) }}>Terms & Conditions:</div>
+        <div style={{ whiteSpace: 'pre-line' }}>{b.content?.text || '1. Goods once sold cannot be returned.\n2. E.& O.E.'}</div>
+      </div>;
+    }
+    case 'bank_details': {
+      const r = ratio(10);
+      return <div key={b.id} style={{ ...style, fontSize: r }}>
+        <div style={{ fontWeight: fw(true) }}>Bank Details:</div>
+        <div>HDFC Bank | A/C: 123456789 | IFSC: HDFC0001</div>
+      </div>;
+    }
+    case 'stamp': {
+      const r = ratio(14);
+      return <div key={b.id} style={{ ...style, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: r, fontWeight: fw(true), color: b.content?.color || '#3FC6E8', border: `${Math.max(1, 2 * scale)}px solid currentColor`, borderRadius: '50%' }}>{b.content?.text || 'STAMP'}</div>;
+    }
+    case 'qr_code':
+      return <div key={b.id} style={{ ...style, border: '1px solid #d9d9d9', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f9f9f9', fontSize: 10 * scale }}>QR Code</div>;
+    case 'barcode':
+      return <div key={b.id} style={{ ...style, border: '1px solid #d9d9d9', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(90deg,#333 0,#333 2px,#fff 2px,#fff 4px)', fontSize: 9 * scale, color: '#333' }}><span style={{ background: '#fff', padding: '0 4px' }}>Barcode</span></div>;
+    case 'text':
+      return <div key={b.id} style={{ ...style, fontSize: (b.content?.fontSize || 12) * scale, fontWeight: b.content?.bold ? 700 : 400, textAlign: b.content?.align || 'left', color: b.content?.color || '#333', whiteSpace: 'pre-line' }}>{b.content?.text || 'Text'}</div>;
+    case 'rectangle':
+      return <div key={b.id} style={{ ...style, border: `${(b.content?.borderWidth || 1) * scale}px solid ${b.content?.borderColor || '#3FC6E8'}`, background: b.content?.fillColor || 'transparent', borderRadius: b.content?.borderRadius || 0 }} />;
+    case 'excel_grid': {
+      const gc = b.content || {};
+      return (
+        <div key={b.id} style={{ ...style, overflow: 'auto' }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: (gc.fontSize || 10) * scale }}>
+            <tbody>
+              {(gc.rows || []).map((row, ri) => (
+                <tr key={ri}>
+                  {row.cells.map((cell, ci) => cell.merged ? null : (
+                    <td key={ci} colSpan={cell.colspan} rowSpan={cell.rowspan}
+                      style={{
+                        border: gc.showBorders !== false ? '1px solid #ccc' : 'none', padding: 2 * scale,
+                        background: cell.bg || 'transparent', fontWeight: cell.bold ? 700 : 400,
+                        textAlign: cell.align || 'left', color: cell.color || '#333',
+                      }}>
+                      {cell.text}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    default:
+      return <div key={b.id} style={{ ...style, background: '#f9f9f9', border: '1px dashed #d9d9d9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 * scale, color: '#aaa' }}>{b.type}</div>;
+  }
+}
 
 // ── Build initial layout for a given paper size ──────────────────────────────
 const buildDefaultLayout = (paperKey = 'A4') => {
@@ -468,7 +654,7 @@ const buildDefaultLayout = (paperKey = 'A4') => {
 };
 
 // ── Canvas component renderer (mini preview blocks) ──────────────────────────
-function CanvasBlock({ block, selected, onSelect, onMove, paperW }) {
+function CanvasBlock({ block, selected, onSelect, onMove, paperW, logoUrl, sampleShop, sampleCustomer, typeLabel }) {
   const ref = useRef(null);
 
   const handleMouseDown = (e) => {
@@ -482,17 +668,6 @@ function CanvasBlock({ block, selected, onSelect, onMove, paperW }) {
     window.addEventListener('mouseup', onUp);
   };
 
-  const label = {
-    logo: '🖼️ Logo', shop_header: '🏷️ Shop Header', invoice_meta: '📋 Invoice No/Date',
-    customer: '👤 Customer', items_table: '📊 Items Table', gold_rate: '💛 Gold Rate',
-    totals: '💰 Totals', gst_block: '🧾 GST', payment: '💳 Payment',
-    old_gold: '🥇 Old Gold', scheme_block: '🪙 Scheme', karigar_table: '⚒️ Karigar',
-    bank_details: '🏦 Bank', terms: '📃 Terms', signature: '✍️ Signature', excel_grid: '📊 Excel Grid',
-    stamp: '🔵 Stamp', qr_code: '🔲 QR', barcode: '📦 Barcode',
-    text: block.content?.text?.substring(0, 20) || '📄 Text',
-    line: '─────────', image: '🖼️ Image', rectangle: '▭',
-  }[block.type] || block.type;
-
   return (
     <div ref={ref}
       onMouseDown={handleMouseDown}
@@ -500,19 +675,20 @@ function CanvasBlock({ block, selected, onSelect, onMove, paperW }) {
         position: 'absolute',
         left: block.x, top: block.y,
         width: block.w, height: block.h,
-        border: selected ? '2px solid #B8860B' : '1px dashed #d9d9d9',
-        background: block.type === 'line' ? 'transparent' : (selected ? '#FFF8E1' : 'rgba(255,255,255,0.7)'),
+        border: selected ? '2px solid #3FC6E8' : '1px dashed transparent',
+        background: block.type === 'line' ? 'transparent' : (selected ? '#FFF8E1' : 'transparent'),
         cursor: 'move', borderRadius: 2,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 11, color: '#555', userSelect: 'none', overflow: 'hidden',
-        boxSizing: 'border-box',
-      }}>
-      {block.type === 'line'
-        ? <div style={{ width: '100%', height: block.content?.thickness || 1, background: block.content?.color || '#B8860B' }} />
-        : <Text style={{ fontSize: 11, textAlign: 'center', padding: '0 4px' }}>{label}</Text>
-      }
+        userSelect: 'none', overflow: 'hidden', boxSizing: 'border-box',
+      }}
+      onMouseEnter={(e) => { if (!selected && block.type !== 'line') e.currentTarget.style.border = '1px dashed #d9d9d9'; }}
+      onMouseLeave={(e) => { if (!selected && block.type !== 'line') e.currentTarget.style.border = '1px dashed transparent'; }}
+    >
+      {/* Real content — the same renderer Live Preview and Print use, so
+          what you see while dragging IS what prints, not a generic
+          icon+label placeholder. */}
+      {renderBlockContent(block, { scale: 1, relative: true, sampleShop, sampleCustomer, typeLabel, logoUrl })}
       {selected && (
-        <div style={{ position: 'absolute', top: -8, right: -8, width: 16, height: 16, background: '#B8860B', borderRadius: '50%', cursor: 'pointer' }} />
+        <div style={{ position: 'absolute', top: -8, right: -8, width: 16, height: 16, background: '#3FC6E8', borderRadius: '50%', cursor: 'pointer' }} />
       )}
     </div>
   );
@@ -770,6 +946,24 @@ export default function InvoiceStudio() {
   const [showPreview, setShowPreview] = useState(false);
   const [logoUrl, setLogoUrl] = useState('');
 
+  // ── Responsive design workspace ─────────────────────────────────────────
+  // This editor is a pixel-precise drag-and-drop canvas (same category as
+  // Figma/Canva's own design surface) — below "desktop" width there's
+  // nowhere honest to put 4 fixed-width panels side by side without one of
+  // them being crushed unreadable. Below xl, Components and Properties
+  // become slide-over Drawers instead of permanent columns, so the canvas
+  // — the one thing that actually matters while dragging — always gets
+  // real space, on a laptop or a tablet alike.
+  const screens = useBreakpoint();
+  const isNarrow = !screens.xl;
+  const [paletteDrawerOpen, setPaletteDrawerOpen] = useState(false);
+  const [propsDrawerOpen, setPropsDrawerOpen] = useState(false);
+  // Selecting a block on a narrow screen should surface its properties
+  // immediately — there's no permanent Properties column to glance at.
+  useEffect(() => {
+    if (isNarrow && selected) setPropsDrawerOpen(true);
+  }, [selected, isNarrow]);
+
   const handleLogoUpload = async (file) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -799,71 +993,11 @@ export default function InvoiceStudio() {
     const previewScale = Math.min(1, 340 / paper.w);
     const sampleShop = { name: user?.companyName || 'Sample Jewellery', address: 'MG Road, Bangalore — 560001', gst: '29AABCX1234D1Z1', phone: '9876543210' };
     const sampleCustomer = { name: 'Priya Sharma', mobile: '9876543210', address: '123 Park Street' };
-
-    const renderBlock = (b) => {
-      const style = { position: 'absolute', left: b.x * previewScale, top: b.y * previewScale, width: b.w * previewScale, height: b.h * previewScale, overflow: 'hidden', fontSize: 7 };
-      switch (b.type) {
-        case 'logo':
-          return <div key={b.id} style={style}>{(b.content?.url || pLogoUrl) ? <img src={b.content?.url || pLogoUrl} alt="logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : <div style={{ width: '100%', height: '100%', background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 7, color: '#aaa' }}>LOGO</div>}</div>;
-        case 'shop_header':
-          return <div key={b.id} style={{ ...style, textAlign: 'center' }}><div style={{ fontWeight: 700, fontSize: 8 }}>{sampleShop.name}</div><div style={{ fontSize: 6, color: '#666' }}>{sampleShop.address}</div><div style={{ fontSize: 6, color: '#666' }}>GST: {sampleShop.gst} | Ph: {sampleShop.phone}</div></div>;
-        case 'invoice_meta':
-          return <div key={b.id} style={{ ...style, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}><div><div style={{ fontWeight: 700 }}>Invoice No: INV-SAMPLE-001</div><div>Date: {new Date().toLocaleDateString('en-IN')}</div></div><div style={{ textAlign: 'right' }}><div>Type: {TYPE_LABEL[selectedType] || 'Sales Bill'}</div></div></div>;
-        case 'customer':
-          return <div key={b.id} style={style}><div style={{ fontWeight: 700, fontSize: 7 }}>Bill To:</div><div>{sampleCustomer.name}</div><div>{sampleCustomer.mobile}</div><div>{sampleCustomer.address}</div></div>;
-        case 'items_table':
-          return <div key={b.id} style={{ ...style, borderTop: '1px solid #B8860B' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 6 }}><thead style={{ background: '#B8860B', color: '#fff' }}><tr>{['#','Item','Purity','Gross Wt','Net Wt','Rate','Making','Amount'].map(h=><th key={h} style={{ padding: '1px 2px', textAlign: 'left' }}>{h}</th>)}</tr></thead><tbody><tr><td>1</td><td>Gold Necklace 22K</td><td>22K</td><td>25.5g</td><td>24.8g</td><td>₹6,250</td><td>₹6,200</td><td>₹1,70,826</td></tr></tbody></table></div>;
-        case 'totals':
-          return <div key={b.id} style={{ ...style, borderTop: '1px solid #B8860B', fontSize: 7 }}>{[['Subtotal','₹1,65,850'],['GST (3%)','₹4,976'],['NET PAYABLE','₹1,70,827']].map(([l,v])=><div key={l} style={{ display:'flex', justifyContent:'space-between', fontWeight: l==='NET PAYABLE'?700:400, marginBottom:1 }}><span>{l}</span><span style={{ color: l==='NET PAYABLE'?'#B8860B':'inherit' }}>{v}</span></div>)}</div>;
-        case 'gst_block':
-          return <div key={b.id} style={style}><div style={{ fontWeight: 700, marginBottom: 1 }}>GST Breakdown</div><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>CGST 1.5%</span><span>₹2,488</span></div><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>SGST 1.5%</span><span>₹2,488</span></div></div>;
-        case 'line':
-          return <div key={b.id} style={{ position: 'absolute', left: b.x * previewScale, top: b.y * previewScale, width: b.w * previewScale, height: Math.max(1, (b.content?.thickness || 1) * previewScale), background: b.content?.color || '#B8860B' }} />;
-        case 'signature':
-          return <div key={b.id} style={{ ...style, borderTop: '1px solid #333', paddingTop: 2 }}><div style={{ fontSize: 6, textAlign: 'center' }}>Authorised Signatory</div></div>;
-        case 'terms':
-          return <div key={b.id} style={{ ...style, fontSize: 6, color: '#888' }}><div style={{ fontWeight: 600 }}>Terms & Conditions:</div><div>1. Goods once sold cannot be returned.</div><div>2. E.&amp; O.E.</div></div>;
-        case 'bank_details':
-          return <div key={b.id} style={{ ...style, fontSize: 6 }}><div style={{ fontWeight: 700 }}>Bank Details:</div><div>HDFC Bank | A/C: 123456789 | IFSC: HDFC0001</div></div>;
-        case 'qr_code':
-          return <div key={b.id} style={{ ...style, border: '1px solid #d9d9d9', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f9f9f9', fontSize: 6 }}>QR Code</div>;
-        case 'text':
-          return <div key={b.id} style={{ ...style, fontSize: (b.content?.fontSize || 12) * previewScale, fontWeight: b.content?.bold ? 700 : 400, textAlign: b.content?.align || 'left', color: b.content?.color || '#333' }}>{b.content?.text || 'Text'}</div>;
-        case 'rectangle':
-          return <div key={b.id} style={{ ...style, border: `${(b.content?.borderWidth||1)*previewScale}px solid ${b.content?.borderColor||'#B8860B'}`, background: b.content?.fillColor || 'transparent', borderRadius: b.content?.borderRadius || 0 }} />;
-        case 'excel_grid': {
-          const gc = b.content || {};
-          return (
-            <div key={b.id} style={{ ...style, overflow: 'auto' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: (gc.fontSize || 10) * previewScale }}>
-                <tbody>
-                  {(gc.rows || []).map((row, ri) => (
-                    <tr key={ri}>
-                      {row.cells.map((cell, ci) => cell.merged ? null : (
-                        <td key={ci} colSpan={cell.colspan} rowSpan={cell.rowspan}
-                          style={{
-                            border: gc.showBorders !== false ? '1px solid #ccc' : 'none', padding: 2 * previewScale,
-                            background: cell.bg || 'transparent', fontWeight: cell.bold ? 700 : 400,
-                            textAlign: cell.align || 'left', color: cell.color || '#333',
-                          }}>
-                          {cell.text}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        }
-        default:
-          return <div key={b.id} style={{ ...style, background: '#f9f9f9', border: '1px dashed #d9d9d9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 6, color: '#aaa' }}>{b.type}</div>;
-      }
-    };
+    const typeLabel = TYPE_LABEL[selectedType] || 'Sales Bill';
 
     return (
       <div style={{ width: paper.w * previewScale, height: paper.h * previewScale, background: '#fff', position: 'relative', boxShadow: '0 2px 12px rgba(0,0,0,0.15)', margin: '0 auto', overflow: 'hidden' }}>
-        {previewBlocks.map(b => renderBlock(b))}
+        {previewBlocks.map(b => renderBlockContent(b, { scale: previewScale, sampleShop, sampleCustomer, typeLabel, logoUrl: pLogoUrl }))}
       </div>
     );
   };
@@ -880,21 +1014,32 @@ export default function InvoiceStudio() {
 
     return (
       <div className="page-wrapper">
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="icon-badge" style={{ width: 42, height: 42, fontSize: 19, color: 'var(--gold)', background: 'var(--gold-pale)' }}>💎</div>
+        <div style={{
+          background: 'linear-gradient(135deg, var(--gold), var(--gold-light))',
+          borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          flexWrap: 'wrap', gap: 16,
+          boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+        }}>
+          <Space size={14} align="center">
+            <div style={{
+              width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+              background: 'rgba(255,255,255,0.22)', display: 'flex',
+              alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+            }}>💎</div>
             <div>
-              <div className="h2">Invoice Studio</div>
-              <Text className="caption">Design, manage and deploy invoice templates — no coding required</Text>
+              <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Invoice Studio</Title>
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Design, manage and deploy invoice templates — no coding required</Text>
             </div>
-          </div>
+          </Space>
           <Space>
-            <Button icon={<QuestionCircleOutlined />} style={{ borderRadius: 'var(--radius-sm)' }}
+            <Button icon={<QuestionCircleOutlined />} size="large"
+              style={{ background: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.4)', color: '#fff' }}
               onClick={() => navigate('/help')}>
               How does this work?
             </Button>
-            <Button type="primary" icon={<PlusOutlined />}
-              style={{ background: 'var(--gold)', borderColor: 'var(--gold)', fontWeight: 700, borderRadius: 'var(--radius-sm)' }}
+            <Button type="primary" size="large" icon={<PlusOutlined />}
+              style={{ background: 'rgba(255,255,255,0.95)', border: 'none', color: 'var(--gold)', fontWeight: 700 }}
               onClick={() => setScreen('type-select')}
               disabled={isSuperAdmin && !managedTenantId}>
               Create New Template
@@ -934,9 +1079,9 @@ export default function InvoiceStudio() {
             boxShadow: 'var(--shadow-md)',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <div className="icon-badge" style={{ width: 30, height: 30, fontSize: 14, color: '#FFD700', background: 'rgba(255,215,0,0.15)' }}>🏢</div>
+              <div className="icon-badge" style={{ width: 30, height: 30, fontSize: 14, color: '#8CDDF1', background: 'rgba(255,215,0,0.15)' }}>🏢</div>
               <Text strong style={{ fontSize: 'var(--fs-h4)', color: '#fff' }}>Platform Billing — JewelNexus → Tenant</Text>
-              <Tag style={{ background: 'rgba(255,215,0,0.15)', color: '#FFD700', border: 'none', fontSize: 10, borderRadius: 4 }}>Super Admin Only</Tag>
+              <Tag style={{ background: 'rgba(255,215,0,0.15)', color: '#8CDDF1', border: 'none', fontSize: 10, borderRadius: 4 }}>Super Admin Only</Tag>
             </div>
             <Text style={{ fontSize: 'var(--fs-caption)', color: 'rgba(255,255,255,0.6)', display: 'block', marginBottom: 12 }}>
               The GST invoice YOU send a tenant for their software/subscription — isolated from every tenant-facing template above, never mixed with what a tenant designs for their own customers.
@@ -946,14 +1091,14 @@ export default function InvoiceStudio() {
                 <Tag key={t.Template_ID}
                   style={{
                     cursor: 'pointer', padding: '5px 12px', fontSize: 11, borderRadius: 6, border: 'none',
-                    background: t.Is_Default ? '#FFD700' : 'rgba(255,255,255,0.1)',
-                    color: t.Is_Default ? '#1A1A1A' : '#fff', fontWeight: t.Is_Default ? 700 : 400,
+                    background: t.Is_Default ? '#8CDDF1' : 'rgba(255,255,255,0.1)',
+                    color: t.Is_Default ? '#0D2630' : '#fff', fontWeight: t.Is_Default ? 700 : 400,
                   }}
                   onClick={() => openExistingTemplate(t)}>
                   {t.Template_Name}{t.Is_Default ? ' ★ Default' : ''}
                 </Tag>
               ))}
-              <Button size="small" style={{ borderColor: '#FFD700', color: '#FFD700', background: 'transparent', borderRadius: 6 }}
+              <Button size="small" style={{ borderColor: '#8CDDF1', color: '#8CDDF1', background: 'transparent', borderRadius: 6 }}
                 onClick={() => { setSelectedType('PLATFORM_SAAS_INVOICE'); setScreen('method-select'); }}>
                 + {platformTemplates?.length ? 'New Design' : 'Design Platform Invoice'}
               </Button>
@@ -1003,7 +1148,7 @@ export default function InvoiceStudio() {
                       }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                         <Text strong style={{ fontSize: 'var(--fs-body)', color: 'var(--ink-900)' }}>{tmpl.Template_Name}</Text>
-                        {tmpl.Is_Default && <Tag color="gold" style={{ fontSize: 9, borderRadius: 4, flexShrink: 0, marginLeft: 6 }}>★ Default</Tag>}
+                        {tmpl.Is_Default && <Tag color="purple" style={{ fontSize: 9, borderRadius: 4, flexShrink: 0, marginLeft: 6 }}>★ Default</Tag>}
                       </div>
                       <Space size={4} style={{ marginBottom: 12 }}>
                         <Tag style={{ fontSize: 10, borderRadius: 4 }}>{tmpl.Paper_Size || 'A4'}</Tag>
@@ -1037,11 +1182,9 @@ export default function InvoiceStudio() {
   if (screen === 'type-select') {
     return (
       <div className="page-wrapper">
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('home')} style={{ marginRight: 4 }}>Back</Button>
-            <div className="h2">Select Invoice Type</div>
-          </div>
+        <div className="erp-card-elevated" style={{ display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-md)', padding: '14px 20px', marginBottom: 18 }}>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('home')} style={{ marginRight: 4 }}>Back</Button>
+          <div className="h2">Select Invoice Type</div>
         </div>
         <Alert message="Select the type of document you want to design. Each type has its own field set and default layout." type="info" showIcon style={{ marginBottom: 18, borderRadius: 'var(--radius-sm)' }} />
         {INVOICE_CATEGORIES.filter(cat => !cat.superAdminOnly || isSuperAdmin).map(cat => (
@@ -1075,7 +1218,7 @@ export default function InvoiceStudio() {
   if (screen === 'method-select') {
     const methods = [
       { key: 'blank',    icon: '📄', title: 'Start from Blank',         desc: 'Start with a default layout and customize everything', color: '#888', time: '10–20 min' },
-      { key: 'library',  icon: '⭐', title: 'Ready-Made Template',       desc: 'Choose from pre-built jewellery invoice designs',        color: '#B8860B', time: '2–5 min', popular: true },
+      { key: 'library',  icon: '⭐', title: 'Ready-Made Template',       desc: 'Choose from pre-built jewellery invoice designs',        color: '#3FC6E8', time: '2–5 min', popular: true },
       { key: 'img',      icon: '🖼️', title: 'Upload Invoice Image',      desc: 'Upload JPG/PNG of your existing invoice',               color: '#1890ff', time: '5–10 min' },
       { key: 'pdf',      icon: '📄', title: 'Upload Invoice PDF',        desc: 'Upload a PDF of your existing invoice format',          color: '#52c41a', time: '5–10 min' },
       { key: 'ai',       icon: '🤖', title: 'AI Generate from Image',    desc: 'Let AI analyze your invoice and auto-build the template', color: '#722ed1', time: '2–5 min', popular: true, badge: 'AI' },
@@ -1083,11 +1226,9 @@ export default function InvoiceStudio() {
 
     return (
       <div className="page-wrapper">
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('type-select')} style={{ marginRight: 4 }}>Back</Button>
-            <div className="h2">Create {TYPE_LABEL[selectedType]} Template</div>
-          </div>
+        <div className="erp-card-elevated" style={{ display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-md)', padding: '14px 20px', marginBottom: 18 }}>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('type-select')} style={{ marginRight: 4 }}>Back</Button>
+          <div className="h2">Create {TYPE_LABEL[selectedType]} Template</div>
         </div>
 
         {/* Paper size selection */}
@@ -1120,7 +1261,7 @@ export default function InvoiceStudio() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                   <div className="icon-badge" style={{ width: 46, height: 46, fontSize: 22, color: m.color, background: `${m.color}1A` }}>{m.icon}</div>
                   <Space size={4}>
-                    {m.popular && <Tag color="gold" style={{ fontSize: 9, borderRadius: 4 }}>Popular</Tag>}
+                    {m.popular && <Tag color="purple" style={{ fontSize: 9, borderRadius: 4 }}>Popular</Tag>}
                     {m.badge && <Tag color="purple" style={{ fontSize: 9, borderRadius: 4 }}>{m.badge}</Tag>}
                   </Space>
                 </div>
@@ -1141,11 +1282,9 @@ export default function InvoiceStudio() {
   if (screen === 'library') {
     return (
       <div className="page-wrapper">
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('method-select')} style={{ marginRight: 4 }}>Back</Button>
-            <div className="h2">Template Library</div>
-          </div>
+        <div className="erp-card-elevated" style={{ display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-md)', padding: '14px 20px', marginBottom: 18 }}>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('method-select')} style={{ marginRight: 4 }}>Back</Button>
+          <div className="h2">Template Library</div>
         </div>
         <Alert message="Choose a ready-made template. You can fully customize it after selecting." type="info" showIcon style={{ marginBottom: 18, borderRadius: 'var(--radius-sm)' }} />
         <Row gutter={[16, 16]}>
@@ -1162,7 +1301,7 @@ export default function InvoiceStudio() {
                 <div style={{ padding: '14px 16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     <Text strong style={{ fontSize: 'var(--fs-body)', color: 'var(--ink-900)' }}>{lib.name}</Text>
-                    {lib.popular && <Tag color="gold" style={{ fontSize: 9, borderRadius: 4 }}>Popular</Tag>}
+                    {lib.popular && <Tag color="purple" style={{ fontSize: 9, borderRadius: 4 }}>Popular</Tag>}
                   </div>
                   <Text className="caption">{lib.desc}</Text>
                   <Button type="primary" block size="small" style={{ marginTop: 12, background: lib.preview, borderColor: lib.preview, borderRadius: 6, fontWeight: 600 }}
@@ -1185,11 +1324,9 @@ export default function InvoiceStudio() {
     const isAI = creationMethod === 'ai';
     return (
       <div className="page-wrapper">
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('method-select')} style={{ marginRight: 4 }}>Back</Button>
-            <div className="h2">{isAI ? '🤖 AI Invoice Generator' : '📄 Upload Invoice'}</div>
-          </div>
+        <div className="erp-card-elevated" style={{ display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-md)', padding: '14px 20px', marginBottom: 18 }}>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => setScreen('method-select')} style={{ marginRight: 4 }}>Back</Button>
+          <div className="h2">{isAI ? '🤖 AI Invoice Generator' : '📄 Upload Invoice'}</div>
         </div>
 
         {isAI && (
@@ -1317,13 +1454,20 @@ export default function InvoiceStudio() {
           <Button type="text" icon={<ArrowLeftOutlined />} style={{ color: '#aaa' }} onClick={() => { if (isDirty) { Modal.confirm({ title: 'Unsaved changes', content: 'Leave without saving?', onOk: () => setScreen('home') }); } else setScreen('home'); }} />
           <Input value={templateName} onChange={e => { setTemplateName(e.target.value); setIsDirty(true); }}
             style={{ width: 200, background: 'rgba(255,255,255,0.08)', border: 'none', color: '#fff', fontWeight: 600, borderRadius: 6 }} size="small" />
-          <Tag color={TYPE_GROUP_COLOR[selectedType] || 'default'} style={{ fontSize: 10, borderRadius: 4 }}>{TYPE_LABEL[selectedType] || 'Invoice'}</Tag>
+          <Tag color={TYPE_GROUP_COLOR[selectedType] || 'default'} style={{ fontSize: 12, borderRadius: 4 }}>{TYPE_LABEL[selectedType] || 'Invoice'}</Tag>
           <Select value={paperSize} onChange={v => { setPaperSize(v); setIsDirty(true); }} size="small" style={{ width: 140 }}>
             {Object.entries(PAPER_SIZES).map(([k, v]) => <Option key={k} value={k}>{v.label}</Option>)}
           </Select>
-          {isDirty && <Tag color="orange" style={{ fontSize: 10, borderRadius: 4 }}>● Unsaved</Tag>}
+          {isDirty && <Tag color="orange" style={{ fontSize: 12, borderRadius: 4 }}>● Unsaved</Tag>}
         </Space>
         <Space size={6}>
+          {/* Below xl, Components/Properties live in Drawers — these open them */}
+          {isNarrow && (
+            <>
+              <Button size="small" icon={<AppstoreOutlined />} style={{ color: '#aaa', borderColor: '#555', borderRadius: 6 }} onClick={() => setPaletteDrawerOpen(true)}>Components</Button>
+              <Button size="small" icon={<SettingOutlined />} style={{ color: '#aaa', borderColor: '#555', borderRadius: 6 }} onClick={() => setPropsDrawerOpen(true)}>Properties</Button>
+            </>
+          )}
           {/* Logo Upload */}
           <Upload beforeUpload={handleLogoUpload} accept=".png,.jpg,.jpeg,.svg" showUploadList={false}>
             <Button size="small" icon={<UploadOutlined />} style={{ borderColor: '#fa8c16', color: '#fa8c16', borderRadius: 6 }}>
@@ -1346,20 +1490,32 @@ export default function InvoiceStudio() {
               // Layout_JSON, which the server used to read as "save an
               // empty layout"). Fixed server-side too, but removing the
               // temptation to re-click is the safer fix.
-              <Tag ref={setDefaultRef} color="gold" style={{ margin: 0, borderRadius: 4 }}>★ This is the default</Tag>
+              <Tag ref={setDefaultRef} color="purple" style={{ margin: 0, borderRadius: 4 }}>★ This is the default</Tag>
             ) : (
               <Tooltip title="Set this as the default template for this invoice type — real bills print using this one instead">
-                <Button ref={setDefaultRef} size="small" icon={<StarOutlined />} style={{ borderColor: '#FFD700', color: '#FFD700', borderRadius: 6 }}
+                <Button ref={setDefaultRef} size="small" icon={<StarOutlined />} style={{ borderColor: '#8CDDF1', color: '#8CDDF1', borderRadius: 6 }}
                   onClick={() => setAsDefault.mutate(editingId)}>Set Default</Button>
               </Tooltip>
             )
           )}
           <Button size="small" icon={<PrinterOutlined />} style={{ borderColor: 'var(--success)', color: 'var(--success)', borderRadius: 6 }}
             onClick={() => {
+              // Was dumping literal block TYPE NAMES ("items_table",
+              // "totals") as the page's actual printed text — a second,
+              // separate copy of the preview logic that was never kept in
+              // sync with the real one. Now renders through the exact same
+              // shared function Live Preview and the canvas use, at full
+              // (unscaled) size, via renderToStaticMarkup — one renderer,
+              // three consistent views.
               const win = window.open('', '_blank', 'width=900,height=700');
               const paper_ = PAPER_SIZES[paperSize];
-              const sc = Math.min(1, 800 / paper_.w);
-              const html = `<!DOCTYPE html><html><head><title>${templateName}</title><style>body{margin:0;background:#e8e8e8;display:flex;justify-content:center;padding:20px;} .page{width:${paper_.w}px;height:${paper_.h}px;background:#fff;position:relative;box-shadow:0 4px 20px rgba(0,0,0,.3);}</style></head><body><div class="page">${blocks.map(b=>`<div style="position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;border:1px dashed #eee;font-size:11px;display:flex;align-items:center;justify-content:center;background:#fafafa">${b.type}</div>`).join('')}</div></body></html>`;
+              const sampleShop = { name: user?.companyName || 'Sample Jewellery', address: 'MG Road, Bangalore — 560001', gst: '29AABCX1234D1Z1', phone: '9876543210' };
+              const sampleCustomer = { name: 'Priya Sharma', mobile: '9876543210', address: '123 Park Street' };
+              const typeLabel = TYPE_LABEL[selectedType] || 'Sales Bill';
+              const blocksHtml = blocks.map((b) =>
+                renderToStaticMarkup(renderBlockContent(b, { scale: 1, sampleShop, sampleCustomer, typeLabel, logoUrl }))
+              ).join('');
+              const html = `<!DOCTYPE html><html><head><title>${templateName}</title><style>body{margin:0;background:#e8e8e8;display:flex;justify-content:center;padding:20px;} .page{width:${paper_.w}px;height:${paper_.h}px;background:#fff;position:relative;box-shadow:0 4px 20px rgba(0,0,0,.3);}</style></head><body><div class="page">${blocksHtml}</div></body></html>`;
               win.document.write(html); win.document.close();
               setTimeout(() => win.print(), 400);
             }}>Print</Button>
@@ -1375,15 +1531,16 @@ export default function InvoiceStudio() {
       {/* ── Main workspace ──────────────────────────────────────────────── */}
       <div style={{ flex: 1, display: 'flex', minHeight: 0, gap: 6 }}>
 
-        {/* LEFT: Component palette */}
-        <div ref={paletteRef} className="erp-card-elevated" style={{ width: 190, background: '#fff', borderRadius: 'var(--radius-md)', overflow: 'auto', padding: 10, flexShrink: 0 }}>
-          <Text style={{ fontSize: 10, color: 'var(--ink-500)', fontWeight: 700, letterSpacing: '0.3px', display: 'block', marginBottom: 6 }}>COMPONENTS</Text>
+        {/* LEFT: Component palette — a permanent column at xl+, a slide-over Drawer below it */}
+        {isNarrow ? (
+          <Drawer title="Components" placement="left" width={300} open={paletteDrawerOpen} onClose={() => setPaletteDrawerOpen(false)} bodyStyle={{ padding: 12 }}>
+          <Text style={{ fontSize: 12, color: 'var(--ink-500)', fontWeight: 700, letterSpacing: '0.3px', display: 'block', marginBottom: 6 }}>COMPONENTS</Text>
           {COMP_GROUPS.map(group => (
             <div key={group} style={{ marginBottom: 10 }}>
-              <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>{group.toUpperCase()}</Text>
+              <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>{group.toUpperCase()}</Text>
               {COMPONENTS.filter(c => c.group === group).map(comp => (
-                <div key={comp.type} onClick={() => addBlock(comp.type)}
-                  style={{ padding: '5px 8px', marginTop: 3, background: 'var(--ink-100)', borderRadius: 6, cursor: 'pointer', fontSize: 11, border: '1px solid transparent', userSelect: 'none', transition: 'background .12s, border-color .12s' }}
+                <div key={comp.type} onClick={() => { addBlock(comp.type); if (isNarrow) setPaletteDrawerOpen(false); }}
+                  style={{ padding: '7px 10px', marginTop: 3, background: 'var(--ink-100)', borderRadius: 6, cursor: 'pointer', fontSize: 13, border: '1px solid transparent', userSelect: 'none', transition: 'background .12s, border-color .12s' }}
                   onMouseEnter={e => { e.currentTarget.style.background = 'var(--gold-pale)'; e.currentTarget.style.borderColor = 'var(--gold)'; }}
                   onMouseLeave={e => { e.currentTarget.style.background = 'var(--ink-100)'; e.currentTarget.style.borderColor = 'transparent'; }}>
                   {comp.label}
@@ -1393,7 +1550,7 @@ export default function InvoiceStudio() {
           ))}
           <Divider style={{ margin: '8px 0' }} />
           <Button size="small" block icon={<AppstoreOutlined />} onClick={() => setShowVars(true)}
-            style={{ borderColor: 'var(--gold)', color: 'var(--gold)', fontSize: 11, borderRadius: 6 }}>
+            style={{ borderColor: 'var(--gold)', color: 'var(--gold)', fontSize: 13, borderRadius: 6 }}>
             {'{{ERP Variables}}'}
           </Button>
           {logoUrl && (
@@ -1402,63 +1559,138 @@ export default function InvoiceStudio() {
               <div className="caption" style={{ marginTop: 3 }}>Current Logo</div>
             </div>
           )}
-        </div>
+          </Drawer>
+        ) : (
+          <div ref={paletteRef} className="erp-card-elevated" style={{ width: 210, background: '#fff', borderRadius: 'var(--radius-md)', overflow: 'auto', padding: 10, flexShrink: 0 }}>
+          <Text style={{ fontSize: 12, color: 'var(--ink-500)', fontWeight: 700, letterSpacing: '0.3px', display: 'block', marginBottom: 6 }}>COMPONENTS</Text>
+          {COMP_GROUPS.map(group => (
+            <div key={group} style={{ marginBottom: 10 }}>
+              <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>{group.toUpperCase()}</Text>
+              {COMPONENTS.filter(c => c.group === group).map(comp => (
+                <div key={comp.type} onClick={() => { addBlock(comp.type); if (isNarrow) setPaletteDrawerOpen(false); }}
+                  style={{ padding: '7px 10px', marginTop: 3, background: 'var(--ink-100)', borderRadius: 6, cursor: 'pointer', fontSize: 13, border: '1px solid transparent', userSelect: 'none', transition: 'background .12s, border-color .12s' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'var(--gold-pale)'; e.currentTarget.style.borderColor = 'var(--gold)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'var(--ink-100)'; e.currentTarget.style.borderColor = 'transparent'; }}>
+                  {comp.label}
+                </div>
+              ))}
+            </div>
+          ))}
+          <Divider style={{ margin: '8px 0' }} />
+          <Button size="small" block icon={<AppstoreOutlined />} onClick={() => setShowVars(true)}
+            style={{ borderColor: 'var(--gold)', color: 'var(--gold)', fontSize: 13, borderRadius: 6 }}>
+            {'{{ERP Variables}}'}
+          </Button>
+          {logoUrl && (
+            <div style={{ marginTop: 10, textAlign: 'center' }}>
+              <img src={logoUrl} alt="logo" style={{ maxWidth: '100%', maxHeight: 50, objectFit: 'contain', border: '1px solid var(--ink-100)', borderRadius: 6 }} />
+              <div className="caption" style={{ marginTop: 3 }}>Current Logo</div>
+            </div>
+          )}
+          </div>
+        )}
 
-        {/* CENTER: Design canvas */}
+        {/* CENTER: Design canvas — always gets the remaining space */}
         <div ref={canvasRef} style={{ flex: 1, overflow: 'auto', background: '#e0e0e0', borderRadius: 'var(--radius-md)', padding: 14 }}>
           <div
             style={{ width: paper.w * scale, height: paper.h * scale, background: '#fff', position: 'relative', margin: '0 auto', boxShadow: 'var(--shadow-lg)', borderRadius: 2, transform: `scale(${scale})`, transformOrigin: 'top center' }}
             onClick={() => setSelected(null)}>
             {blocks.map(b => (
               <CanvasBlock key={b.id} block={b} selected={selected === b.id}
-                onSelect={setSelected} onMove={moveBlock} paperW={paper.w} />
+                onSelect={setSelected} onMove={moveBlock} paperW={paper.w}
+                logoUrl={logoUrl}
+                sampleShop={{ name: user?.companyName || 'Sample Jewellery', address: 'MG Road, Bangalore — 560001', gst: '29AABCX1234D1Z1', phone: '9876543210' }}
+                sampleCustomer={{ name: 'Priya Sharma', mobile: '9876543210', address: '123 Park Street' }}
+                typeLabel={TYPE_LABEL[selectedType] || 'Sales Bill'}
+              />
             ))}
             {blocks.length === 0 && (
               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#d9d9d9', pointerEvents: 'none' }}>
                 <AppstoreOutlined style={{ fontSize: 40 }} />
-                <Text style={{ color: '#d9d9d9', marginTop: 8, fontSize: 12 }}>Click components from the left panel to add them</Text>
+                <Text style={{ color: '#d9d9d9', marginTop: 8, fontSize: 14 }}>Click components from the left panel to add them</Text>
               </div>
             )}
           </div>
         </div>
 
-        {/* RIGHT: Live Preview (only when showPreview = true) */}
-        {showPreview && (
-          <div className="erp-card-elevated" style={{ width: 380, background: '#fff', borderRadius: 'var(--radius-md)', overflow: 'auto', padding: 12, flexShrink: 0 }}>
+        {/* RIGHT: Live Preview — inline column at xl+, a Drawer below it (still toggled by the same Show Preview button) */}
+        {showPreview && (isNarrow ? (
+          <Drawer title="🟢 Live Preview" placement="right" width={Math.min(420, paper.w + 60)} open={showPreview} onClose={() => setShowPreview(false)} bodyStyle={{ padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <Text strong style={{ fontSize: 11, color: 'var(--success)' }}>🟢 LIVE PREVIEW</Text>
-              <Tag color="green" style={{ fontSize: 9, borderRadius: 4 }}>Updates instantly</Tag>
+              <Text strong style={{ fontSize: 13, color: 'var(--success)' }}>🟢 LIVE PREVIEW</Text>
+              <Tag color="green" style={{ fontSize: 11, borderRadius: 4 }}>Updates instantly</Tag>
             </div>
             <div style={{ background: 'var(--ink-100)', borderRadius: 'var(--radius-sm)', padding: 8, overflow: 'auto' }}>
               <LivePreview blocks={blocks} paper={paper} logoUrl={logoUrl} />
             </div>
-            <Alert message="This preview uses sample data. Actual invoices will show real values." type="info" showIcon style={{ marginTop: 8, fontSize: 10, borderRadius: 6 }} />
+            <Alert message="This preview uses sample data. Actual invoices will show real values." type="info" showIcon style={{ marginTop: 8, fontSize: 12, borderRadius: 6 }} />
+          </Drawer>
+        ) : (
+          <div className="erp-card-elevated" style={{ width: 380, background: '#fff', borderRadius: 'var(--radius-md)', overflow: 'auto', padding: 12, flexShrink: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text strong style={{ fontSize: 13, color: 'var(--success)' }}>🟢 LIVE PREVIEW</Text>
+              <Tag color="green" style={{ fontSize: 11, borderRadius: 4 }}>Updates instantly</Tag>
+            </div>
+            <div style={{ background: 'var(--ink-100)', borderRadius: 'var(--radius-sm)', padding: 8, overflow: 'auto' }}>
+              <LivePreview blocks={blocks} paper={paper} logoUrl={logoUrl} />
+            </div>
+            <Alert message="This preview uses sample data. Actual invoices will show real values." type="info" showIcon style={{ marginTop: 8, fontSize: 12, borderRadius: 6 }} />
           </div>
-        )}
+        ))}
 
-        {/* RIGHT: Properties panel (always shown, but narrower when preview is open) */}
-        <div ref={propertiesRef} className="erp-card-elevated" style={{ width: showPreview ? 200 : 220, background: '#fff', borderRadius: 'var(--radius-md)', overflow: 'auto', padding: 12, flexShrink: 0 }}>
-          <Text style={{ fontSize: 10, color: 'var(--ink-500)', fontWeight: 700, letterSpacing: '0.3px', display: 'block', marginBottom: 8 }}>PROPERTIES</Text>
+        {/* RIGHT: Properties panel — inline column at xl+, a slide-over Drawer below it */}
+        {isNarrow ? (
+          <Drawer title="Properties" placement="right" width={300} open={propsDrawerOpen} onClose={() => setPropsDrawerOpen(false)} bodyStyle={{ padding: 12 }}>
+          <Text style={{ fontSize: 12, color: 'var(--ink-500)', fontWeight: 700, letterSpacing: '0.3px', display: 'block', marginBottom: 8 }}>PROPERTIES</Text>
           {selectedBlock ? (
             <div>
               <div style={{ background: 'var(--gold-pale)', borderRadius: 6, padding: '6px 10px', marginBottom: 10 }}>
-                <Text strong style={{ fontSize: 11, color: 'var(--gold)' }}>
+                <Text strong style={{ fontSize: 13, color: 'var(--gold)' }}>
                   {COMPONENTS.find(c => c.type === selectedBlock.type)?.label || selectedBlock.type}
                 </Text>
               </div>
-              <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>POSITION & SIZE</Text>
+              <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>POSITION & SIZE</Text>
               <Row gutter={4} style={{ marginTop: 4, marginBottom: 8 }}>
                 {[['x','X',selectedBlock.x],['y','Y',selectedBlock.y],['w','W',selectedBlock.w],['h','H',selectedBlock.h]].map(([f,l,v]) => (
                   <Col xs={12} key={f}>
-                    <div style={{ fontSize: 9, color: '#888', marginBottom: 1 }}>{l}</div>
+                    <div style={{ fontSize: 11, color: '#888', marginBottom: 1 }}>{l}</div>
                     <InputNumber size="small" style={{ width: '100%' }} value={v} onChange={val => updateBlockSize(selectedBlock.id, f, val || 0)} />
                   </Col>
                 ))}
               </Row>
+              {/* Universal appearance control — every block type except
+                  'text' (which has its own absolute-point-size equivalent
+                  below), 'line'/'logo'/'qr_code'/'barcode'/'rectangle' (no
+                  text to scale), and 'excel_grid' (its own fontSize lives in
+                  the grid editor modal instead). Font Size here is a RATIO
+                  against that block's own default — see renderBlockContent's
+                  doc comment for why: it scales every line of text in the
+                  block together, keeping its internal hierarchy (e.g. a
+                  table header stays bigger than its body) instead of
+                  flattening everything to one size. */}
+              {!['text', 'line', 'logo', 'qr_code', 'barcode', 'excel_grid', 'rectangle'].includes(selectedBlock.type) && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>APPEARANCE</Text>
+                  <Row gutter={4} style={{ marginTop: 4, marginBottom: 8, alignItems: 'center' }}>
+                    <Col xs={14}>
+                      <div style={{ fontSize: 11, color: '#888', marginBottom: 1 }}>Font Size</div>
+                      <InputNumber size="small" style={{ width: '100%' }} min={50} max={200} step={10}
+                        value={Math.round((selectedBlock.content?.fontSizeRatio ?? 1) * 100)}
+                        formatter={(v) => `${v}%`} parser={(v) => v.replace('%', '')}
+                        onChange={(v) => updateBlockContent(selectedBlock.id, { fontSizeRatio: (v || 100) / 100 })} />
+                    </Col>
+                    <Col xs={10} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 14 }}>
+                      <Switch size="small" checked={!!selectedBlock.content?.bold}
+                        onChange={(v) => updateBlockContent(selectedBlock.id, { bold: v })} />
+                      <Text style={{ fontSize: 13 }}>Bold all</Text>
+                    </Col>
+                  </Row>
+                </>
+              )}
               {selectedBlock.type === 'text' && (
                 <>
-                  <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>TEXT</Text>
-                  <Input.TextArea rows={3} style={{ marginTop: 3, fontSize: 11 }} value={selectedBlock.content?.text}
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>TEXT</Text>
+                  <Input.TextArea rows={3} style={{ marginTop: 3, fontSize: 13 }} value={selectedBlock.content?.text}
                     onChange={e => updateBlockContent(selectedBlock.id, { text: e.target.value })} />
                   <Row gutter={4} style={{ marginTop: 4 }}>
                     <Col xs={12}><InputNumber size="small" style={{ width: '100%' }} placeholder="Size"
@@ -1469,7 +1701,7 @@ export default function InvoiceStudio() {
                   </Row>
                   <div style={{ marginTop: 4, display: 'flex', gap: 4, alignItems: 'center' }}>
                     <Switch size="small" checked={!!selectedBlock.content?.bold} onChange={v => updateBlockContent(selectedBlock.id, { bold: v })} />
-                    <Text style={{ fontSize: 11 }}>Bold</Text>
+                    <Text style={{ fontSize: 13 }}>Bold</Text>
                     <input type="color" style={{ width: 24, height: 24, border: 'none', cursor: 'pointer', marginLeft: 4 }}
                       value={selectedBlock.content?.color || '#333333'} onChange={e => updateBlockContent(selectedBlock.id, { color: e.target.value })} />
                   </div>
@@ -1477,9 +1709,9 @@ export default function InvoiceStudio() {
               )}
               {selectedBlock.type === 'line' && (
                 <>
-                  <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>LINE</Text>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>LINE</Text>
                   <div style={{ marginTop: 4, display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input type="color" value={selectedBlock.content?.color || '#B8860B'}
+                    <input type="color" value={selectedBlock.content?.color || '#3FC6E8'}
                       onChange={e => updateBlockContent(selectedBlock.id, { color: e.target.value })}
                       style={{ width: 28, height: 26, cursor: 'pointer', border: 'none', borderRadius: 3 }} />
                     <InputNumber size="small" min={1} max={10} value={selectedBlock.content?.thickness || 1}
@@ -1489,7 +1721,7 @@ export default function InvoiceStudio() {
               )}
               {selectedBlock.type === 'logo' && (
                 <>
-                  <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>LOGO</Text>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>LOGO</Text>
                   <Upload beforeUpload={handleLogoUpload} accept=".png,.jpg,.jpeg,.svg" showUploadList={false}>
                     <Button size="small" block icon={<UploadOutlined />} style={{ marginTop: 4 }}>
                       {(selectedBlock.content?.url || logoUrl) ? 'Change Logo' : 'Upload Logo'}
@@ -1502,11 +1734,11 @@ export default function InvoiceStudio() {
               )}
               {selectedBlock.type === 'excel_grid' && (
                 <>
-                  <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>EXCEL-STYLE GRID</Text>
-                  <div style={{ fontSize: 11, color: '#666', margin: '4px 0 6px' }}>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>EXCEL-STYLE GRID</Text>
+                  <div style={{ fontSize: 13, color: '#666', margin: '4px 0 6px' }}>
                     {selectedBlock.content?.rows?.length || 0} rows × {selectedBlock.content?.numCols || 0} columns
                   </div>
-                  <Button size="small" block icon={<AppstoreOutlined />} style={{ borderColor: '#B8860B', color: '#B8860B' }}
+                  <Button size="small" block icon={<AppstoreOutlined />} style={{ borderColor: '#3FC6E8', color: '#3FC6E8' }}
                     onClick={() => setGridEditorOpen(true)}>
                     Edit Grid
                   </Button>
@@ -1514,8 +1746,8 @@ export default function InvoiceStudio() {
               )}
               {(selectedBlock.type === 'shop_header' || selectedBlock.type === 'terms') && (
                 <>
-                  <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>CONTENT</Text>
-                  <Input.TextArea rows={3} style={{ marginTop: 3, fontSize: 11 }} value={selectedBlock.content?.text}
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>CONTENT</Text>
+                  <Input.TextArea rows={3} style={{ marginTop: 3, fontSize: 13 }} value={selectedBlock.content?.text}
                     onChange={e => updateBlockContent(selectedBlock.id, { text: e.target.value })} />
                 </>
               )}
@@ -1529,7 +1761,7 @@ export default function InvoiceStudio() {
                 <div className="caption" style={{ marginTop: 6 }}>Click a block to edit</div>
               </div>
               <Divider style={{ margin: '8px 0' }} />
-              <Text style={{ fontSize: 9, color: 'var(--ink-500)', fontWeight: 700 }}>CANVAS</Text>
+              <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>CANVAS</Text>
               <Select size="small" style={{ width: '100%', marginTop: 4 }} value={paperSize} onChange={v => { setPaperSize(v); setIsDirty(true); }}>
                 {Object.entries(PAPER_SIZES).map(([k, v]) => <Option key={k} value={k}>{v.label}</Option>)}
               </Select>
@@ -1540,7 +1772,142 @@ export default function InvoiceStudio() {
               </Button>
             </>
           )}
-        </div>
+          </Drawer>
+        ) : (
+          <div ref={propertiesRef} className="erp-card-elevated" style={{ width: showPreview ? 220 : 240, background: '#fff', borderRadius: 'var(--radius-md)', overflow: 'auto', padding: 12, flexShrink: 0 }}>
+          <Text style={{ fontSize: 12, color: 'var(--ink-500)', fontWeight: 700, letterSpacing: '0.3px', display: 'block', marginBottom: 8 }}>PROPERTIES</Text>
+          {selectedBlock ? (
+            <div>
+              <div style={{ background: 'var(--gold-pale)', borderRadius: 6, padding: '6px 10px', marginBottom: 10 }}>
+                <Text strong style={{ fontSize: 13, color: 'var(--gold)' }}>
+                  {COMPONENTS.find(c => c.type === selectedBlock.type)?.label || selectedBlock.type}
+                </Text>
+              </div>
+              <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>POSITION & SIZE</Text>
+              <Row gutter={4} style={{ marginTop: 4, marginBottom: 8 }}>
+                {[['x','X',selectedBlock.x],['y','Y',selectedBlock.y],['w','W',selectedBlock.w],['h','H',selectedBlock.h]].map(([f,l,v]) => (
+                  <Col xs={12} key={f}>
+                    <div style={{ fontSize: 11, color: '#888', marginBottom: 1 }}>{l}</div>
+                    <InputNumber size="small" style={{ width: '100%' }} value={v} onChange={val => updateBlockSize(selectedBlock.id, f, val || 0)} />
+                  </Col>
+                ))}
+              </Row>
+              {/* Universal appearance control — every block type except
+                  'text' (which has its own absolute-point-size equivalent
+                  below), 'line'/'logo'/'qr_code'/'barcode'/'rectangle' (no
+                  text to scale), and 'excel_grid' (its own fontSize lives in
+                  the grid editor modal instead). Font Size here is a RATIO
+                  against that block's own default — see renderBlockContent's
+                  doc comment for why: it scales every line of text in the
+                  block together, keeping its internal hierarchy (e.g. a
+                  table header stays bigger than its body) instead of
+                  flattening everything to one size. */}
+              {!['text', 'line', 'logo', 'qr_code', 'barcode', 'excel_grid', 'rectangle'].includes(selectedBlock.type) && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>APPEARANCE</Text>
+                  <Row gutter={4} style={{ marginTop: 4, marginBottom: 8, alignItems: 'center' }}>
+                    <Col xs={14}>
+                      <div style={{ fontSize: 11, color: '#888', marginBottom: 1 }}>Font Size</div>
+                      <InputNumber size="small" style={{ width: '100%' }} min={50} max={200} step={10}
+                        value={Math.round((selectedBlock.content?.fontSizeRatio ?? 1) * 100)}
+                        formatter={(v) => `${v}%`} parser={(v) => v.replace('%', '')}
+                        onChange={(v) => updateBlockContent(selectedBlock.id, { fontSizeRatio: (v || 100) / 100 })} />
+                    </Col>
+                    <Col xs={10} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 14 }}>
+                      <Switch size="small" checked={!!selectedBlock.content?.bold}
+                        onChange={(v) => updateBlockContent(selectedBlock.id, { bold: v })} />
+                      <Text style={{ fontSize: 13 }}>Bold all</Text>
+                    </Col>
+                  </Row>
+                </>
+              )}
+              {selectedBlock.type === 'text' && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>TEXT</Text>
+                  <Input.TextArea rows={3} style={{ marginTop: 3, fontSize: 13 }} value={selectedBlock.content?.text}
+                    onChange={e => updateBlockContent(selectedBlock.id, { text: e.target.value })} />
+                  <Row gutter={4} style={{ marginTop: 4 }}>
+                    <Col xs={12}><InputNumber size="small" style={{ width: '100%' }} placeholder="Size"
+                      value={selectedBlock.content?.fontSize || 12} onChange={v => updateBlockContent(selectedBlock.id, { fontSize: v })} /></Col>
+                    <Col xs={12}><Select size="small" style={{ width: '100%' }} value={selectedBlock.content?.align || 'left'} onChange={v => updateBlockContent(selectedBlock.id, { align: v })}>
+                      <Option value="left">Left</Option><Option value="center">Center</Option><Option value="right">Right</Option>
+                    </Select></Col>
+                  </Row>
+                  <div style={{ marginTop: 4, display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <Switch size="small" checked={!!selectedBlock.content?.bold} onChange={v => updateBlockContent(selectedBlock.id, { bold: v })} />
+                    <Text style={{ fontSize: 13 }}>Bold</Text>
+                    <input type="color" style={{ width: 24, height: 24, border: 'none', cursor: 'pointer', marginLeft: 4 }}
+                      value={selectedBlock.content?.color || '#333333'} onChange={e => updateBlockContent(selectedBlock.id, { color: e.target.value })} />
+                  </div>
+                </>
+              )}
+              {selectedBlock.type === 'line' && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>LINE</Text>
+                  <div style={{ marginTop: 4, display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input type="color" value={selectedBlock.content?.color || '#3FC6E8'}
+                      onChange={e => updateBlockContent(selectedBlock.id, { color: e.target.value })}
+                      style={{ width: 28, height: 26, cursor: 'pointer', border: 'none', borderRadius: 3 }} />
+                    <InputNumber size="small" min={1} max={10} value={selectedBlock.content?.thickness || 1}
+                      onChange={v => updateBlockContent(selectedBlock.id, { thickness: v })} style={{ width: 70 }} addonAfter="px" />
+                  </div>
+                </>
+              )}
+              {selectedBlock.type === 'logo' && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>LOGO</Text>
+                  <Upload beforeUpload={handleLogoUpload} accept=".png,.jpg,.jpeg,.svg" showUploadList={false}>
+                    <Button size="small" block icon={<UploadOutlined />} style={{ marginTop: 4 }}>
+                      {(selectedBlock.content?.url || logoUrl) ? 'Change Logo' : 'Upload Logo'}
+                    </Button>
+                  </Upload>
+                  {(selectedBlock.content?.url || logoUrl) && (
+                    <img src={selectedBlock.content?.url || logoUrl} alt="logo" style={{ width: '100%', maxHeight: 50, objectFit: 'contain', marginTop: 4, border: '1px solid #f0f0f0' }} />
+                  )}
+                </>
+              )}
+              {selectedBlock.type === 'excel_grid' && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>EXCEL-STYLE GRID</Text>
+                  <div style={{ fontSize: 13, color: '#666', margin: '4px 0 6px' }}>
+                    {selectedBlock.content?.rows?.length || 0} rows × {selectedBlock.content?.numCols || 0} columns
+                  </div>
+                  <Button size="small" block icon={<AppstoreOutlined />} style={{ borderColor: '#3FC6E8', color: '#3FC6E8' }}
+                    onClick={() => setGridEditorOpen(true)}>
+                    Edit Grid
+                  </Button>
+                </>
+              )}
+              {(selectedBlock.type === 'shop_header' || selectedBlock.type === 'terms') && (
+                <>
+                  <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>CONTENT</Text>
+                  <Input.TextArea rows={3} style={{ marginTop: 3, fontSize: 13 }} value={selectedBlock.content?.text}
+                    onChange={e => updateBlockContent(selectedBlock.id, { text: e.target.value })} />
+                </>
+              )}
+              <Divider style={{ margin: '8px 0' }} />
+              <Button danger size="small" block icon={<DeleteOutlined />} style={{ borderRadius: 6 }} onClick={() => deleteBlock(selectedBlock.id)}>Remove</Button>
+            </div>
+          ) : (
+            <>
+              <div style={{ textAlign: 'center', padding: '16px 0', color: 'var(--ink-300)' }}>
+                <InfoCircleOutlined style={{ fontSize: 24 }} />
+                <div className="caption" style={{ marginTop: 6 }}>Click a block to edit</div>
+              </div>
+              <Divider style={{ margin: '8px 0' }} />
+              <Text style={{ fontSize: 11, color: 'var(--ink-500)', fontWeight: 700 }}>CANVAS</Text>
+              <Select size="small" style={{ width: '100%', marginTop: 4 }} value={paperSize} onChange={v => { setPaperSize(v); setIsDirty(true); }}>
+                {Object.entries(PAPER_SIZES).map(([k, v]) => <Option key={k} value={k}>{v.label}</Option>)}
+              </Select>
+              <div className="caption" style={{ marginTop: 8 }}>Blocks: {blocks.length}</div>
+              <Button size="small" block danger style={{ marginTop: 8, borderRadius: 6 }}
+                onClick={() => Modal.confirm({ title: 'Clear canvas?', onOk: () => { setBlocks([]); setIsDirty(true); } })}>
+                Clear All
+              </Button>
+            </>
+          )}
+          </div>
+        )}
       </div>
 
       {/* Excel-Style Grid editor */}
@@ -1556,7 +1923,7 @@ export default function InvoiceStudio() {
         <Alert message="Click any variable to copy. Paste into text block content." type="info" showIcon style={{ marginBottom: 12, fontSize: 11 }} />
         {ERP_VARIABLES.map(({ group, vars }) => (
           <div key={group} style={{ marginBottom: 12 }}>
-            <Text strong style={{ fontSize: 12, color: '#B8860B' }}>{group}</Text>
+            <Text strong style={{ fontSize: 12, color: '#3FC6E8' }}>{group}</Text>
             <Divider style={{ margin: '3px 0 6px' }} />
             <Row gutter={[4, 4]}>
               {vars.map(v => (

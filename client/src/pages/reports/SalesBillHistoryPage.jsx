@@ -85,11 +85,11 @@ export default function SalesBillHistoryPage() {
 
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
       body{font-family:Arial,sans-serif;padding:20px;font-size:11pt}
-      h2{color:#B8860B;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#666;font-size:10pt;margin-bottom:12px}
-      .line{border-top:2px solid #B8860B;margin:10px 0}
+      h2{color:#3FC6E8;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#666;font-size:10pt;margin-bottom:12px}
+      .line{border-top:2px solid #3FC6E8;margin:10px 0}
       .row{display:flex;justify-content:space-between;padding:4px 0}
       .label{color:#888}.val{font-weight:bold}
-      .total{font-size:14pt;font-weight:bold;color:#B8860B}
+      .total{font-size:14pt;font-weight:bold;color:#3FC6E8}
       @media print{body{padding:4mm}}
     </style></head><body>
       <h2>CREDIT NOTE / SALES RETURN</h2>
@@ -143,7 +143,7 @@ export default function SalesBillHistoryPage() {
     try {
       const res = await salesApi.getById(saleId);
       const { sale, items } = res.data.data;
-      const printResult = await printThermalReceipt(sale, items, { Company_Name: user?.companyName, GST_No: user?.gstNo }, printerNameOverride);
+      const printResult = await printThermalReceipt(sale, items, { Company_Name: user?.companyName, GST_No: user?.gstNo, Phone: user?.phone, Address: user?.address, City: user?.city, Logo_URL: user?.logoUrl }, printerNameOverride);
       if (printResult?.success) message.success('Reprinted.');
       else message.warning('Reprint sent to the fallback print dialog — the configured printer may be offline.');
     } catch {
@@ -177,11 +177,11 @@ export default function SalesBillHistoryPage() {
   ];
 
   const columns = [
-    { title: 'Invoice No', dataIndex: 'Invoice_Number', width: 190, render: (v) => <Text code style={{ fontSize: 11, color: '#B8860B' }}>{v}</Text> },
+    { title: 'Invoice No', dataIndex: 'Invoice_Number', width: 190, render: (v) => <Text code style={{ fontSize: 11, color: '#3FC6E8' }}>{v}</Text> },
     { title: 'Date', dataIndex: 'Sale_Date', width: 140, render: (v) => dayjs(v).format('DD-MMM-YYYY HH:mm') },
     { title: 'Customer', dataIndex: 'Customer_Name', ellipsis: true, render: (v, r) => <span>{v}{r.Customer_Mobile && <Text type="secondary" style={{ fontSize: 11 }}> · {r.Customer_Mobile}</Text>}</span> },
     { title: 'Type', dataIndex: 'Sale_Type', width: 100, render: (v) => <Tag>{v}</Tag> },
-    { title: 'Amount', dataIndex: 'Net_Payable_Amount', width: 120, render: (v) => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+    { title: 'Amount', dataIndex: 'Net_Payable_Amount', width: 120, render: (v) => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
     { title: 'Status', dataIndex: 'Payment_Status', width: 100, render: (v) => <Tag color={STATUS_COLOR[v] || 'default'}>{v}</Tag> },
     { title: 'Payment', dataIndex: 'Payment_Mode', width: 110 },
     { title: 'Counter', dataIndex: 'Counter_Name', width: 110, render: (v) => v || '-' },
@@ -205,31 +205,48 @@ export default function SalesBillHistoryPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title"><FileTextOutlined style={{ color: '#B8860B', marginRight: 8 }} />Sales Bill History</div>
-          <div className="page-header-sub">Every sales bill ever created — search, view, and reprint any past invoice.</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileTextOutlined />
+          </div>
+          <div>
+            <Text style={{ margin: 0, color: '#fff', fontWeight: 800, fontSize: 20, display: 'block' }}>Sales Bill History</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every sales bill ever created — search, view, and reprint any past invoice</Text>
+          </div>
+        </Space>
         {selectedRowKeys.length > 0 && (
-          <Button icon={<PrinterOutlined />} loading={bulkPrinting} onClick={printSelected} type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button size="large" icon={<PrinterOutlined />} loading={bulkPrinting} onClick={printSelected}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
             Print Selected ({selectedRowKeys.length})
           </Button>
         )}
       </div>
 
-      <Card className="erp-card" style={{ marginBottom: 14 }} bodyStyle={{ padding: '14px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <div ref={filtersRef}>
           <Space wrap size={12}>
             <Input.Search
               placeholder="Invoice No / customer name / mobile"
-              prefix={<SearchOutlined style={{ color: '#B8860B' }} />}
+              prefix={<SearchOutlined style={{ color: '#3FC6E8' }} />}
               style={{ width: 280 }}
+              size="large"
               allowClear
               onSearch={(v) => { setSearch(v); setPage(1); }}
             />
-            <RangePicker value={dateRange} onChange={(v) => { setDateRange(v); setPage(1); }} format="DD-MMM-YYYY" />
+            <RangePicker size="large" value={dateRange} onChange={(v) => { setDateRange(v); setPage(1); }} format="DD-MMM-YYYY" />
             <Select
-              placeholder="Payment Status" allowClear style={{ width: 150 }}
+              placeholder="Payment Status" allowClear style={{ width: 150 }} size="large"
               value={paymentStatus || undefined}
               onChange={(v) => { setPaymentStatus(v || ''); setPage(1); }}
               options={['Paid', 'Partial', 'Pending', 'Cancelled'].map((s) => ({ value: s, label: s }))}
@@ -238,15 +255,16 @@ export default function SalesBillHistoryPage() {
         </div>
       </Card>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <div ref={tableRef}>
           <Table
+            bordered
             scroll={{ x: 'max-content' }}
             columns={columns}
             dataSource={data?.items || []}
             rowKey="Sale_ID"
             loading={isLoading}
-            size="small"
+            size="middle"
             rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
             pagination={{
               total: data?.total || 0, pageSize: 25, current: page,
@@ -316,7 +334,7 @@ export default function SalesBillHistoryPage() {
             <Input.TextArea rows={2} placeholder="e.g. Item didn't fit, customer wants a refund" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={returnMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Process Return
           </Button>
         </Form>

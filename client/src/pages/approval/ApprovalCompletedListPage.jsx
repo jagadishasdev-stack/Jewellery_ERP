@@ -81,15 +81,33 @@ export default function ApprovalCompletedListPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><CheckCircleOutlined style={{ color: '#52c41a', marginRight: 8 }} />Approval Completed / History</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <CheckCircleOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Approval Completed / History</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Vouchers that are fully bought, returned, or cancelled</Text>
+          </div>
+        </Space>
       </div>
 
       <ApprovalNavTabs />
 
       <div ref={modeRef}>
       <Space style={{ marginBottom: 12 }}>
-        <Select value={mode} onChange={setMode} style={{ width: 180 }}>
+        <Select value={mode} onChange={setMode} size="large" style={{ width: 200 }}>
           <Option value="tagged">Tagged Items</Option>
           <Option value="non-tag">Non-Tagged Items</Option>
         </Select>
@@ -97,10 +115,10 @@ export default function ApprovalCompletedListPage() {
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
-        <Table scroll={{ x: 'max-content' }} columns={columns} dataSource={closedVouchers}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered scroll={{ x: 'max-content' }} columns={columns} dataSource={closedVouchers}
           loading={mode === 'tagged' ? taggedLoading : ntaLoading}
-          rowKey={mode === 'tagged' ? 'Issue_ID' : 'NTA_Issue_ID'} size="small" pagination={{ pageSize: 20 }} />
+          rowKey={mode === 'tagged' ? 'Issue_ID' : 'NTA_Issue_ID'} size="middle" pagination={{ pageSize: 20 }} />
       </Card>
       </div>
 

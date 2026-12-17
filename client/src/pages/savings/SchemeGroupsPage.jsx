@@ -4,7 +4,7 @@ import {
   Input, InputNumber, Select, DatePicker, Switch, Row, Col, message, Progress,
   Upload, Image,
 } from 'antd';
-import { PlusOutlined, EyeOutlined, UploadOutlined, PictureOutlined, FileTextOutlined, FileTextFilled } from '@ant-design/icons';
+import { PlusOutlined, EyeOutlined, UploadOutlined, PictureOutlined, FileTextOutlined, FileTextFilled, TeamOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { savingsApi, uploadApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
@@ -147,7 +147,7 @@ export default function SchemeGroupsPage() {
         <Upload accept="image/*" showUploadList={false} beforeUpload={(file) => beforeUploadImage(file, r.Group_ID)}>
           <Button type="link" size="small" icon={<UploadOutlined />}
             loading={uploadingId === r.Group_ID && imageMutation.isPending}
-            style={{ padding: 0, fontSize: 11, color: '#B8860B' }}>
+            style={{ padding: 0, fontSize: 11, color: '#3FC6E8' }}>
             {r.Group_Image_URL ? 'Change' : 'Upload'}
           </Button>
         </Upload>
@@ -158,7 +158,7 @@ export default function SchemeGroupsPage() {
         type="link" size="small"
         icon={r.Group_Terms_Text ? <FileTextFilled /> : <FileTextOutlined />}
         onClick={() => openTermsModal(r)}
-        style={{ padding: 0, fontSize: 11, color: '#B8860B' }}
+        style={{ padding: 0, fontSize: 11, color: '#3FC6E8' }}
       >
         {r.Group_Terms_Text ? 'Edit' : 'Add'}
       </Button>
@@ -170,7 +170,7 @@ export default function SchemeGroupsPage() {
       return (
         <div>
           <Text>{r.Current_Members}{r.Member_Limit > 0 ? `/${r.Member_Limit}` : ''}</Text>
-          {r.Member_Limit > 0 && <Progress percent={pct} size="small" strokeColor="#B8860B" style={{ width: 80, marginLeft: 8 }} />}
+          {r.Member_Limit > 0 && <Progress percent={pct} size="small" strokeColor="#3FC6E8" style={{ width: 80, marginLeft: 8 }} />}
         </div>
       );
     }},
@@ -192,17 +192,39 @@ export default function SchemeGroupsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Scheme Groups</Title>
-        <Button ref={newBtnRef} type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setModal(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TeamOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Scheme Groups</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Monthly cohorts of members saving together under one scheme
+            </Text>
+          </div>
+        </Space>
+        <Button ref={newBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={() => setModal(true)}>
           New Group
         </Button>
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
-            scroll={{ x: "max-content" }} columns={columns} dataSource={groups || []} loading={isLoading} rowKey="Group_ID" size="small" pagination={{ pageSize: 20 }} />
+            bordered
+            scroll={{ x: "max-content" }} columns={columns} dataSource={groups || []} loading={isLoading} rowKey="Group_ID" size="middle" pagination={{ pageSize: 20 }} />
       </Card>
       </div>
 
@@ -230,7 +252,7 @@ export default function SchemeGroupsPage() {
             <Col xs={6}><Form.Item name="Draw_Applicable" label="Draw" valuePropName="checked" initialValue={false}><Switch /></Form.Item></Col>
           </Row>
           <Button type="primary" htmlType="submit" block size="large" loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Create Group</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Create Group</Button>
         </Form>
       </Modal>
 
@@ -273,7 +295,7 @@ export default function SchemeGroupsPage() {
             />
           </Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={termsMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save Terms</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save Terms</Button>
         </Form>
       </Modal>
 

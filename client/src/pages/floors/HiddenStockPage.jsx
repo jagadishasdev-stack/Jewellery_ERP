@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Row, Col, Card, Table, Button, Modal, Form, Input, Select,
-  Typography, Space, Tag, Tabs, Statistic, message, Segmented,
+  Typography, Space, Tag, Tabs, message, Segmented,
   Alert, Divider, Empty, DatePicker,
 } from 'antd';
 import {
@@ -13,6 +13,7 @@ import { floorsApi, transferApi, ornamentsApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import { useDataMode } from '../../contexts/DataModeContext';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -20,7 +21,7 @@ const { TabPane } = Tabs;
 const { Option } = Select;
 const { TextArea } = Input;
 
-const GOLD = '#B8860B';
+const GOLD = '#3FC6E8';
 
 const friendlyError = (err, fallback) => {
   if (err?.response?.status === 403) {
@@ -59,15 +60,15 @@ export default function HiddenStockPage() {
   const hideBtnRef = useRef(null);
   const tabsRef = useRef(null);
   const tourSteps = [
-    { title: '1. What This Page Is For', description: 'Hiding stock removes it from POS, normal stock views and reports without physically moving it — useful for owner reserve, audit holds or sensitive pieces. This is a sensitive, admin-level tool: full visibility totals and the hidden-items list only appear in Unofficial mode (Ctrl+F5).', target: () => purposeRef.current },
+    { title: '1. What This Page Is For', description: 'Hiding stock removes it from the Sales Floor (POS, normal stock views and reports) without physically moving it or changing any balance — useful for owner reserve, audit holds or sensitive pieces. This is a sensitive, admin-level tool: full visibility totals and the hidden-items list only appear in Full Inventory (Ctrl+F5).', target: () => purposeRef.current },
     { title: '2. Choose What to Hide', description: 'Pick the scope — a single item (scan its barcode), a whole tray, a whole counter, or an entire floor — then select a Hidden Location and give a reason.', target: () => hideLevelRef.current },
-    { title: '3. Hide the Stock', description: 'Confirms the action and creates a tracked transfer voucher moving the stock to the hidden location — it can always be reversed from the "Currently Hidden" tab.', target: () => hideBtnRef.current },
-    { title: '4. Currently Hidden (Unofficial mode only)', description: 'Only visible when Unofficial mode is on — lists every currently-hidden item and lets you select items to Unhide, with a reason, to bring them back into normal stock and reports.', target: () => tabsRef.current },
+    { title: '3. Hide the Stock', description: 'Confirms the action and records who hid it, when and why directly on each item — it\'s a visibility change only (never a stock movement), and can always be reversed from the "Currently Hidden" tab.', target: () => hideBtnRef.current },
+    { title: '4. Currently Hidden (Full Inventory only)', description: 'Only visible in Full Inventory — lists every currently-hidden item and lets you select items to show on the Sales Floor again, with a reason.', target: () => tabsRef.current },
   ];
 
   // ── queries ──
-  // Hidden stock details never surface in Official mode — only fetch once
-  // Unofficial (Ctrl+F5) is active; the server enforces this too (403 otherwise).
+  // Hidden stock details never surface on the Sales Floor — only fetch once
+  // Full Inventory (Ctrl+F5) is active; the server enforces this too (403 otherwise).
   const { data: visibility, isLoading: visLoading } = useQuery({
     queryKey: ['visibility-comparison'],
     queryFn: () => floorsApi.getVisibilityComparison().then(r => r.data.data),
@@ -118,8 +119,8 @@ export default function HiddenStockPage() {
   const hideMutation = useMutation({
     mutationFn: (data) => transferApi.hideStock(data),
     onSuccess: (res) => {
-      const { transferNumber, count } = res.data.data || {};
-      message.success(`Hidden ${count || ''} item(s) — Transfer #${transferNumber || '-'}`);
+      const { count } = res.data.data || {};
+      message.success(`${count || 0} item(s) hidden from the Sales Floor.`);
       qc.invalidateQueries(['hidden-stock']);
       qc.invalidateQueries(['visibility-comparison']);
       qc.invalidateQueries(['floor-stock']);
@@ -134,8 +135,8 @@ export default function HiddenStockPage() {
   const unhideMutation = useMutation({
     mutationFn: (data) => transferApi.unhideStock(data),
     onSuccess: (res) => {
-      const { transferNumber, count } = res.data.data || {};
-      message.success(`Unhidden ${count || ''} item(s) — Transfer #${transferNumber || '-'}`);
+      const { count } = res.data.data || {};
+      message.success(`${count || 0} item(s) shown on the Sales Floor again.`);
       qc.invalidateQueries(['hidden-stock']);
       qc.invalidateQueries(['visibility-comparison']);
       qc.invalidateQueries(['floor-stock']);
@@ -250,10 +251,26 @@ export default function HiddenStockPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><EyeInvisibleOutlined style={{ color: GOLD }} />Hidden Stock Management</Space>
-        </Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <EyeInvisibleOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Hidden Stock Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Owner reserve, audit holds and sensitive pieces — removed from POS and reports, never from physical count</Text>
+          </div>
+        </Space>
       </div>
 
       <div ref={purposeRef}>
@@ -264,37 +281,28 @@ export default function HiddenStockPage() {
       />
       </div>
 
-      {/* Summary — hidden stock details never surface in Official mode */}
+      {/* Summary — hidden stock details never surface on the Sales Floor */}
       {isUnofficial ? (
-        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
           {statCards.map((s, i) => (
-            <Col xs={24} md={8} key={i}>
-              <Card loading={visLoading} bodyStyle={{ padding: '14px 20px' }}
-                style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-                <Statistic title={<Text style={{ fontSize: 12, color: '#888' }}>{s.title}</Text>}
-                  value={parseInt(s.count || 0)}
-                  valueStyle={{ color: s.color, fontSize: 22, fontWeight: 700 }} />
-                <Space size={12} style={{ marginTop: 4 }}>
-                  <Text type="secondary" style={{ fontSize: 12 }}>{formatWeight(s.weight)}</Text>
-                  <Text type="secondary" style={{ fontSize: 12 }}>{formatCurrency(s.value)}</Text>
-                </Space>
-              </Card>
-            </Col>
+            <KPICard key={i} title={s.title} value={parseInt(s.count || 0)} color={s.color}
+              icon={<EyeInvisibleOutlined />} secondary={`${formatWeight(s.weight)} · ${formatCurrency(s.value)}`}
+              span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={i * 40} />
           ))}
         </Row>
       ) : (
         <Alert
           type="warning" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
-          message="Hidden stock details are hidden in Official mode"
-          description="Switch to Unofficial mode (Ctrl+F5) to view visibility totals and the currently-hidden list. You can still hide stock below."
+          message="Hidden stock details are hidden on the Sales Floor"
+          description="Switch to Full Inventory (Ctrl+F5) to view visibility totals and the currently-hidden list. You can still hide stock below."
         />
       )}
 
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab}>
+      <Tabs size="large" activeKey={activeTab} onChange={setActiveTab}>
         {/* ═══ Hide Stock ═══ */}
         <TabPane tab={<span><EyeInvisibleOutlined /> Hide Stock</span>} key="hide">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 20 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 20 }}>
             <Text strong style={{ display: 'block', marginBottom: 8 }}>What do you want to hide?</Text>
             <div ref={hideLevelRef}>
             <Segmented
@@ -332,8 +340,9 @@ export default function HiddenStockPage() {
 
                   {selectedItems.length > 0 ? (
                     <Table
+                      bordered
                       scroll={{ x: 'max-content' }}
-                      size="small"
+                      size="middle"
                       dataSource={selectedItems}
                       rowKey="Ornament_ID"
                       pagination={false}
@@ -423,7 +432,7 @@ export default function HiddenStockPage() {
                     onOk: handleHideSubmit,
                   });
                 }}>
-                Hide Selected Stock
+                Hide from Sales Floor
               </Button>
             </Form>
           </Card>
@@ -432,22 +441,23 @@ export default function HiddenStockPage() {
         {/* ═══ Currently Hidden ═══ */}
         <TabPane tab={<span><EyeOutlined /> Currently Hidden</span>} key="hidden">
           {isUnofficial ? (
-            <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}
+            <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
               title={`Currently Hidden Items (${(hiddenStock || []).length})`}
               extra={
                 <Button type="primary" icon={<UndoOutlined />} disabled={selectedRowKeys.length === 0}
                   style={{ background: '#52c41a', borderColor: '#52c41a' }}
                   onClick={() => setUnhideModal(true)}>
-                  Unhide Selected ({selectedRowKeys.length})
+                  Show on Sales Floor ({selectedRowKeys.length})
                 </Button>
               }>
               <Table
+                bordered
                 scroll={{ x: 'max-content' }}
                 columns={hiddenColumns}
                 dataSource={hiddenStock || []}
                 loading={hiddenLoading}
                 rowKey="Ornament_ID"
-                size="small"
+                size="middle"
                 pagination={{ pageSize: 20 }}
                 rowSelection={{
                   selectedRowKeys,
@@ -458,8 +468,8 @@ export default function HiddenStockPage() {
           ) : (
             <Alert
               type="warning" showIcon style={{ borderRadius: 8 }}
-              message="Only visible in Unofficial mode"
-              description="Switch to Unofficial mode (Ctrl+F5) to see and unhide currently-hidden stock."
+              message="Only visible in Full Inventory"
+              description="Switch to Full Inventory (Ctrl+F5) to see currently-hidden stock and show it on the Sales Floor again."
             />
           )}
         </TabPane>
@@ -472,31 +482,21 @@ export default function HiddenStockPage() {
                 <Text type="secondary" style={{ fontSize: 12 }}>Date range:</Text>
                 <DatePicker.RangePicker value={soldRange} onChange={(v) => setSoldRange(v || [dayjs(), dayjs()])} allowClear={false} />
               </Space>
-              <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                {[
-                  { title: 'Items Sold', value: hiddenSales?.summary?.count, color: '#52c41a', fmt: (v) => v },
-                  { title: 'Total Weight', value: hiddenSales?.summary?.total_weight, color: '#1890ff', fmt: formatWeight },
-                  { title: 'Total Value', value: hiddenSales?.summary?.total_value, color: GOLD, fmt: formatCurrency },
-                ].map((c, i) => (
-                  <Col xs={24} md={8} key={i}>
-                    <Card loading={hiddenSalesLoading} bodyStyle={{ padding: '14px 20px' }}
-                      style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${c.color}` }}>
-                      <Statistic title={<Text style={{ fontSize: 12, color: '#888' }}>{c.title}</Text>}
-                        value={parseFloat(c.value || 0)} formatter={(v) => c.fmt(v)}
-                        valueStyle={{ color: c.color, fontSize: 20, fontWeight: 700 }} />
-                    </Card>
-                  </Col>
-                ))}
+              <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+                <KPICard title="Items Sold" value={parseFloat(hiddenSales?.summary?.count || 0)} color="#52c41a" icon={<DollarCircleOutlined />} span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+                <KPICard title="Total Weight" value={parseFloat(hiddenSales?.summary?.total_weight || 0)} formatter={formatWeight} color="#1890ff" icon={<DollarCircleOutlined />} span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+                <KPICard title="Total Value" value={parseFloat(hiddenSales?.summary?.total_value || 0)} formatter={formatCurrency} color={GOLD} icon={<DollarCircleOutlined />} span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
               </Row>
-              <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}
+              <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
                 title={`Hidden Stock Sold (${hiddenSales?.items?.length || 0})`}>
                 <Table
+                  bordered
                   scroll={{ x: 'max-content' }}
                   columns={soldColumns}
                   dataSource={hiddenSales?.items || []}
                   loading={hiddenSalesLoading}
                   rowKey="Ornament_ID"
-                  size="small"
+                  size="middle"
                   pagination={{ pageSize: 20 }}
                 />
               </Card>
@@ -504,8 +504,8 @@ export default function HiddenStockPage() {
           ) : (
             <Alert
               type="warning" showIcon style={{ borderRadius: 8 }}
-              message="Only visible in Unofficial mode"
-              description="Switch to Unofficial mode (Ctrl+F5) to see hidden stock that's been sold."
+              message="Only visible in Full Inventory"
+              description="Switch to Full Inventory (Ctrl+F5) to see hidden stock that's been sold."
             />
           )}
         </TabPane>

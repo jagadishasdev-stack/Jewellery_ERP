@@ -3,7 +3,7 @@ import {
   Row, Col, Card, Form, Input, Select, Switch, Button,
   Typography, Space, Divider, message, Tabs, Alert,
 } from 'antd';
-import { SaveOutlined } from '@ant-design/icons';
+import { SaveOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { invoiceApi } from '../../api/modules';
@@ -95,26 +95,44 @@ export default function InvoiceTemplatePage() {
           </>
         }
         action={
-          <Button size="small" type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => navigate('/invoice/studio')}>
+          <Button size="small" type="primary" style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => navigate('/invoice/studio')}>
             Open Invoice Studio
           </Button>
         }
       />
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Invoice Template Designer</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileTextOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Invoice Template Designer</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Quick header, footer & field toggles — for full layout control use Invoice Studio</Text>
+          </div>
+        </Space>
         <Space>
           <div ref={docTypeRef}>
-          <Select value={docType} onChange={setDocType} style={{ width: 200 }}>
+          <Select value={docType} onChange={setDocType} size="large" style={{ width: 220 }}>
             {DOC_TYPES.map((d) => <Option key={d.value} value={d.value}>{d.label}</Option>)}
           </Select>
           </div>
           <Button
             ref={saveRef}
-            type="primary"
+            size="large"
             icon={<SaveOutlined />}
             loading={saveMutation.isPending}
             onClick={() => form.submit()}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           >
             Save Template
           </Button>
@@ -126,9 +144,9 @@ export default function InvoiceTemplatePage() {
           {/* Left: Settings */}
           <Col xs={24} lg={14}>
             <div ref={tabsRef}>
-            <Tabs defaultActiveKey="header">
+            <Tabs defaultActiveKey="header" size="large">
               <TabPane tab="Header" key="header">
-                <Card style={{ borderRadius: 8 }}>
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
                   <Form.Item name="Template_Name" label="Template Name" rules={[{ required: true }]}>
                     <Input />
                   </Form.Item>
@@ -161,12 +179,12 @@ export default function InvoiceTemplatePage() {
                   </Row>
                   <Row gutter={16}>
                     <Col xs={8}>
-                      <Form.Item name="Primary_Color" label="Primary Color" initialValue="#B8860B">
+                      <Form.Item name="Primary_Color" label="Primary Color" initialValue="#3FC6E8">
                         <Input type="color" style={{ width: 60, height: 36, padding: 2 }} />
                       </Form.Item>
                     </Col>
                     <Col xs={8}>
-                      <Form.Item name="Secondary_Color" label="Secondary Color" initialValue="#1A1A1A">
+                      <Form.Item name="Secondary_Color" label="Secondary Color" initialValue="#0D2630">
                         <Input type="color" style={{ width: 60, height: 36, padding: 2 }} />
                       </Form.Item>
                     </Col>
@@ -185,7 +203,7 @@ export default function InvoiceTemplatePage() {
               </TabPane>
 
               <TabPane tab="Footer" key="footer">
-                <Card style={{ borderRadius: 8 }}>
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
                   <Form.Item name={['Footer_Text', 'terms']} label="Terms & Conditions">
                     <Input.TextArea rows={3} placeholder="Goods once sold cannot be returned. E.& O.E." />
                   </Form.Item>
@@ -209,7 +227,7 @@ export default function InvoiceTemplatePage() {
               </TabPane>
 
               <TabPane tab="Fields" key="fields">
-                <Card style={{ borderRadius: 8 }}>
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
                   <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 16 }}>
                     Toggle which fields appear on the invoice
                   </Text>
@@ -231,12 +249,12 @@ export default function InvoiceTemplatePage() {
               </TabPane>
 
               <TabPane tab="Custom CSS" key="css">
-                <Card style={{ borderRadius: 8 }}>
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
                   <Form.Item name="Custom_CSS" label="Custom CSS (Advanced)">
                     <Input.TextArea
                       rows={12}
                       style={{ fontFamily: 'monospace', fontSize: 12 }}
-                      placeholder={`.invoice-title { color: #B8860B; }\n.total-row { background: #F5F5F5; }`}
+                      placeholder={`.invoice-title { color: #3FC6E8; }\n.total-row { background: #F5F5F5; }`}
                     />
                   </Form.Item>
                 </Card>
@@ -249,18 +267,19 @@ export default function InvoiceTemplatePage() {
           <Col xs={24} lg={10} ref={previewRef}>
             <Card
               title="Live Preview"
-              style={{ borderRadius: 8, position: 'sticky', top: 80 }}
-              bodyStyle={{ background: '#f5f5f5', borderRadius: '0 0 8px 8px', minHeight: 400 }}
+              className="dash-panel-enter erp-card-elevated"
+              style={{ borderRadius: 12, position: 'sticky', top: 80 }}
+              bodyStyle={{ background: '#f5f5f5', borderRadius: '0 0 12px 12px', minHeight: 400 }}
             >
               <div style={{
                 background: 'white', borderRadius: 6, padding: 20,
                 boxShadow: '0 2px 8px rgba(0,0,0,0.1)', fontSize: 10,
               }}>
-                <div style={{ textAlign: 'center', borderBottom: '2px solid #B8860B', paddingBottom: 10, marginBottom: 10 }}>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#B8860B' }}>Your Jewellery Store</div>
+                <div style={{ textAlign: 'center', borderBottom: '2px solid #3FC6E8', paddingBottom: 10, marginBottom: 10 }}>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: '#3FC6E8' }}>Your Jewellery Store</div>
                   <div style={{ fontSize: 9 }}>123 Main Street, City | GST: 29XXXXX</div>
                 </div>
-                <div style={{ textAlign: 'center', letterSpacing: 3, color: '#B8860B', marginBottom: 10 }}>
+                <div style={{ textAlign: 'center', letterSpacing: 3, color: '#3FC6E8', marginBottom: 10 }}>
                   TAX INVOICE
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, marginBottom: 8 }}>
@@ -269,7 +288,7 @@ export default function InvoiceTemplatePage() {
                 </div>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 9, marginBottom: 8 }}>
                   <thead>
-                    <tr style={{ background: '#B8860B', color: 'white' }}>
+                    <tr style={{ background: '#3FC6E8', color: 'white' }}>
                       <th style={{ padding: '4px 6px', textAlign: 'left' }}>#</th>
                       <th style={{ padding: '4px 6px', textAlign: 'left' }}>Item</th>
                       <th style={{ padding: '4px 6px' }}>Purity</th>
@@ -290,7 +309,7 @@ export default function InvoiceTemplatePage() {
                 <div style={{ textAlign: 'right', fontSize: 9 }}>
                   <div>Subtotal: ₹32,450</div>
                   <div>GST (3%): ₹973</div>
-                  <div style={{ fontWeight: 700, fontSize: 11, color: '#B8860B', borderTop: '1px solid #B8860B', paddingTop: 4 }}>
+                  <div style={{ fontWeight: 700, fontSize: 11, color: '#3FC6E8', borderTop: '1px solid #3FC6E8', paddingTop: 4 }}>
                     NET PAYABLE: ₹33,423
                   </div>
                 </div>

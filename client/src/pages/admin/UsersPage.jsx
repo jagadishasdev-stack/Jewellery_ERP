@@ -21,6 +21,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tenantApi, branchesApi } from '../../api/modules';
 import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 dayjs.extend(relativeTime);
@@ -207,14 +208,14 @@ export default function UsersPage() {
       render: (_, r) => (
         <Space>
           <Avatar size={36}
-            style={{ background: r.Is_Active ? (isLocked(r) ? '#fa8c16' : '#B8860B') : '#d9d9d9', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+            style={{ background: r.Is_Active ? (isLocked(r) ? '#fa8c16' : '#3FC6E8') : '#d9d9d9', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
             onClick={() => setDetailUser(r)}>
             {r.Full_Name?.charAt(0)?.toUpperCase() || 'U'}
           </Avatar>
           <div>
             <div>
               <Text strong style={{ fontSize: 13 }}>{r.Full_Name}</Text>
-              {isSelf(r) && <Tag color="gold" style={{ fontSize: 9, marginLeft: 4 }}>You</Tag>}
+              {isSelf(r) && <Tag color="purple" style={{ fontSize: 9, marginLeft: 4 }}>You</Tag>}
             </div>
             <Text type="secondary" style={{ fontSize: 11 }}>@{r.Username}</Text>
           </div>
@@ -326,28 +327,54 @@ export default function UsersPage() {
     },
   ];
 
+  const activeCount = (users || []).filter(u => u.Is_Active).length;
+  const inactiveCount = (users || []).filter(u => !u.Is_Active).length;
+  const lockedCount = (users || []).filter(u => isLocked(u)).length;
+
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>👥 User Management</Title>
-          <Space size={8} style={{ marginTop: 2 }}>
-            <Badge color="green" text={<Text style={{ fontSize: 12 }}>{(users||[]).filter(u=>u.Is_Active).length} active</Text>} />
-            <Badge color="red" text={<Text style={{ fontSize: 12 }}>{(users||[]).filter(u=>!u.Is_Active).length} inactive</Text>} />
-            <Badge color="orange" text={<Text style={{ fontSize: 12 }}>{(users||[]).filter(u=>isLocked(u)).length} locked</Text>} />
-          </Space>
-        </div>
-        <Button ref={addUserRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <UserOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>User Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every staff login, their role, status, and granular access — all in one place</Text>
+          </div>
+        </Space>
+        <Button ref={addUserRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={() => { setCreateOpen(true); createForm.resetFields(); }}>
           Add User
         </Button>
       </div>
 
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Active Users" value={activeCount} icon={<CheckCircleOutlined />} color="#52c41a"
+          span={{ xs: 12, sm: 8, md: 6, lg: 4 }} animDelay={0} />
+        <KPICard title="Inactive Users" value={inactiveCount} icon={<DeleteOutlined />} color="#ff4d4f"
+          span={{ xs: 12, sm: 8, md: 6, lg: 4 }} animDelay={40} />
+        <KPICard title="Locked Accounts" value={lockedCount} icon={<LockOutlined />} color="#fa8c16"
+          span={{ xs: 12, sm: 8, md: 6, lg: 4 }} animDelay={80} />
+      </Row>
+
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
-        <Table columns={columns} dataSource={users || []} loading={isLoading}
-          rowKey="User_ID" size="small" scroll={{ x: 1100 }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          columns={columns} dataSource={users || []} loading={isLoading}
+          rowKey="User_ID" size="middle" scroll={{ x: 1100 }}
           rowClassName={r => !r.Is_Active ? 'ant-table-row-inactive' : ''}
           pagination={{ pageSize: 20, showTotal: t => `${t} users` }} />
       </Card>
@@ -362,7 +389,7 @@ export default function UsersPage() {
           <div>
             {/* Avatar + name */}
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
-              <Avatar size={64} style={{ background: detailUser.Is_Active ? '#B8860B' : '#d9d9d9', fontSize: 28, fontWeight: 700 }}>
+              <Avatar size={64} style={{ background: detailUser.Is_Active ? '#3FC6E8' : '#d9d9d9', fontSize: 28, fontWeight: 700 }}>
                 {detailUser.Full_Name?.charAt(0)?.toUpperCase()}
               </Avatar>
               <div style={{ marginTop: 10 }}>
@@ -505,7 +532,7 @@ export default function UsersPage() {
             <Col xs={7}><Form.Item name="Department" label="Department"><Input placeholder="Sales" /></Form.Item></Col>
           </Row>
           <Button type="primary" htmlType="submit" block size="large" loading={createMutation.isPending}
-            style={{ background:'#B8860B', borderColor:'#B8860B', fontWeight:700 }}>
+            style={{ background:'#3FC6E8', borderColor:'#3FC6E8', fontWeight:700 }}>
             Create User
           </Button>
         </Form>
@@ -530,7 +557,7 @@ export default function UsersPage() {
             <Col xs={7}><Form.Item name="Department" label="Department"><Input /></Form.Item></Col>
           </Row>
           <Button type="primary" htmlType="submit" block loading={updateMutation.isPending}
-            style={{ background:'#B8860B', borderColor:'#B8860B', fontWeight:700 }}>
+            style={{ background:'#3FC6E8', borderColor:'#3FC6E8', fontWeight:700 }}>
             Save Changes
           </Button>
         </Form>
@@ -624,7 +651,7 @@ export default function UsersPage() {
         open={!!permUser} onCancel={() => setPermUser(null)} width={540} destroyOnClose
         onOk={() => permMutation.mutate({ id: permUser.User_ID, permissions: customPerms })}
         okText="Save Permissions"
-        okButtonProps={{ style:{ background:'#B8860B', borderColor:'#B8860B' }, loading: permMutation.isPending }}>
+        okButtonProps={{ style:{ background:'#3FC6E8', borderColor:'#3FC6E8' }, loading: permMutation.isPending }}>
         {permUser && (() => {
           const rolePerms = parsePerms(permUser.Role_Permissions);
           return (
@@ -633,7 +660,7 @@ export default function UsersPage() {
                 type="info" showIcon style={{ marginBottom: 14, fontSize: 11 }} />
               {PERM_GROUPS.map(group => (
                 <div key={group} style={{ marginBottom: 14 }}>
-                  <Text strong style={{ fontSize: 12, color: '#B8860B' }}>{group}</Text>
+                  <Text strong style={{ fontSize: 12, color: '#3FC6E8' }}>{group}</Text>
                   <Divider style={{ margin: '4px 0 8px' }} />
                   {PERMISSION_KEYS.filter(p => p.group === group).map(p => {
                     const fromRole = !!rolePerms[p.key];
@@ -672,7 +699,7 @@ export default function UsersPage() {
           <Button key="cancel" onClick={() => setBranchUser(null)}>Cancel</Button>,
           <Button key="save" type="primary" loading={saveBranchGrantsMutation.isPending}
             disabled={allBranchAccessDraft}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
             onClick={() => saveBranchGrantsMutation.mutate()}>
             Save Branch Selection
           </Button>,

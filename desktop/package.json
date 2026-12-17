@@ -25,6 +25,7 @@
     },
     "files": [
       "main.js",
+      "preload-setup.js",
       "package.json"
     ],
     "extraResources": [
@@ -35,6 +36,7 @@
           "**/*",
           "!.env",
           "!uploads/**",
+          "!downloads/**",
           "!node_modules/.cache/**",
           "!node_modules/.bin/**"
         ]
@@ -46,11 +48,21 @@
       {
         "from": "resources/env.template",
         "to": "env.template"
+      },
+      {
+        "from": "resources/setup.html",
+        "to": "setup.html"
+      },
+      {
+        "from": "resources/downloads",
+        "to": "downloads"
       }
     ],
+    "afterSign": "scripts/afterSign.js",
     "mac": {
       "target": ["dmg"],
-      "category": "public.app-category.business"
+      "category": "public.app-category.business",
+      "identity": null
     },
     "win": {
       "target": ["nsis"]

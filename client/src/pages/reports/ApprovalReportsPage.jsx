@@ -2,12 +2,13 @@
  * Approval Reports — Pending | Issue | Receive | Outstanding
  */
 import React, { useState, useRef } from 'react';
-import { Row, Col, Card, Typography, DatePicker, Button, Tag, Tabs, Table, Statistic, message } from 'antd';
+import { Row, Col, Card, Typography, DatePicker, Button, Tag, Tabs, Table, Space, message } from 'antd';
 import { DownloadOutlined, SwapOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -57,13 +58,8 @@ export default function ApprovalReportsPage() {
     enabled: activeTab === 'outstanding',
   });
 
-  const statCard = (title, value, color, fmt) => (
-    <Col xs={12} md={6}>
-      <Card bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${color}` }}>
-        <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{title}</Text>} value={value} formatter={fmt ? v => fmt(v) : undefined}
-          valueStyle={{ color, fontSize: 17, fontWeight: 700 }} />
-      </Card>
-    </Col>
+  const statCard = (title, value, color, fmt, i = 0) => (
+    <KPICard title={title} value={value} formatter={fmt} color={color} span={{ xs: 12, md: 6 }} animDelay={i * 40} />
   );
 
   const pendingCols = [
@@ -116,12 +112,12 @@ export default function ApprovalReportsPage() {
         <>
           <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
             {statCard('Pending Items', parseInt(pendingData?.totals?.pendingItems || 0), '#fa8c16')}
-            {statCard('Pending Weight', parseFloat(pendingData?.totals?.pendingWeight || 0), '#B8860B', formatWeight)}
+            {statCard('Pending Weight', parseFloat(pendingData?.totals?.pendingWeight || 0), '#3FC6E8', formatWeight)}
             {statCard('Pending Value', parseFloat(pendingData?.totals?.pendingValue || 0), '#1890ff', formatCurrency)}
           </Row>
-          <Card title="Vouchers Still Outstanding" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card title="Vouchers Still Outstanding" className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(pendingData?.items || [], 'approval_pending')}>CSV</Button>}>
-            <Table scroll={{ x: 'max-content' }} columns={pendingCols} dataSource={pendingData?.items || []} rowKey="Issue_ID" size="small" loading={pendingLoading} pagination={{ pageSize: 20 }} />
+            <Table bordered scroll={{ x: 'max-content' }} columns={pendingCols} dataSource={pendingData?.items || []} rowKey="Issue_ID" size="middle" loading={pendingLoading} pagination={{ pageSize: 20 }} />
           </Card>
         </>
       ),
@@ -131,13 +127,13 @@ export default function ApprovalReportsPage() {
       children: (
         <>
           <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
-            {statCard('Items Issued', parseInt(issueData?.totals?.items || 0), '#B8860B')}
+            {statCard('Items Issued', parseInt(issueData?.totals?.items || 0), '#3FC6E8')}
             {statCard('Weight Issued', parseFloat(issueData?.totals?.weight || 0), '#fa8c16', formatWeight)}
             {statCard('Value Issued', parseFloat(issueData?.totals?.value || 0), '#52c41a', formatCurrency)}
           </Row>
-          <Card title="Approval Issue Vouchers" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card title="Approval Issue Vouchers" className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(issueData?.items || [], 'approval_issue')}>CSV</Button>}>
-            <Table scroll={{ x: 'max-content' }} columns={issueCols} dataSource={issueData?.items || []} rowKey="Issue_ID" size="small" loading={issueLoading} pagination={{ pageSize: 20 }} />
+            <Table bordered scroll={{ x: 'max-content' }} columns={issueCols} dataSource={issueData?.items || []} rowKey="Issue_ID" size="middle" loading={issueLoading} pagination={{ pageSize: 20 }} />
           </Card>
         </>
       ),
@@ -148,12 +144,12 @@ export default function ApprovalReportsPage() {
         <>
           <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
             {statCard('Items Returned', parseInt(receiveData?.totals?.items || 0), '#52c41a')}
-            {statCard('Weight Returned', parseFloat(receiveData?.totals?.weight || 0), '#B8860B', formatWeight)}
+            {statCard('Weight Returned', parseFloat(receiveData?.totals?.weight || 0), '#3FC6E8', formatWeight)}
             {statCard('Value Returned', parseFloat(receiveData?.totals?.value || 0), '#1890ff', formatCurrency)}
           </Row>
-          <Card title="Approval Receive Vouchers" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card title="Approval Receive Vouchers" className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(receiveData?.items || [], 'approval_receive')}>CSV</Button>}>
-            <Table scroll={{ x: 'max-content' }} columns={receiveCols} dataSource={receiveData?.items || []} rowKey="Receive_ID" size="small" loading={receiveLoading} pagination={{ pageSize: 20 }} />
+            <Table bordered scroll={{ x: 'max-content' }} columns={receiveCols} dataSource={receiveData?.items || []} rowKey="Receive_ID" size="middle" loading={receiveLoading} pagination={{ pageSize: 20 }} />
           </Card>
         </>
       ),
@@ -164,12 +160,12 @@ export default function ApprovalReportsPage() {
         <>
           <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
             {statCard('Total Approval Out', parseInt(outstandingData?.totals?.totalOut || 0), '#fa8c16')}
-            {statCard('Pending Weight', parseFloat(outstandingData?.totals?.pendingWeight || 0), '#B8860B', formatWeight)}
+            {statCard('Pending Weight', parseFloat(outstandingData?.totals?.pendingWeight || 0), '#3FC6E8', formatWeight)}
             {statCard('Pending Value', parseFloat(outstandingData?.totals?.pendingValue || 0), '#1890ff', formatCurrency)}
           </Row>
-          <Card title="Outstanding by Party" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}
+          <Card title="Outstanding by Party" className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(outstandingData?.items || [], 'approval_outstanding')}>CSV</Button>}>
-            <Table scroll={{ x: 'max-content' }} columns={outstandingCols} dataSource={outstandingData?.items || []} rowKey="Party_ID" size="small" loading={outstandingLoading} pagination={{ pageSize: 20 }} />
+            <Table bordered scroll={{ x: 'max-content' }} columns={outstandingCols} dataSource={outstandingData?.items || []} rowKey="Party_ID" size="middle" loading={outstandingLoading} pagination={{ pageSize: 20 }} />
           </Card>
         </>
       ),
@@ -178,14 +174,33 @@ export default function ApprovalReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><SwapOutlined style={{ color: '#fa8c16', marginRight: 8 }} />Approval Reports</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Approval Reports</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Pending, Issue, Receive, and Outstanding — approval-out tracking</Text>
+          </div>
+        </Space>
         <div ref={dateRangeRef}>
-        <RangePicker value={dateRange} onChange={d => d && setDateRange(d)} format="DD-MMM-YYYY" />
+          <RangePicker size="large" value={dateRange} onChange={d => d && setDateRange(d)} format="DD-MMM-YYYY"
+            style={{ background: 'rgba(255,255,255,0.95)' }} />
         </div>
       </div>
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs size="large" activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
       </div>
 
       <PageTour steps={tourSteps} />

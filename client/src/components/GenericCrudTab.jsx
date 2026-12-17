@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, DatePicker, Select, Space, message } from 'antd';
+import { Table, Card, Button, Modal, Form, Input, InputNumber, DatePicker, Select, Space, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -43,16 +43,19 @@ export default function GenericCrudTab({
 
   return (
     <div>
-      <Space style={{ marginBottom: 12 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+      <Space style={{ marginBottom: 16 }}>
+        <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => setOpen(true)} style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}>
           {title}
         </Button>
         {extraButton}
       </Space>
-      <Table
-        size="small" columns={columns} dataSource={data || []} loading={isLoading}
-        rowKey={rowKey} pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }}
-      />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          size="middle" columns={columns} dataSource={data || []} loading={isLoading}
+          rowKey={rowKey} pagination={{ pageSize: 10 }} scroll={{ x: 'max-content' }}
+        />
+      </Card>
       <Modal title={title} open={open} onCancel={() => setOpen(false)} footer={null} destroyOnClose>
         <Form form={form} layout="vertical" onFinish={handleFinish} initialValues={initialValues}>
           {fields.map((f) => (
@@ -64,7 +67,7 @@ export default function GenericCrudTab({
                 <Input placeholder={f.placeholder} />}
             </Form.Item>
           ))}
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save
           </Button>
         </Form>

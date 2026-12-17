@@ -1,0 +1,147 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Jewellery ERP — Shop Setup</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #F4F5F7; color: #1a1a2e;
+  }
+  .card {
+    max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px;
+    padding: 32px 36px; box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: #666; margin: 0 0 24px; }
+  fieldset { border: none; padding: 0; margin: 0 0 20px; }
+  legend { font-size: 13px; font-weight: 700; color: #3FC6E8; margin-bottom: 10px; padding: 0; }
+  label { display: block; font-size: 12.5px; font-weight: 600; margin: 12px 0 4px; }
+  input {
+    width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 13.5px; outline: none;
+  }
+  input:focus { border-color: #3FC6E8; box-shadow: 0 0 0 3px rgba(63,198,232,0.15); }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  .hint { font-size: 11px; color: #999; margin-top: 3px; }
+  button {
+    width: 100%; margin-top: 20px; padding: 12px; border: none; border-radius: 8px;
+    background: #3FC6E8; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+  #status {
+    margin-top: 16px; padding: 12px 14px; border-radius: 8px; font-size: 12.5px;
+    display: none; white-space: pre-wrap;
+  }
+  #status.info { display: block; background: #E6FAFD; color: #0D2630; }
+  #status.error { display: block; background: #fff1f0; color: #a8071a; }
+  #status.success { display: block; background: #f6ffed; color: #237804; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>💎 Set Up This Shop</h1>
+    <p class="sub">One-time setup for this computer — creates this shop's own local database. Postgres must already be installed and running on this machine.</p>
+
+    <form id="setupForm">
+      <fieldset>
+        <legend>Your Shop</legend>
+        <label for="tenantId">Store / Tenant ID</label>
+        <input id="tenantId" required placeholder="e.g. TULASI_BLR" pattern="[A-Za-z0-9_]+" />
+        <div class="hint">Letters, numbers, underscore only — no spaces. This becomes part of your database's name.</div>
+
+        <label for="companyName">Shop / Company Name</label>
+        <input id="companyName" required placeholder="e.g. Tulasi Honesty Jewels" />
+
+        <div class="row">
+          <div>
+            <label for="city">City</label>
+            <input id="city" placeholder="e.g. Bangalore" />
+          </div>
+          <div>
+            <label for="brandCode">Brand Code (optional)</label>
+            <input id="brandCode" placeholder="e.g. TULASI" />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your Admin Login</legend>
+        <label for="adminUsername">Username</label>
+        <input id="adminUsername" required placeholder="e.g. owner" />
+        <label for="adminPassword">Password</label>
+        <input id="adminPassword" type="password" required minlength="8" placeholder="At least 8 characters" />
+      </fieldset>
+
+      <fieldset>
+        <legend>Local Postgres Connection</legend>
+        <div class="hint" style="margin-bottom:10px;">Ask whoever installed Postgres on this machine if you're unsure — these are usually fine as-is.</div>
+        <div class="row">
+          <div>
+            <label for="dbHost">Host</label>
+            <input id="dbHost" value="localhost" required />
+          </div>
+          <div>
+            <label for="dbPort">Port</label>
+            <input id="dbPort" value="5432" required />
+          </div>
+        </div>
+        <label for="dbUser">Postgres User</label>
+        <input id="dbUser" required placeholder="e.g. postgres" />
+        <label for="dbPassword">Postgres Password</label>
+        <input id="dbPassword" type="password" required />
+      </fieldset>
+
+      <button id="submitBtn" type="submit">Set Up My Shop</button>
+    </form>
+
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('setupForm');
+    const statusEl = document.getElementById('status');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function setStatus(kind, message) {
+      statusEl.className = kind;
+      statusEl.textContent = message;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      setStatus('info', 'Setting up your shop\'s database — this can take up to a minute, please wait…');
+
+      const data = {
+        tenantId: document.getElementById('tenantId').value.trim(),
+        companyName: document.getElementById('companyName').value.trim(),
+        city: document.getElementById('city').value.trim(),
+        brandCode: document.getElementById('brandCode').value.trim(),
+        adminUsername: document.getElementById('adminUsername').value.trim(),
+        adminPassword: document.getElementById('adminPassword').value,
+        dbHost: document.getElementById('dbHost').value.trim(),
+        dbPort: document.getElementById('dbPort').value.trim(),
+        dbUser: document.getElementById('dbUser').value.trim(),
+        dbPassword: document.getElementById('dbPassword').value,
+      };
+
+      try {
+        const result = await window.erpSetup.provision(data);
+        if (result && result.success) {
+          setStatus('success', '✓ Shop set up successfully! Starting your ERP now…');
+        } else {
+          setStatus('error', (result && result.error) || 'Setup failed for an unknown reason.');
+          submitBtn.disabled = false;
+        }
+      } catch (err) {
+        setStatus('error', 'Setup failed: ' + (err && err.message ? err.message : String(err)));
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -59,7 +59,7 @@ const generateInvoicePDF = async (tenantId, documentType, saleId) => {
 };
 
 const buildInvoiceHTML = (sale, items, tenant, template) => {
-  const primaryColor = template?.Primary_Color || '#B8860B';
+  const primaryColor = template?.Primary_Color || '#3FC6E8';
   const fontFamily = template?.Font_Family || 'Arial';
   const headerText = template?.Header_Text || {};
   const fieldLabels = template?.Field_Labels || {};
@@ -93,7 +93,7 @@ const buildInvoiceHTML = (sale, items, tenant, template) => {
   <meta charset="UTF-8">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: ${fontFamily}, sans-serif; font-size: 10pt; color: #1A1A1A; }
+    body { font-family: ${fontFamily}, sans-serif; font-size: 10pt; color: #0D2630; }
     .invoice { max-width: 800px; margin: 0 auto; padding: 20px; }
     .header { text-align: center; border-bottom: 2px solid ${primaryColor}; padding-bottom: 15px; margin-bottom: 15px; }
     .company-name { font-size: 24pt; font-weight: bold; color: ${primaryColor}; }
@@ -225,14 +225,14 @@ const buildKarigarSettlementHTML = (karigar, tenant, issues, totals, fromDate, t
 <!DOCTYPE html><html><head><meta charset="UTF-8">
 <style>
   body { font-family: Arial, sans-serif; font-size: 10pt; }
-  .title { text-align: center; font-size: 16pt; font-weight: bold; color: #B8860B; margin-bottom: 5px; }
+  .title { text-align: center; font-size: 16pt; font-weight: bold; color: #3FC6E8; margin-bottom: 5px; }
   .company { text-align: center; font-size: 12pt; margin-bottom: 15px; }
   table { width: 100%; border-collapse: collapse; margin: 15px 0; }
-  th { background: #B8860B; color: white; padding: 8px; }
+  th { background: #3FC6E8; color: white; padding: 8px; }
   td { padding: 7px; border-bottom: 1px solid #ddd; }
   .total-row { font-weight: bold; background: #f5f5f5; }
   .summary { margin-top: 20px; padding: 15px; background: #f9f9f9; border-radius: 4px; }
-  .net-pay { font-size: 14pt; font-weight: bold; color: #B8860B; border-top: 2px solid #B8860B; padding-top: 10px; }
+  .net-pay { font-size: 14pt; font-weight: bold; color: #3FC6E8; border-top: 2px solid #3FC6E8; padding-top: 10px; }
 </style></head><body>
   <div class="title">KARIGAR SETTLEMENT BILL</div>
   <div class="company">${tenant?.Company_Name || ''}</div>
@@ -332,14 +332,14 @@ const buildClosingReportHTML = (tenant, report) => {
   return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <style>
   body { font-family: Arial, sans-serif; font-size: 8pt; }
-  .title { text-align: center; font-size: 15pt; font-weight: bold; color: #B8860B; margin-bottom: 4px; }
+  .title { text-align: center; font-size: 15pt; font-weight: bold; color: #3FC6E8; margin-bottom: 4px; }
   .company { text-align: center; font-size: 11pt; margin-bottom: 4px; }
   .meta { text-align: center; font-size: 9pt; color: #555; margin-bottom: 14px; }
   table { width: 100%; border-collapse: collapse; }
-  th { background: #B8860B; color: white; padding: 5px 4px; font-size: 7.5pt; }
+  th { background: #3FC6E8; color: white; padding: 5px 4px; font-size: 7.5pt; }
   td { padding: 4px; border-bottom: 1px solid #ddd; font-size: 8pt; }
   tr:nth-child(even) { background: #fafafa; }
-  .total-row { font-weight: bold; background: #FDF6E3 !important; border-top: 2px solid #B8860B; }
+  .total-row { font-weight: bold; background: #E6FAFD !important; border-top: 2px solid #3FC6E8; }
 </style></head><body>
   <div class="title">CLOSING REPORT</div>
   <div class="company">${tenant?.Company_Name || ''}</div>

@@ -3,12 +3,13 @@ import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Input, InputNumber, Select, DatePicker, Row, Col, message, Descriptions, Divider,
 } from 'antd';
-import { PlusOutlined, BankOutlined, DollarOutlined } from '@ant-design/icons';
+import { PlusOutlined, BankOutlined, DollarOutlined, WalletOutlined, FileDoneOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { pawnbrokingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import CustomerSearchModal from '../pos/CustomerSearchModal';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -83,26 +84,55 @@ export default function PawnbrokingPage() {
     { title: 'Actions', render: (_, r) => <Button size="small" onClick={() => setDetailModal(r.Loan_ID)}>Manage</Button> },
   ];
 
+  const totalOutstanding = (loans || []).reduce((s, l) => s + parseFloat(l.Principal_Outstanding || 0), 0);
+  const activeCount = (loans || []).filter((l) => l.Status === 'Active').length;
+  const overdueCount = (loans || []).filter((l) => l.Status === 'Overdue').length;
+
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><BankOutlined style={{ color: '#B8860B' }} />Pawnbroking / Gold Loans</Space></Title>
-        <Space>
-          <div ref={filterRef}>
-            <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 160 }} allowClear placeholder="Filter by status">
-              {['Active', 'Redeemed', 'Overdue', 'Auctioned'].map((s) => <Option key={s} value={s}>{s}</Option>)}
-            </Select>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BankOutlined />
           </div>
-          <Button ref={newBtnRef} type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateModal(true)}>
-            New Loan
-          </Button>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Pawnbroking / Gold Loans</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Pledge loans, interest collection, redemption and auction tracking</Text>
+          </div>
         </Space>
+        <Button ref={newBtnRef} size="large" icon={<PlusOutlined />} style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={() => setCreateModal(true)}>
+          New Loan
+        </Button>
+      </div>
+
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Outstanding Principal" value={totalOutstanding} formatter={formatCurrency} icon={<WalletOutlined />} color="#ff4d4f" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Active Loans" value={activeCount} icon={<FileDoneOutlined />} color="#3FC6E8" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={40} />
+        <KPICard title="Overdue" value={overdueCount} icon={<BankOutlined />} color="#fa8c16" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={80} />
+      </Row>
+
+      <div ref={filterRef}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
+        <Select value={filterStatus} onChange={setFilterStatus} size="large" style={{ width: 220 }} allowClear placeholder="Filter by status">
+          {['Active', 'Redeemed', 'Overdue', 'Auctioned'].map((s) => <Option key={s} value={s}>{s}</Option>)}
+        </Select>
+      </Card>
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
-        <Table scroll={{ x: 'max-content' }} columns={columns} dataSource={loans || []} loading={isLoading}
-          rowKey="Loan_ID" size="small" pagination={{ pageSize: 20 }} />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered scroll={{ x: 'max-content' }} columns={columns} dataSource={loans || []} loading={isLoading}
+          rowKey="Loan_ID" size="middle" pagination={{ pageSize: 20 }} />
       </Card>
       </div>
       <PageTour steps={tourSteps} />
@@ -190,7 +220,7 @@ export default function PawnbrokingPage() {
           <Form.Item name="Remarks" label="Remarks" style={{ marginTop: 16 }}>
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B', marginTop: 8 }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8', marginTop: 8 }}>
             Create Loan
           </Button>
         </Form>
@@ -260,7 +290,7 @@ export default function PawnbrokingPage() {
                   </Form.Item>
                   <Form.Item>
                     <Button type="primary" htmlType="submit" icon={<DollarOutlined />} loading={txnMutation.isPending}
-                      style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+                      style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
                       Record
                     </Button>
                   </Form.Item>

@@ -5,11 +5,11 @@
 
 /* ── Root variables ─────────────────────────────────────────────────────────── */
 :root {
-  --gold:         #B8860B;
-  --gold-light:   #D4A017;
-  --gold-pale:    #FFF8E7;
-  --dark:         #1A1A1A;
-  --dark-2:       #2A2A2A;
+  --gold:         #3FC6E8;
+  --gold-light:   #6FD4EE;
+  --gold-pale:    #E6FAFD;
+  --dark:         #0D2630;
+  --dark-2:       #163B49;
   --sidebar-w:    240px;
   --sidebar-w-sm: 80px;
   --header-h:     60px;
@@ -34,8 +34,14 @@
   --info:         #2563eb;
   --info-bg:      #eff6ff;
 
-  --ink-900:      #111827; /* headings */
-  --ink-700:      #374151; /* body text */
+  /* Overridden at runtime by uiThemeStore.js from the admin's saved
+     Font_Color — headings/body text both follow it (hierarchy still comes
+     through via font-weight), while secondary/caption/border tones below
+     stay fixed neutrals so muted text doesn't disappear into whatever
+     color gets picked. */
+  --app-font-color: #1a1a2e;
+  --ink-900:      var(--app-font-color); /* headings */
+  --ink-700:      var(--app-font-color); /* body text */
   --ink-500:      #6b7280; /* secondary/caption */
   --ink-300:      #d1d5db; /* borders/dividers */
   --ink-100:      #f3f4f6; /* subtle backgrounds */
@@ -64,7 +70,7 @@ body {
   font-weight: var(--app-font-weight);
   text-transform: var(--app-text-case);
   background: #F4F5F7;
-  color: #1a1a2e;
+  color: var(--app-font-color);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
@@ -80,13 +86,30 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 
-/* ── Sidebar ─────────────────────────────────────────────────────────────────── */
-.ant-layout-sider { background: var(--dark) !important; }
+/* ── Sidebar ─────────────────────────────────────────────────────────────────
+   Solid brand-color surface (the exact --gold token) rather than a dark
+   panel — the Menu's own component tokens (main.jsx) sit on top of this
+   with `darkItemBg: transparent`, so this shows through every row. Text/
+   icon tokens there are tuned for a light/bright surface (dark ink, not
+   the white-on-black scheme a dark sidebar would use). ──────────────────── */
+.ant-layout-sider {
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold) 100%) !important;
+}
+/* AntD's Layout.Sider inlines its own dark background directly onto the
+   nested Menu DOM node for a dark-themed Sider, which wins over the
+   `darkItemBg: transparent` component-token CSS class (a plain inline
+   style beats a non-!important class rule). Forcing it transparent here
+   so the Sider's own --gold surface above actually shows through. */
+.ant-layout-sider .ant-menu,
+.ant-drawer-body .ant-menu {
+  background: transparent !important;
+}
 
 .sidebar-scroll {
   height: calc(100vh - var(--gold-bar-h) - var(--header-h));
   overflow-y: auto;
   overflow-x: hidden;
+  padding-top: 6px;
 }
 .sidebar-scroll::-webkit-scrollbar { width: 3px; }
 .sidebar-scroll::-webkit-scrollbar-track { background: #1a1a1a; }
@@ -102,6 +125,9 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   padding: 0 16px;
   flex-shrink: 0;
   gap: 10px;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 3px 14px rgba(0,0,0,0.3);
 }
 .erp-logo-bar span {
   color: white;
@@ -109,6 +135,89 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   font-size: 14px;
   letter-spacing: 0.5px;
   white-space: nowrap;
+}
+
+/* Selected row gets a crisp left accent bar on top of the soft dark tint
+   (darkItemSelectedBg in main.jsx) — scoped to the sidebar/drawer only,
+   never the horizontal header-layout menu, where a left bar reads oddly on
+   a row that isn't against a true left edge. White, not --gold-light, since
+   the sidebar surface itself is now --gold — a same-hue bar would vanish. */
+.ant-layout-sider .ant-menu-item-selected,
+.ant-drawer-body .ant-menu-item-selected {
+  box-shadow: inset 3px 0 0 #ffffff;
+}
+.ant-layout-sider .ant-menu-item,
+.ant-layout-sider .ant-menu-submenu-title,
+.ant-drawer-body .ant-menu-item,
+.ant-drawer-body .ant-menu-submenu-title {
+  transition: background 0.16s ease, color 0.16s ease !important;
+  font-weight: 500 !important;
+  font-size: 13.5px !important;
+}
+.ant-layout-sider .ant-menu-item-selected,
+.ant-drawer-body .ant-menu-item-selected {
+  font-weight: 600 !important;
+}
+.ant-layout-sider .ant-menu-item-group-title {
+  font-weight: 700 !important;
+  letter-spacing: 0.5px;
+}
+
+/* ── Horizontal header-layout menu (MainLayout's isHeaderLayout mode) ────────
+   Client feedback: menu text read as hard to understand / inconsistent
+   weight, and the "…" overflow dropdown in particular showed some items
+   almost invisible. Root cause — AntD's horizontal `theme="dark"` Menu
+   still renders every FLYOUT (a submenu like "Transaction", and the auto
+   "…" overflow for whatever doesn't fit in the bar) as a LIGHT popup
+   attached to document.body, but kept applying the *dark* theme's item
+   text color token (a mid-grey meant for a dark background) to it — grey
+   text on a near-white popup, borderline invisible depending on which
+   AntD internally decided needed the dark-token fallback. Fixing this
+   with real rules instead of a token patch, since the popup is a portal
+   outside any scoped selector main.jsx's theme tokens could target per-row. */
+.ant-menu-horizontal > .ant-menu-item,
+.ant-menu-horizontal > .ant-menu-submenu > .ant-menu-submenu-title {
+  font-weight: 600 !important;
+  font-size: 14.5px !important;
+}
+/* The popup panel's own background — AntD's dark Menu theme derives this
+   from `popupBg: darkItemBg` (see menu/style/index.js), so our
+   `darkItemBg: transparent` (main.jsx, needed so the Sider's own --gold
+   surface shows through every inline row) also made every FLYOUT popup
+   transparent, letting the page content behind it show through. This
+   applies regardless of which menu the flyout came from — the collapsed
+   Sider's icon-rail popup, an inline submenu's popup, or the horizontal
+   header menu's overflow — they all render via this one portal class. */
+.ant-menu-submenu-popup > .ant-menu {
+  background: #ffffff !important;
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+.ant-menu-submenu-popup .ant-menu-item,
+.ant-menu-submenu-popup .ant-menu-submenu-title {
+  color: var(--ink-900, #111827) !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  opacity: 1 !important;
+}
+.ant-menu-submenu-popup .ant-menu-item-icon,
+.ant-menu-submenu-popup .ant-menu-submenu-title .anticon {
+  color: inherit !important;
+}
+.ant-menu-submenu-popup .ant-menu-item:hover,
+.ant-menu-submenu-popup .ant-menu-submenu-title:hover {
+  color: var(--gold) !important;
+  background: var(--gold-pale) !important;
+}
+.ant-menu-submenu-popup .ant-menu-item-selected {
+  color: var(--gold) !important;
+  font-weight: 700 !important;
+}
+.ant-menu-submenu-popup .ant-menu-item-group-title {
+  font-weight: 700 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.4px;
+  color: #8a8a8a !important;
 }
 
 /* ── Gold Rate Bar ───────────────────────────────────────────────────────────── */
@@ -211,7 +320,7 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   font-size: 13px;
 }
 .erp-table .ant-table-tbody > tr:hover > td {
-  background: #FFF8E7 !important;
+  background: #E6FAFD !important;
 }
 
 /* Responsive table scroll container */
@@ -270,8 +379,36 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 }
 .pos-cart-card-body { flex: 1; min-width: 0; }
 .pos-cart-card-title { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.pos-cart-card-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 10px; color: #888; margin-top: 4px; }
+.pos-cart-card-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #888; margin-top: 4px; }
 .pos-cart-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+
+/* Roomier rows + bigger header text now that the POS cart table carries
+   larger text throughout — size="small" was removed in favor of this. */
+.pos-cart-table .ant-table-thead > tr > th { font-size: 12.5px; font-weight: 700; padding: 10px 12px; }
+.pos-cart-table .ant-table-tbody > tr > td { padding: 12px; }
+.pos-cart-table .ant-table-tbody > tr:hover > td { background: var(--gold-pale) !important; }
+
+/* Premium panel treatment for the three POS columns (Customer / Cart / Bill) */
+.pos-panel-enter { animation: dashCardIn 0.4s cubic-bezier(.16,1,.3,1) both; }
+
+.pos-recent-bill-card { transition: box-shadow .15s ease, border-color .15s ease; }
+.pos-recent-bill-card:hover { box-shadow: var(--shadow-sm); border-color: rgba(63,198,232,.35) !important; }
+
+/* ── Master Management hub ───────────────────────────────────────────────────── */
+.master-hub-tabs .ant-tabs-tab {
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 18px !important;
+}
+.master-hub-tabs .ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--gold) !important; }
+.master-hub-tabs .ant-tabs-card .ant-tabs-tab { border-radius: 10px 10px 0 0 !important; }
+.master-hub-tabs .ant-tabs-card .ant-tabs-tab-active { background: #fff !important; border-color: var(--ink-100) !important; border-bottom-color: #fff !important; }
+
+.master-table .ant-table-thead > tr > th { font-size: 12.5px; font-weight: 700; padding: 10px 12px; }
+.master-table .ant-table-tbody > tr > td { padding: 11px 12px; font-size: 13px; }
+.master-table .ant-table-tbody > tr:hover > td { background: var(--gold-pale) !important; }
+
+.master-form .ant-form-item { margin-bottom: 14px; }
 
 /* ── Customer display (fullscreen kiosk) ─────────────────────────────────────── */
 .customer-display {
@@ -333,6 +470,52 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 .mobile-nav-item:hover { background: var(--gold-pale); color: var(--gold); }
 .mobile-nav-item .nav-icon { font-size: 20px; line-height: 1; }
 .mobile-nav-item .nav-label { font-size: 10px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 56px; }
+
+/* ── Dashboard: equal-size cards ────────────────────────────────────────────
+   1) KPI strip — AntD's Col span is a fixed percentage per breakpoint
+      (e.g. lg=4 -> exactly 6 per row), so a section with 7-8 KPI cards
+      (Hybrid, when every optional module is on) wraps to a trailing row
+      with just 1-2 cards and a big empty gap beside them. Growing/shrinking
+      each card instead of fixing its width makes any count fill the row
+      evenly, with no lopsided trailing row at any card count.
+   2) Detail panels below the KPI strip (Counter Performance, Stock chart,
+      Scheme Status, Low Stock, etc.) sit two-per-row but each one's content
+      is a different shape (a 3-row table vs. a full chart vs. a 4-cell
+      stat grid) — Card hugs its own content by default, so two cards in
+      the same row end up visibly different heights. Row's flexbox already
+      stretches each Col to the row's tallest sibling (CSS default
+      `align-items: stretch`, since none of these Rows override `align`);
+      the one piece missing was the Card itself filling that Col height
+      instead of hugging its own content — `height: 100%` does exactly
+      that, and the body growing (`flex: 1`) gives short content (an Alert,
+      a 4-cell stat row) room instead of leaving the Card itself short. ── */
+.kpi-col {
+  flex: 1 1 170px !important;
+  max-width: none !important;
+}
+
+.dash-panel-enter {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  /* Client feedback: the default AntD card border (#F0F0F0) was too faint
+     to tell panels apart from the page background — a clearly visible
+     border makes each section read as its own distinct block. */
+  border: 1px solid var(--ink-300, #d1d5db) !important;
+}
+.dash-panel-enter > .ant-card-head {
+  border-bottom: 1px solid var(--ink-300, #d1d5db) !important;
+}
+.dash-panel-enter > .ant-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.dash-chart-card > .ant-card-body {
+  align-items: center;
+  justify-content: center;
+}
 
 /* ── Mobile layout adjustments ───────────────────────────────────────────────── */
 @media (max-width: 768px) {
@@ -450,4 +633,220 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   .mobile-bottom-nav,
   .no-print { display: none !important; }
   .ant-layout-content { margin-left: 0 !important; padding: 0 !important; }
+}
+
+/* ── Premium login page ──────────────────────────────────────────────────────── */
+@keyframes loginOrbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(3%, -4%) scale(1.06); }
+  66%      { transform: translate(-3%, 3%) scale(0.96); }
+}
+@keyframes loginSparkleTwinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.85); }
+  50%      { opacity: 0.9;  transform: scale(1.15); }
+}
+@keyframes loginCardIn {
+  0%   { opacity: 0; transform: translateY(18px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0)     scale(1); }
+}
+@keyframes loginGoldSweep {
+  0%   { transform: translateX(-120%) skewX(-15deg); }
+  100% { transform: translateX(220%)  skewX(-15deg); }
+}
+@keyframes loginBrandFadeUp {
+  0%   { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes loginHaloSpin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes loginHaloSpinReverse {
+  0%   { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes loginLogoBreathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.045); }
+}
+@keyframes loginGlowPulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 0.9;  transform: scale(1.12); }
+}
+
+.login-hero-center {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-hero-glow {
+  position: absolute;
+  inset: -20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(111,212,238,.45) 0%, transparent 70%);
+  filter: blur(18px);
+  animation: loginGlowPulse 4s ease-in-out infinite;
+}
+.login-hero-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(111,212,238,.9) 60deg, transparent 140deg, transparent 220deg, rgba(63,198,232,.8) 290deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  animation: loginHaloSpin 7s linear infinite;
+}
+.login-hero-ring--outer {
+  inset: -34px;
+  opacity: .55;
+  animation: loginHaloSpinReverse 11s linear infinite;
+}
+.login-hero-logo-wrap {
+  position: relative;
+  z-index: 1;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #262219, #141210 70%);
+  border: 1px solid rgba(111,212,238,.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: loginLogoBreathe 5s ease-in-out infinite;
+  box-shadow: 0 0 40px rgba(0,0,0,.5), inset 0 0 20px rgba(111,212,238,.08);
+}
+.login-hero-orbit {
+  position: absolute;
+  inset: -44px;
+  border-radius: 50%;
+  animation: loginHaloSpin linear infinite;
+  pointer-events: none;
+}
+.login-hero-orbit span {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--gold-light);
+  box-shadow: 0 0 10px 3px rgba(111,212,238,.8);
+}
+
+.login-brand-panel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  background: radial-gradient(ellipse at 30% 20%, #163B49 0%, var(--dark) 45%, #141225 100%);
+}
+@media (max-width: 899px) {
+  .login-brand-panel { display: none; }
+  .login-mobile-logo { display: block !important; }
+}
+.login-brand-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  animation: loginOrbFloat 16s ease-in-out infinite;
+  pointer-events: none;
+}
+.login-sparkle {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--gold-light);
+  box-shadow: 0 0 8px 2px rgba(111,212,238,.7);
+  animation: loginSparkleTwinkle 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.login-card-enter { animation: loginCardIn 0.55s cubic-bezier(.16,1,.3,1) both; }
+.login-brand-copy > * { animation: loginBrandFadeUp 0.7s cubic-bezier(.16,1,.3,1) both; }
+
+.login-submit-btn { position: relative; overflow: hidden; }
+.login-submit-btn::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 40%; height: 100%;
+  background: linear-gradient(120deg, transparent, rgba(255,255,255,.35), transparent);
+  animation: loginGoldSweep 3.2s ease-in-out infinite;
+  animation-delay: 1s;
+}
+
+.login-input .ant-input-affix-wrapper,
+.login-input.ant-input-affix-wrapper {
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+.login-input .ant-input-affix-wrapper:hover,
+.login-input .ant-input-affix-wrapper-focused,
+.login-input.ant-input-affix-wrapper:hover,
+.login-input.ant-input-affix-wrapper-focused {
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 3px rgba(63,198,232,.12) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-brand-orb, .login-sparkle, .login-card-enter,
+  .login-brand-copy > *, .login-submit-btn::after,
+  .login-hero-glow, .login-hero-ring, .login-hero-logo-wrap, .login-hero-orbit {
+    animation: none !important;
+  }
+}
+
+/* ── Premium dashboard ──────────────────────────────────────────────────────── */
+@keyframes dashCardIn {
+  0%   { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.kpi-card-enter { animation: dashCardIn 0.45s cubic-bezier(.16,1,.3,1) both; }
+.dash-panel-enter { animation: dashCardIn 0.5s cubic-bezier(.16,1,.3,1) both; }
+/* Staggered entrance across a KPI row — scales to any number of cards
+   without each caller having to pass its own index/delay. */
+.kpi-col:nth-child(1) .kpi-card-enter { animation-delay: 0ms; }
+.kpi-col:nth-child(2) .kpi-card-enter { animation-delay: 50ms; }
+.kpi-col:nth-child(3) .kpi-card-enter { animation-delay: 100ms; }
+.kpi-col:nth-child(4) .kpi-card-enter { animation-delay: 150ms; }
+.kpi-col:nth-child(5) .kpi-card-enter { animation-delay: 200ms; }
+.kpi-col:nth-child(6) .kpi-card-enter { animation-delay: 250ms; }
+.kpi-col:nth-child(7) .kpi-card-enter { animation-delay: 300ms; }
+.kpi-col:nth-child(8) .kpi-card-enter { animation-delay: 350ms; }
+
+.kpi-icon-badge { transition: transform .2s ease, box-shadow .2s ease; }
+.erp-card-elevated:hover .kpi-icon-badge { transform: scale(1.08); }
+
+@keyframes dashHeaderSheen {
+  0%   { transform: translateX(-30%); }
+  100% { transform: translateX(130%); }
+}
+.dash-header-premium {
+  position: relative;
+  overflow: hidden;
+}
+.dash-header-premium::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 35%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.14), transparent);
+  animation: dashHeaderSheen 6s ease-in-out infinite;
+  pointer-events: none;
+}
+.dash-header-premium::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+  opacity: .35;
+  pointer-events: none;
+}
+
+.dash-chart-card .recharts-default-tooltip { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card-enter, .dash-panel-enter, .dash-header-premium::before { animation: none !important; }
 }

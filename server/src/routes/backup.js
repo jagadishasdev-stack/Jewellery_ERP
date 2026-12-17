@@ -10,11 +10,16 @@
  * every tenant-scoped table at once, unlike routine day-to-day actions.
  */
 const router = require('express').Router();
+const fs = require('fs');
+const { body, validationResult } = require('express-validator');
 const db = require('../db/tenantDb').tenantDb;
-const { sendSuccess, sendError } = require('../utils/response');
+const controlDb = require('../db/knex');
+const { sendSuccess, sendError, sendValidationError } = require('../utils/response');
 const { authenticate, requirePermission } = require('../middleware/auth');
+const { runBackupForTenant } = require('../services/backupService');
+const { getTenantBackupDir } = require('../utils/backupDir');
 
-const ROW_CAP = 5000; // a hard cap per table, surfaced via `truncated`, not silent
+const ROW_CAP = 5000; // a hard cap per table, surfaced via `truncated`, not silent — only for the quick browser-download /export route below; the scheduled/manual disk backups below are deliberately uncapped
 
 // ── GET /api/backup/tables — which tables this export covers, and how
 // many rows each currently has for this tenant, before actually pulling
@@ -61,6 +66,109 @@ router.get('/export', authenticate, requirePermission('tenant_management'), asyn
     return sendSuccess(res, result);
   } catch (err) {
     return sendError(res, 500, 'Failed to export backup.');
+  }
+});
+
+// ── Automated backup scheduling ─────────────────────────────────────────────
+// Separate from /tables and /export above (those stay as a quick, uncapped-
+// nothing-written-to-disk browser download) — this is the complete SQL+JSON
+// pair written to disk on a schedule, see services/backupService.js.
+
+const ALLOWED_INTERVALS = [15, 30, 60, 120, 360, 1440]; // minutes: 15m, 30m, 1h, 2h, 6h, 24h
+
+// ─── GET /api/backup/settings ───────────────────────────────────────────────
+router.get('/settings', authenticate, requirePermission('tenant_management'), async (req, res) => {
+  try {
+    const row = await controlDb('tbl_tenant_backup_settings').where({ Tenant_ID: req.user.tenantId }).first();
+    const backupDir = getTenantBackupDir(req.user.tenantId);
+    return sendSuccess(res, {
+      ...(row || {
+        Tenant_ID: req.user.tenantId, Enabled: false, Interval_Minutes: 15, Retention_Count: 96,
+        Last_Run_At: null, Last_Status: null, Last_Error: null,
+      }),
+      Backup_Dir: backupDir,
+    });
+  } catch (err) {
+    return sendError(res, 500, 'Failed to load backup settings.');
+  }
+});
+
+// ─── PUT /api/backup/settings ───────────────────────────────────────────────
+router.put('/settings', authenticate, requirePermission('tenant_management'), [
+  body('Enabled').isBoolean(),
+  body('Interval_Minutes').isInt().custom((v) => ALLOWED_INTERVALS.includes(parseInt(v))),
+  body('Retention_Count').isInt({ min: 5, max: 2000 }),
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return sendValidationError(res, errors.array());
+
+  try {
+    const tenantId = req.user.tenantId;
+    const { Enabled, Interval_Minutes, Retention_Count } = req.body;
+    const existing = await controlDb('tbl_tenant_backup_settings').where({ Tenant_ID: tenantId }).first();
+    const payload = {
+      Enabled: !!Enabled, Interval_Minutes, Retention_Count,
+      Updated_By: req.user.username, Updated_Date: new Date(),
+    };
+    let row;
+    if (existing) {
+      [row] = await controlDb('tbl_tenant_backup_settings').where({ Tenant_ID: tenantId }).update(payload).returning('*');
+    } else {
+      [row] = await controlDb('tbl_tenant_backup_settings').insert({ Tenant_ID: tenantId, ...payload }).returning('*');
+    }
+    return sendSuccess(res, row, 'Backup settings saved.');
+  } catch (err) {
+    return sendError(res, 500, 'Failed to save backup settings.');
+  }
+});
+
+// ─── GET /api/backup/history ────────────────────────────────────────────────
+router.get('/history', authenticate, requirePermission('tenant_management'), async (req, res) => {
+  try {
+    const limit = Math.min(parseInt(req.query.limit) || 50, 200);
+    const rows = await controlDb('tbl_backup_history')
+      .where({ Tenant_ID: req.user.tenantId })
+      .orderBy('Started_At', 'desc')
+      .limit(limit);
+    return sendSuccess(res, rows);
+  } catch (err) {
+    return sendError(res, 500, 'Failed to load backup history.');
+  }
+});
+
+// ─── POST /api/backup/run-now ───────────────────────────────────────────────
+// Runs synchronously (the caller waits) since a complete tenant backup is
+// normally fast — large tenants just take a bit longer, there's no risk in
+// waiting for it like there would be for a destructive operation.
+router.post('/run-now', authenticate, requirePermission('tenant_management'), async (req, res) => {
+  try {
+    const result = await runBackupForTenant(req.user.tenantId, 'manual');
+    return sendSuccess(res, result, 'Backup completed.');
+  } catch (err) {
+    return sendError(res, 500, err.message || 'Backup failed.');
+  }
+});
+
+// ─── GET /api/backup/download/:backupId/:format ─────────────────────────────
+// Streams a previously-written .sql or .json file back from disk — the
+// browser download these produce on demand (GET /export above) never
+// touches disk, but files written by the scheduler/run-now live only on
+// this server's filesystem until downloaded this way.
+router.get('/download/:backupId/:format', authenticate, requirePermission('tenant_management'), async (req, res) => {
+  try {
+    const { backupId, format } = req.params;
+    if (!['sql', 'json'].includes(format)) return sendError(res, 400, 'Format must be sql or json.');
+
+    const row = await controlDb('tbl_backup_history')
+      .where({ Backup_ID: backupId, Tenant_ID: req.user.tenantId }).first();
+    if (!row) return sendError(res, 404, 'Backup not found.');
+
+    const filePath = format === 'sql' ? row.Sql_File_Path : row.Json_File_Path;
+    if (!filePath || !fs.existsSync(filePath)) return sendError(res, 404, 'Backup file no longer exists on disk.');
+
+    return res.download(filePath);
+  } catch (err) {
+    return sendError(res, 500, 'Failed to download backup file.');
   }
 });
 

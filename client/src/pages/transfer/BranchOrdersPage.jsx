@@ -8,7 +8,7 @@
  */
 import React, { useState } from 'react';
 import { Table, Card, Button, Modal, Form, Input, InputNumber, Select, Space, Tag, Typography, message, Popconfirm } from 'antd';
-import { PlusOutlined, CheckOutlined, CloseOutlined, LinkOutlined } from '@ant-design/icons';
+import { PlusOutlined, CheckOutlined, CloseOutlined, LinkOutlined, SwapOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { branchOrderRequestApi, tenantApi } from '../../api/modules';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
@@ -16,7 +16,7 @@ import { useAuthStore } from '../../store/authStore';
 import { formatWeight } from '../../utils/calculations';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const STATUS_COLOR = { Requested: 'blue', Approved: 'orange', Transferred: 'green', Rejected: 'red', Cancelled: 'default' };
 
@@ -94,26 +94,40 @@ export default function BranchOrdersPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Branch Orders</div>
-          <div className="page-header-sub">A branch requesting stock it needs — approve, then fulfill via the real Transfer flow</div>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateOpen(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Branch Orders</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>A branch requesting stock it needs — approve, then fulfill via the real Transfer flow</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
           New Request
         </Button>
       </div>
 
-      <Card className="erp-card" style={{ marginBottom: 12 }} bodyStyle={{ padding: '12px 16px' }}>
-        <Select allowClear placeholder="All statuses" style={{ width: 180 }} value={statusFilter} onChange={setStatusFilter}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
+        <Select allowClear placeholder="All statuses" size="large" style={{ width: 200 }} value={statusFilter} onChange={setStatusFilter}
           options={['Requested', 'Approved', 'Transferred', 'Rejected', 'Cancelled'].map((s) => ({ value: s, label: s }))} />
       </Card>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
-        <div className="table-responsive">
-          <Table className="erp-table" columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Request_ID"
-            pagination={{ pageSize: 20 }} size="small" scroll={{ x: 1000 }} />
-        </div>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Request_ID"
+          pagination={{ pageSize: 20 }} size="middle" scroll={{ x: 1000 }} />
       </Card>
 
       <Modal title="New Branch Order Request" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} destroyOnClose>
@@ -137,7 +151,7 @@ export default function BranchOrdersPage() {
           <Form.Item name="Notes" label="Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Create Request
           </Button>
         </Form>
@@ -148,7 +162,7 @@ export default function BranchOrdersPage() {
           <Form.Item name="Source_Branch_ID" label="Which branch will supply this?" rules={[{ required: true }]}>
             <Select showSearch options={(branches || []).filter((b) => b.Branch_ID !== approveTarget?.Requesting_Branch_ID).map((b) => ({ value: b.Branch_ID, label: b.Branch_Name }))} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={approveMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={approveMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Approve
           </Button>
         </Form>
@@ -160,7 +174,7 @@ export default function BranchOrdersPage() {
           <Form.Item name="Transfer_ID" label="Transfer ID" rules={[{ required: true }]}>
             <InputNumber style={{ width: '100%' }} min={1} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={linkMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={linkMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Link
           </Button>
         </Form>

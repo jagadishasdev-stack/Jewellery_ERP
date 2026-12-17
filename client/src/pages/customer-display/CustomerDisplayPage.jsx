@@ -34,8 +34,8 @@ export default function CustomerDisplayPage() {
       setShopInfo({
         name: s.Header_Message || 'Welcome',
         footer: s.Footer_Message || '100% BIS Hallmarked Gold',
-        bgColor: s.Background_Color || '#1A1A1A',
-        accentColor: s.Accent_Color || '#FFD700',
+        bgColor: s.Background_Color || '#0D2630',
+        accentColor: s.Accent_Color || '#8CDDF1',
       });
     }).catch(() => {});
 
@@ -113,7 +113,7 @@ export default function CustomerDisplayPage() {
       <div style={S.screen}>
         <div style={S.paymentComplete}>
           <div style={S.checkmark}>✓</div>
-          <div style={{ fontSize: 48, fontWeight: 900, color: '#FFD700', marginBottom: 12 }}>Thank You!</div>
+          <div style={{ fontSize: 48, fontWeight: 900, color: '#8CDDF1', marginBottom: 12 }}>Thank You!</div>
           <div style={{ fontSize: 24, color: '#ccc' }}>Payment Received Successfully</div>
           <div style={{ fontSize: 16, color: '#888', marginTop: 16 }}>Please visit us again 💎</div>
           <div style={{ marginTop: 32, fontSize: 14, color: '#555' }}>{shopInfo.footer}</div>
@@ -130,7 +130,7 @@ export default function CustomerDisplayPage() {
       <div style={S.screen}>
         <div style={S.idleScreen}>
           <div style={{ fontSize: 72, marginBottom: 16 }}>💎</div>
-          <div style={{ fontSize: 52, fontWeight: 900, color: '#FFD700', marginBottom: 8 }}>
+          <div style={{ fontSize: 52, fontWeight: 900, color: '#8CDDF1', marginBottom: 8 }}>
             {shopInfo.name}
           </div>
           <div style={{ fontSize: 18, color: '#888', marginBottom: 40 }}>
@@ -152,7 +152,7 @@ export default function CustomerDisplayPage() {
                 ].filter(r => r.value).map(r => (
                   <div key={r.label} style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>{r.label}</div>
-                    <div style={{ fontSize: 22, fontWeight: 700, color: '#FFD700' }}>
+                    <div style={{ fontSize: 22, fontWeight: 700, color: '#8CDDF1' }}>
                       ₹{parseFloat(r.value).toLocaleString('en-IN')}
                     </div>
                     <div style={{ fontSize: 10, color: '#666' }}>per gram</div>
@@ -180,7 +180,7 @@ export default function CustomerDisplayPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ fontSize: 26 }}>💎</span>
           <div>
-            <div style={{ color: '#FFD700', fontWeight: 700, fontSize: 16 }}>{shopInfo.name}</div>
+            <div style={{ color: '#8CDDF1', fontWeight: 700, fontSize: 16 }}>{shopInfo.name}</div>
             <div style={{ color: '#888', fontSize: 11 }}>{counterName}</div>
           </div>
         </div>
@@ -220,7 +220,7 @@ export default function CustomerDisplayPage() {
               <span style={{ flex: 1, textAlign: 'center', color: '#999', fontSize: 13 }}>
                 {formatCurrency(item.makingCharge)}
               </span>
-              <span style={{ flex: 1.5, textAlign: 'right', color: '#FFD700', fontWeight: 700, fontSize: 16 }}>
+              <span style={{ flex: 1.5, textAlign: 'right', color: '#8CDDF1', fontWeight: 700, fontSize: 16 }}>
                 {formatCurrency(item.price)}
               </span>
             </div>
@@ -274,22 +274,22 @@ export default function CustomerDisplayPage() {
 
 const S = {
   screen: {
-    background: '#1A1A1A', color: '#FFF',
+    background: '#0D2630', color: '#FFF',
     minHeight: '100vh', display: 'flex', flexDirection: 'column',
     fontFamily: "'Inter', Arial, sans-serif", overflow: 'hidden',
   },
   header: {
     background: '#111', padding: '14px 28px',
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    borderBottom: '2px solid #B8860B',
+    borderBottom: '2px solid #3FC6E8',
   },
   customerBadge: {
-    background: '#B8860B22', border: '1px solid #B8860B',
-    padding: '5px 14px', borderRadius: 20, fontSize: 14, color: '#FFD700',
+    background: '#3FC6E822', border: '1px solid #3FC6E8',
+    padding: '5px 14px', borderRadius: 20, fontSize: 14, color: '#8CDDF1',
   },
   tableHeader: {
     display: 'flex', padding: '10px 16px',
-    background: '#B8860B', color: 'white', fontWeight: 700,
+    background: '#3FC6E8', color: 'white', fontWeight: 700,
     fontSize: 13, borderRadius: 6, marginTop: 14, marginBottom: 6,
   },
   itemRow: {
@@ -297,15 +297,15 @@ const S = {
     borderBottom: '1px solid #2a2a2a', alignItems: 'center',
   },
   purityBadge: {
-    background: '#B8860B22', border: '1px solid #B8860B',
-    color: '#FFD700', padding: '2px 8px', borderRadius: 10, fontSize: 11,
+    background: '#3FC6E822', border: '1px solid #3FC6E8',
+    color: '#8CDDF1', padding: '2px 8px', borderRadius: 10, fontSize: 11,
   },
   summaryContainer: {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-    padding: '18px 28px', background: '#111', borderTop: '2px solid #B8860B', gap: 28,
+    padding: '18px 28px', background: '#111', borderTop: '2px solid #3FC6E8', gap: 28,
   },
   totalBox: {
-    background: '#B8860B', borderRadius: 12,
+    background: '#3FC6E8', borderRadius: 12,
     padding: '18px 32px', textAlign: 'center', minWidth: 220,
   },
   footer: {
@@ -318,7 +318,7 @@ const S = {
     alignItems: 'center', justifyContent: 'center', padding: 40,
   },
   goldRateBox: {
-    background: '#111', border: '2px solid #B8860B',
+    background: '#111', border: '2px solid #3FC6E8',
     borderRadius: 14, padding: '20px 40px', marginBottom: 28,
   },
   bisTag: {

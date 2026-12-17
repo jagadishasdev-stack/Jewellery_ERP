@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../api/modules';
 import { formatWeight } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -102,21 +103,36 @@ export default function ClosingReportPage() {
     { title: 'Interbranch Issue Wt', dataIndex: 'interbranchIssueWeight', width: 140, render: formatWeight },
     { title: 'Interbranch Receive Pcs', dataIndex: 'interbranchReceivePieces', width: 150 },
     { title: 'Interbranch Receive Wt', dataIndex: 'interbranchReceiveWeight', width: 150, render: formatWeight },
-    { title: 'Closing Wt', dataIndex: 'closingWeight', width: 100, render: (v) => <Text strong style={{ color: '#B8860B' }}>{formatWeight(v)}</Text> },
-    { title: 'Closing Pcs', dataIndex: 'closingPieces', width: 100, render: (v) => <Text strong style={{ color: '#B8860B' }}>{v}</Text> },
+    { title: 'Closing Wt', dataIndex: 'closingWeight', width: 100, render: (v) => <Text strong style={{ color: '#3FC6E8' }}>{formatWeight(v)}</Text> },
+    { title: 'Closing Pcs', dataIndex: 'closingPieces', width: 100, render: (v) => <Text strong style={{ color: '#3FC6E8' }}>{v}</Text> },
     { title: 'Tags', dataIndex: 'tags', width: 80, fixed: 'right' },
   ];
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title"><GoldOutlined style={{ color: '#B8860B', marginRight: 8 }} />Closing Report</div>
-          <div className="page-header-sub">Date-wise inventory reconciliation — Opening → Additions → Sales → Approval → Closing Stock</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Closing Report</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Date-wise inventory reconciliation — Opening → Additions → Sales → Approval → Closing Stock</Text>
+          </div>
+        </Space>
       </div>
 
-      <Card className="erp-card" style={{ marginBottom: 14 }} bodyStyle={{ padding: '14px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <div ref={filtersRef}>
           <Space wrap size={12}>
             <Select value={metal} onChange={setMetal} style={{ width: 150 }}>
@@ -137,29 +153,21 @@ export default function ClosingReportPage() {
       </Card>
 
       <div ref={summaryRef}>
-        <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
+        <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
           {[
             { label: 'Opening Weight', value: totals.openingWeight, formatter: formatWeight, color: '#1890ff' },
             { label: 'Opening Pieces', value: totals.openingPieces, color: '#1890ff' },
-            { label: 'Closing Weight', value: totals.closingWeight, formatter: formatWeight, color: '#B8860B' },
-            { label: 'Closing Pieces', value: totals.closingPieces, color: '#B8860B' },
+            { label: 'Closing Weight', value: totals.closingWeight, formatter: formatWeight, color: '#3FC6E8' },
+            { label: 'Closing Pieces', value: totals.closingPieces, color: '#3FC6E8' },
             { label: 'Total Tags', value: totals.tags, color: '#52c41a' },
           ].map((s, i) => (
-            <Col xs={12} sm={8} md={4} key={i}>
-              <Card className="kpi-card" bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 10, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-                <Statistic
-                  title={<Text style={{ fontSize: 11, color: '#888' }}>{s.label}</Text>}
-                  value={s.value || 0}
-                  formatter={s.formatter ? (v) => s.formatter(v) : undefined}
-                  valueStyle={{ color: s.color, fontSize: 16, fontWeight: 700 }}
-                />
-              </Card>
-            </Col>
+            <KPICard key={i} title={s.label} value={s.value || 0} formatter={s.formatter} color={s.color}
+              span={{ xs: 12, sm: 8, md: 4 }} animDelay={i * 40} />
           ))}
         </Row>
       </div>
 
-      <Card className="erp-card" bodyStyle={{ padding: '12px 16px' }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: '12px 16px' }}
         extra={
           <Space ref={exportRef} wrap>
             <Button icon={<DownloadOutlined />} onClick={() => exportCSV(rows, 'closing_report')}>Excel Export</Button>
@@ -171,15 +179,16 @@ export default function ClosingReportPage() {
       >
         <div ref={tableRef}>
           <Table
+            bordered
             scroll={{ x: 'max-content' }}
             columns={columns}
             dataSource={rows}
             rowKey="itemType"
             loading={isLoading}
-            size="small"
+            size="middle"
             pagination={false}
             summary={() => (
-              <Table.Summary.Row style={{ background: '#FDF6E3' }}>
+              <Table.Summary.Row style={{ background: '#E6FAFD' }}>
                 <Table.Summary.Cell index={0}><Text strong>TOTAL</Text></Table.Summary.Cell>
                 <Table.Summary.Cell index={1}><Text strong>{formatWeight(totals.openingWeight)}</Text></Table.Summary.Cell>
                 <Table.Summary.Cell index={2}><Text strong>{totals.openingPieces || 0}</Text></Table.Summary.Cell>
@@ -201,8 +210,8 @@ export default function ClosingReportPage() {
                 <Table.Summary.Cell index={18}><Text strong>{formatWeight(totals.interbranchIssueWeight)}</Text></Table.Summary.Cell>
                 <Table.Summary.Cell index={19}><Text strong>{totals.interbranchReceivePieces || 0}</Text></Table.Summary.Cell>
                 <Table.Summary.Cell index={20}><Text strong>{formatWeight(totals.interbranchReceiveWeight)}</Text></Table.Summary.Cell>
-                <Table.Summary.Cell index={21}><Text strong style={{ color: '#B8860B' }}>{formatWeight(totals.closingWeight)}</Text></Table.Summary.Cell>
-                <Table.Summary.Cell index={22}><Text strong style={{ color: '#B8860B' }}>{totals.closingPieces || 0}</Text></Table.Summary.Cell>
+                <Table.Summary.Cell index={21}><Text strong style={{ color: '#3FC6E8' }}>{formatWeight(totals.closingWeight)}</Text></Table.Summary.Cell>
+                <Table.Summary.Cell index={22}><Text strong style={{ color: '#3FC6E8' }}>{totals.closingPieces || 0}</Text></Table.Summary.Cell>
                 <Table.Summary.Cell index={23}><Text strong>{totals.tags || 0}</Text></Table.Summary.Cell>
               </Table.Summary.Row>
             )}
@@ -214,9 +223,9 @@ export default function ClosingReportPage() {
           the grid above: a melt has no item-type to attribute it to
           (tbl_melting_refining_log carries no ornament/item-type reference). */}
       {data?.meltConsumption && (data.meltConsumption.pieces > 0 || data.meltConsumption.weight > 0) && (
-        <Card className="erp-card" style={{ marginTop: 12 }} bodyStyle={{ padding: '12px 16px' }}>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ marginTop: 12, borderRadius: 12 }} bodyStyle={{ padding: '12px 16px' }}>
           <Space size={24}>
-            <Statistic title="Melt Consumption (all metals, this period)" value={formatWeight(data.meltConsumption.weight)} valueStyle={{ color: '#B8860B', fontSize: 18 }} />
+            <Statistic title="Melt Consumption (all metals, this period)" value={formatWeight(data.meltConsumption.weight)} valueStyle={{ color: '#3FC6E8', fontSize: 18 }} />
             <Statistic title="Melt Entries" value={data.meltConsumption.pieces} valueStyle={{ fontSize: 18 }} />
           </Space>
         </Card>

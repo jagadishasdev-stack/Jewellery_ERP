@@ -111,16 +111,16 @@ export default function ApprovalIssuePage() {
     { title: 'Article No', dataIndex: 'Article_Number', render: v => <Text code style={{ fontSize: 11 }}>{v}</Text> },
     { title: 'Type', dataIndex: 'Type_Name' },
     { title: 'Design', dataIndex: 'Design_Name' },
-    { title: 'Purity', dataIndex: 'Purity_Code', render: v => v && <Tag color="gold">{v}</Tag> },
+    { title: 'Purity', dataIndex: 'Purity_Code', render: v => v && <Tag color="purple">{v}</Tag> },
     { title: 'Gross Wt', dataIndex: 'Gross_Weight', render: formatWeight },
     { title: 'Value', dataIndex: 'Total_Price', render: formatCurrency },
-    { title: '', render: (_, r) => <Button size="small" type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => addItem(r)}>Add</Button> },
+    { title: '', render: (_, r) => <Button size="small" type="primary" style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={() => addItem(r)}>Add</Button> },
   ];
 
   const itemColumns = [
     { title: 'Article No', dataIndex: 'Article_Number', render: v => <Text code style={{ fontSize: 11 }}>{v}</Text> },
     { title: 'Type', dataIndex: 'Type_Name' },
-    { title: 'Purity', dataIndex: 'Purity_Code', render: v => v && <Tag color="gold">{v}</Tag> },
+    { title: 'Purity', dataIndex: 'Purity_Code', render: v => v && <Tag color="purple">{v}</Tag> },
     { title: 'Gross Wt', dataIndex: 'Gross_Weight', render: formatWeight },
     { title: 'Value', dataIndex: 'Total_Price', render: formatCurrency },
     { title: '', render: (_, r) => <Button size="small" danger icon={<DeleteOutlined />} onClick={() => removeItem(r.Ornament_ID)} /> },
@@ -128,15 +128,33 @@ export default function ApprovalIssuePage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><TagOutlined style={{ color: '#B8860B', marginRight: 8 }} />Approval Issue</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TagOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Approval Issue</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Send tagged items out to a customer or party "on approval"</Text>
+          </div>
+        </Space>
       </div>
 
       <ApprovalNavTabs />
 
       <Row gutter={14}>
         <Col xs={24} lg={8}>
-          <Card size="small" title="Voucher Details" style={{ borderRadius: 8, marginBottom: 14 }}>
+          <Card size="small" title="Voucher Details" className="erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14, border: '1px solid var(--ink-300, #d1d5db)' }}>
             <Space direction="vertical" style={{ width: '100%' }} size={10}>
               <div ref={partyRef}>
                 <Text style={{ fontSize: 12, color: '#888' }}>Party</Text>
@@ -172,7 +190,7 @@ export default function ApprovalIssuePage() {
             </Space>
           </Card>
 
-          <Card size="small" title="Summary" style={{ borderRadius: 8 }}>
+          <Card size="small" title="Summary" className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text type="secondary">Items</Text><Text strong>{items.length}</Text>
             </div>
@@ -180,10 +198,10 @@ export default function ApprovalIssuePage() {
               <Text type="secondary">Total Weight</Text><Text strong>{formatWeight(totals.weight)}</Text>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <Text type="secondary">Total Value</Text><Text strong style={{ color: '#B8860B' }}>{formatCurrency(totals.value)}</Text>
+              <Text type="secondary">Total Value</Text><Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(totals.value)}</Text>
             </div>
             <Button ref={submitRef} type="primary" block size="large" loading={issueMutation.isPending} disabled={items.length === 0}
-              style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={submitIssue}>
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={submitIssue}>
               Create Approval Issue
             </Button>
           </Card>
@@ -191,24 +209,24 @@ export default function ApprovalIssuePage() {
 
         <Col xs={24} lg={16}>
           <div ref={searchCardRef}>
-          <Card size="small" title="Search Items to Issue" style={{ borderRadius: 8, marginBottom: 14 }}>
+          <Card size="small" title="Search Items to Issue" className="erp-card-elevated" style={{ borderRadius: 12, marginBottom: 14, border: '1px solid var(--ink-300, #d1d5db)' }}>
             <Space.Compact style={{ width: '100%', marginBottom: 12 }}>
               <Input placeholder="Barcode / Article No / Design / Product Name" size="large"
                 value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onPressEnter={runSearch} />
               <Button type="primary" size="large" icon={<SearchOutlined />} onClick={runSearch}
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}>Search</Button>
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Search</Button>
             </Space.Compact>
             {searchResults.length === 0
               ? <Empty description="Search for items to add" style={{ padding: '20px 0' }} />
-              : <Table scroll={{ x: 'max-content' }} columns={searchColumns} dataSource={searchResults} rowKey="Ornament_ID" size="small" pagination={false} />}
+              : <Table bordered scroll={{ x: 'max-content' }} columns={searchColumns} dataSource={searchResults} rowKey="Ornament_ID" size="middle" pagination={false} />}
           </Card>
           </div>
 
           <div ref={itemsCardRef}>
-          <Card size="small" title={`Items to Issue (${items.length})`} style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+          <Card size="small" title={`Items to Issue (${items.length})`} className="erp-card-elevated" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }} bodyStyle={{ padding: 0 }}>
             {items.length === 0
               ? <Empty description="No items added yet" style={{ padding: '20px 0' }} />
-              : <Table scroll={{ x: 'max-content' }} columns={itemColumns} dataSource={items} rowKey="Ornament_ID" size="small" pagination={false} />}
+              : <Table bordered scroll={{ x: 'max-content' }} columns={itemColumns} dataSource={items} rowKey="Ornament_ID" size="middle" pagination={false} />}
           </Card>
           </div>
         </Col>
@@ -227,7 +245,7 @@ export default function ApprovalIssuePage() {
           </Row>
           <Form.Item name="Address" label="Address"><Input.TextArea rows={2} /></Form.Item>
           <Form.Item name="Remarks" label="Remarks"><Input /></Form.Item>
-          <Button type="primary" htmlType="submit" block loading={addPartyMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={addPartyMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save Party
           </Button>
         </Form>
@@ -243,7 +261,7 @@ export default function ApprovalIssuePage() {
               <Button icon={<PrinterOutlined />} onClick={() => printTaggedIssueVoucher(createdVoucher, createdVoucher.items)}>
                 Print Voucher
               </Button>
-              <Button type="primary" style={{ background: '#B8860B', borderColor: '#B8860B' }}
+              <Button type="primary" style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
                 onClick={() => { setCreatedVoucher(null); navigate('/approval'); }}>
                 Done
               </Button>

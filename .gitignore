@@ -35,6 +35,11 @@ postgres-data/
 
 # PDF/uploads (generated at runtime — includes real customer/stock photos)
 server/uploads/
+
+# App installer/APK binaries served by the Downloads page — large, built
+# from source (desktop/, external mobile app repos), not source code itself.
+server/downloads/
+desktop/resources/downloads/
 server/invoices/
 
 # Real local MySQL data directory (server/scripts/import-dlj-legacy-data.js) —

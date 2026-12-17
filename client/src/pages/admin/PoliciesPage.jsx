@@ -9,12 +9,12 @@ import {
   Card, Form, Input, InputNumber, Switch, Button, Table, Modal,
   Typography, Tag, Space, message, Alert, Select, Popconfirm,
 } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, FileProtectOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { policiesApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
 
-const { Title, Paragraph } = Typography;
+const { Title, Text } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
 
@@ -131,28 +131,40 @@ export default function PoliciesPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Policies</Title>
-        <Paragraph type="secondary" style={{ marginTop: 4 }}>
-          Manage the Terms &amp; Conditions, About Us, Privacy Policy, Return/Refund Policy, and
-          Shipping/Delivery Policy content shown in the savings app.
-        </Paragraph>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileProtectOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Policies</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Terms &amp; Conditions, About Us, Privacy, Return/Refund, and Shipping/Delivery — shown in the savings app
+            </Text>
+          </div>
+        </Space>
+        <Button ref={addBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={openNew}>
+          Add Section
+        </Button>
       </div>
 
-      <Card
-        title="Policy Sections"
-        extra={
-          <Button ref={addBtnRef} type="primary" size="small" icon={<PlusOutlined />}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={openNew}>
-            Add Section
-          </Button>
-        }
-      >
+      <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Policy Sections</Text>} style={{ borderRadius: 12 }}>
         <div ref={groupingRef}>
         <Alert
           type="info"
           showIcon
-          style={{ marginBottom: 12 }}
+          style={{ marginBottom: 16, borderRadius: 8 }}
           message="How sections are grouped in the app"
           description="Terms & Conditions and About Us show as a single list. Privacy Policy groups Privacy / Return & Refund / Shipping & Delivery into tabs — add sections with Policy_Type = PRIVACY, RETURN, or SHIPPING to fill those tabs respectively."
         />
@@ -161,7 +173,8 @@ export default function PoliciesPage() {
         <Select
           value={typeFilter}
           onChange={setTypeFilter}
-          style={{ width: 260, marginBottom: 12 }}
+          size="large"
+          style={{ width: 260, marginBottom: 16 }}
         >
           <Option value="ALL">All Policy Types</Option>
           {POLICY_TYPES.map(t => <Option key={t} value={t}>{POLICY_TYPE_LABELS[t]}</Option>)}
@@ -169,8 +182,9 @@ export default function PoliciesPage() {
 
         <div ref={tableRef}>
         <Table
+          bordered
           scroll={{ x: 'max-content' }}
-          size="small"
+          size="middle"
           rowKey="Policy_ID"
           dataSource={data || []}
           loading={isLoading}
@@ -206,7 +220,7 @@ export default function PoliciesPage() {
             <Switch />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={saveMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             {editing ? 'Update Section' : 'Create Section'}
           </Button>
         </Form>

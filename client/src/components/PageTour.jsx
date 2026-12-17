@@ -36,7 +36,7 @@ export default function PageTour({ steps }) {
           onClick={() => setOpen(true)}
           style={{
             position: 'fixed', right: 24, bottom: 24, zIndex: 1000,
-            borderColor: '#B8860B', color: '#B8860B', boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+            borderColor: '#3FC6E8', color: '#3FC6E8', boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
           }}
         />
       </Tooltip>

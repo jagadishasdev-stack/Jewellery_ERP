@@ -11,11 +11,12 @@ import {
   AppstoreOutlined, TeamOutlined, SaveOutlined, EyeOutlined,
   PlusOutlined, EditOutlined, DeleteOutlined, CheckOutlined,
   PrinterOutlined, DownloadOutlined, ShareAltOutlined,
-  MenuOutlined, LayoutOutlined, CheckCircleFilled,
+  MenuOutlined, LayoutOutlined, CheckCircleFilled, DesktopOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { tenantApi } from '../../api/modules';
+import { tenantApi, uiThemeApi } from '../../api/modules';
 import { useNavLayoutStore } from '../../store/navLayoutStore';
+import { useUiThemeStore } from '../../store/uiThemeStore';
 import PageTour from '../../components/PageTour';
 
 const { Title, Text } = Typography;
@@ -105,8 +106,8 @@ function LayoutPreviewCard({ mode, selected, onSelect }) {
       onClick={onSelect}
       style={{
         borderRadius: 10, cursor: 'pointer', width: 220,
-        border: selected ? '2px solid #B8860B' : '1px solid #eee',
-        boxShadow: selected ? '0 4px 14px rgba(184,134,11,.18)' : '0 1px 4px rgba(0,0,0,.06)',
+        border: selected ? '2px solid #3FC6E8' : '1px solid #eee',
+        boxShadow: selected ? '0 4px 14px rgba(63,198,232,.18)' : '0 1px 4px rgba(0,0,0,.06)',
       }}
       bodyStyle={{ padding: 14 }}
     >
@@ -114,15 +115,15 @@ function LayoutPreviewCard({ mode, selected, onSelect }) {
       <div style={{ display: 'flex', flexDirection: isSidebar ? 'row' : 'column', height: 100, borderRadius: 6, overflow: 'hidden', border: '1px solid #e8e8e8', marginBottom: 10 }}>
         {isSidebar ? (
           <>
-            <div style={{ width: 26, background: '#1A1A1A' }} />
+            <div style={{ width: 26, background: '#0D2630' }} />
             <div style={{ flex: 1, background: '#F4F5F7' }}>
               <div style={{ height: 14, background: '#fff', borderBottom: '1px solid #eee' }} />
             </div>
           </>
         ) : (
           <>
-            <div style={{ height: 16, background: '#1A1A1A' }} />
-            <div style={{ height: 12, background: '#1A1A1A', opacity: 0.7 }} />
+            <div style={{ height: 16, background: '#0D2630' }} />
+            <div style={{ height: 12, background: '#0D2630', opacity: 0.7 }} />
             <div style={{ flex: 1, background: '#F4F5F7' }} />
           </>
         )}
@@ -131,7 +132,7 @@ function LayoutPreviewCard({ mode, selected, onSelect }) {
         <Text strong style={{ fontSize: 13 }}>
           {isSidebar ? <Space size={4}><MenuOutlined />Sidebar</Space> : <Space size={4}><LayoutOutlined />Top Header</Space>}
         </Text>
-        {selected && <CheckCircleFilled style={{ color: '#B8860B' }} />}
+        {selected && <CheckCircleFilled style={{ color: '#3FC6E8' }} />}
       </Space>
       <Text type="secondary" style={{ fontSize: 11 }}>
         {isSidebar ? 'Menu on the left, collapsible.' : 'Menu as a bar across the top.'}
@@ -143,7 +144,8 @@ function LayoutPreviewCard({ mode, selected, onSelect }) {
 function NavLayoutTab() {
   const { layout, setLayout } = useNavLayoutStore();
   return (
-    <Card size="small" style={{ borderRadius: 8, marginBottom: 12 }}>
+    <>
+    <Card className="erp-card-elevated" size="small" style={{ borderRadius: 10, marginBottom: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
       <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 14 }}>
         Choose how the menu appears on this computer. Same pages, same access — just a different layout.
         This is a personal preference, saved on this device only, so different staff can each pick what they like.
@@ -156,6 +158,66 @@ function NavLayoutTab() {
         type="info" showIcon style={{ marginTop: 16, borderRadius: 8 }}
         message="Takes effect immediately — no save button needed. On phones/tablets, the menu always opens from the corner regardless of this choice."
       />
+    </Card>
+    <MenuPlacementSection />
+    </>
+  );
+}
+
+// ── Menu Placement — tenant-wide, admin choice ──────────────────────────────
+// Where "Help / How to Use" and "Pawnbroking" show for admin users: nested
+// under Admin (default, less top-level clutter) or promoted to the main
+// sidebar/header. Saved for the whole tenant (unlike the layout choice
+// above) — see MainLayout.jsx's buildMenuItems for why non-admin staff are
+// unaffected either way (they always get both at the top level, since
+// they have no Admin menu to find a nested item in).
+function MenuPlacementSection() {
+  const qc = useQueryClient();
+  const setGlobalTheme = useUiThemeStore((s) => s.setTheme);
+  const { data: theme, isLoading } = useQuery({
+    queryKey: ['ui-theme'],
+    queryFn: () => uiThemeApi.get().then((r) => r.data.data),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (patch) => uiThemeApi.update({ ...theme, ...patch }),
+    onSuccess: (res) => {
+      setGlobalTheme(res.data.data);
+      qc.invalidateQueries(['ui-theme']);
+      message.success('Menu placement updated for the whole tenant.');
+    },
+    onError: (err) => message.error(err.response?.data?.message || 'Failed to save.'),
+  });
+
+  const ROWS = [
+    { key: 'Menu_Help_Top', label: '❓ Help / How to Use' },
+    { key: 'Menu_Pawnbroking_Top', label: '🏦 Pawnbroking' },
+  ];
+
+  return (
+    <Card className="erp-card-elevated" size="small" style={{ borderRadius: 10, border: '1px solid var(--ink-300, #d1d5db)' }} loading={isLoading}>
+      <Text strong style={{ display: 'block', marginBottom: 4 }}>Menu Placement</Text>
+      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 14 }}>
+        For admins (you), these two sit inside the Admin menu by default to keep the main
+        menu short. Turn one on to pull it back out to the main sidebar/header instead.
+        Applies tenant-wide, for every admin. Regular staff always see both in the main
+        menu regardless, since they have no Admin section to find a nested item in.
+      </Text>
+      <Space direction="vertical" size={10}>
+        {ROWS.map((r) => (
+          <Space key={r.key} size={10}>
+            <Switch
+              checked={!!theme?.[r.key]}
+              loading={saveMutation.isPending}
+              onChange={(checked) => saveMutation.mutate({ [r.key]: checked })}
+            />
+            <Text style={{ fontSize: 13 }}>{r.label}</Text>
+            <Text type="secondary" style={{ fontSize: 11.5 }}>
+              {theme?.[r.key] ? '— shown in main menu' : '— nested under Admin'}
+            </Text>
+          </Space>
+        ))}
+      </Space>
     </Card>
   );
 }
@@ -243,7 +305,7 @@ export default function DisplaySettingsPage() {
       render: (k, r) => (
         <div style={{ paddingLeft: r.isModule ? 0 : 16 }}>
           {r.isModule ? (
-            <Text strong style={{ color: '#B8860B', fontSize: 12 }}>{r.label}</Text>
+            <Text strong style={{ color: '#3FC6E8', fontSize: 12 }}>{r.label}</Text>
           ) : (
             <Text style={{ fontSize: 12 }}>{r.label}</Text>
           )}
@@ -320,7 +382,7 @@ export default function DisplaySettingsPage() {
               <Col xs={24} md={6} style={{ textAlign: 'right', marginTop: 4 }}>
                 <Button type="primary" icon={<SaveOutlined />} onClick={onSave}
                   loading={saveMutation.isPending} disabled={!selectedRole || !dirty}
-                  style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+                  style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
                   Save Settings
                 </Button>
               </Col>
@@ -359,7 +421,7 @@ export default function DisplaySettingsPage() {
               <Col xs={24} md={6} style={{ textAlign: 'right', marginTop: 4 }}>
                 <Button type="primary" icon={<SaveOutlined />} onClick={onSave}
                   loading={saveMutation.isPending} disabled={!selectedUser || !dirty}
-                  style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+                  style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
                   Save Override
                 </Button>
               </Col>
@@ -377,17 +439,30 @@ export default function DisplaySettingsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>🖥️ Display Settings</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Control which screens and actions are visible per role or per user
-          </Text>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DesktopOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Display Settings</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Control which screens and actions are visible per role or per user</Text>
+          </div>
+        </Space>
         {dirty && (
-          <Button type="primary" icon={<SaveOutlined />} onClick={onSave}
+          <Button size="large" icon={<SaveOutlined />} onClick={onSave}
             loading={saveMutation.isPending}
-            style={{ background: '#ff4d4f', borderColor: '#ff4d4f', fontWeight: 700 }}>
+            style={{ background: '#ff4d4f', borderColor: '#ff4d4f', color: '#fff', fontWeight: 700 }}>
             ⚠️ Unsaved Changes — Save Now
           </Button>
         )}
@@ -395,16 +470,17 @@ export default function DisplaySettingsPage() {
 
       <div ref={tabsRef}>
       <Tabs activeKey={activeTab} onChange={t => { setActiveTab(t); setMatrix({}); setDirty(false); }}
-        type="card" items={tabItems} />
+        type="card" size="large" items={tabItems} />
       </div>
 
       {activeTab !== 'nav-layout' && (selectedRole || selectedUser) && (
-        <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8, marginTop: 12 }}>
+        <Card className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12, marginTop: 12 }}>
           <Table
+            bordered
             columns={cols}
             dataSource={tableData}
             rowKey="key"
-            size="small"
+            size="middle"
             pagination={false}
             scroll={{ x: 900 }}
             rowClassName={r => r.isModule ? 'ant-table-row-module' : ''}

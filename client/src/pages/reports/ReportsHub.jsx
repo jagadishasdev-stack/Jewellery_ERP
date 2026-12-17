@@ -15,8 +15,8 @@ const { Title, Text } = Typography;
 
 const REPORT_CATEGORIES = [
   {
-    key: 'sales', icon: <BarChartOutlined style={{ fontSize: 32, color: '#B8860B' }} />,
-    title: 'Sales Reports', color: '#B8860B', badge: 'Sales', badgeColor: 'gold',
+    key: 'sales', icon: <BarChartOutlined style={{ fontSize: 32, color: '#3FC6E8' }} />,
+    title: 'Sales Reports', color: '#3FC6E8', badge: 'Sales', badgeColor: 'gold',
     route: '/reports/sales-reports',
     reports: ['Sales Bill History', 'Daily Sales Report', 'Item Wise Sales', 'Sales Return Report', 'Counter Wise Sales', 'Branch Wise Sales'],
   },
@@ -33,8 +33,8 @@ const REPORT_CATEGORIES = [
     reports: ['Cash Book', 'Bank Book', 'Day Book', 'Collection by Payment Mode', 'Ledger Report', 'Profit & Loss', 'Balance Sheet'],
   },
   {
-    key: 'gst-returns', icon: <FileProtectOutlined style={{ fontSize: 32, color: '#B8860B' }} />,
-    title: 'GST Returns', color: '#B8860B', badge: 'GSTR-1/3B', badgeColor: 'gold',
+    key: 'gst-returns', icon: <FileProtectOutlined style={{ fontSize: 32, color: '#3FC6E8' }} />,
+    title: 'GST Returns', color: '#3FC6E8', badge: 'GSTR-1/3B', badgeColor: 'gold',
     route: '/reports/gst-returns',
     reports: ['B2B', 'B2CL', 'B2CS', 'HSN Summary', 'GSTR-3B Summary'],
   },
@@ -69,16 +69,32 @@ export default function ReportsHub() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}><BarChartOutlined style={{ color: '#B8860B', marginRight: 8 }} />Reports & Analytics</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>Sales · Inventory · Financial · Customer · Scheme · Management</Text>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BarChartOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Reports & Analytics</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Sales · Inventory · Financial · Customer · Scheme · Management</Text>
+          </div>
+        </Space>
       </div>
       <Row ref={cardsRef} gutter={[16, 16]}>
         {REPORT_CATEGORIES.map(cat => (
           <Col xs={24} sm={12} lg={8} key={cat.key}>
             <Card hoverable onClick={() => navigate(cat.route)}
+              className="dash-panel-enter"
               style={{ borderRadius: 12, border: `2px solid ${cat.color}22`, cursor: 'pointer' }}
               bodyStyle={{ padding: 20 }}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>

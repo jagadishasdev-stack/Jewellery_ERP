@@ -71,14 +71,32 @@ export default function ExcelImportPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><FileExcelOutlined style={{ color: '#217346' }} />Excel Bulk Import</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileExcelOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Excel Bulk Import</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Import stock, customers, and master data straight into your real tables</Text>
+          </div>
+        </Space>
       </div>
 
-      <Card style={{ borderRadius: 8, maxWidth: 640 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, maxWidth: 640 }}>
         <div ref={typeRef}>
           <Text strong style={{ fontSize: 12 }}>What are you importing?</Text>
-          <Select value={type} onChange={(v) => { setType(v); setFile(null); setResult(null); }} style={{ width: '100%', marginTop: 6, marginBottom: 16 }}>
+          <Select value={type} onChange={(v) => { setType(v); setFile(null); setResult(null); }} size="large" style={{ width: '100%', marginTop: 6, marginBottom: 16 }}>
             {Object.entries(IMPORT_TYPES).map(([k, v]) => <Option key={k} value={k}>{v.label}</Option>)}
           </Select>
         </div>
@@ -119,7 +137,7 @@ export default function ExcelImportPage() {
             onRemove={() => setFile(null)}
             fileList={file ? [file] : []}
           >
-            <p className="ant-upload-drag-icon"><UploadOutlined style={{ color: '#B8860B' }} /></p>
+            <p className="ant-upload-drag-icon"><UploadOutlined style={{ color: '#3FC6E8' }} /></p>
             <p>Click or drag your filled-in Excel file here</p>
             <p className="ant-upload-hint" style={{ fontSize: 11 }}>.xlsx, .xls, or .csv — up to 5MB per file (roughly 20,000–50,000 rows depending on column count)</p>
           </Dragger>
@@ -129,7 +147,7 @@ export default function ExcelImportPage() {
           type="primary" block size="large"
           disabled={!file}
           loading={importMutation.isPending}
-          style={{ background: '#B8860B', borderColor: '#B8860B', marginTop: 16 }}
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', marginTop: 16 }}
           onClick={() => importMutation.mutate()}
         >
           Save Import
@@ -137,7 +155,7 @@ export default function ExcelImportPage() {
       </Card>
 
       {result && (
-        <Card style={{ borderRadius: 8, maxWidth: 640, marginTop: 16 }}>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, maxWidth: 640, marginTop: 16 }}>
           <Result
             status={result.skipped === 0 ? 'success' : 'warning'}
             title={`${result.imported} of ${result.totalRows} rows imported`}
@@ -145,7 +163,8 @@ export default function ExcelImportPage() {
           />
           {result.errors.length > 0 && (
             <Table
-              size="small" pagination={{ pageSize: 10 }}
+              bordered
+              size="middle" pagination={{ pageSize: 10 }}
               dataSource={result.errors.map((e, i) => ({ key: i, message: e }))}
               columns={[{ title: 'Skipped rows', dataIndex: 'message', render: (v) => <Text type="warning" style={{ fontSize: 12 }}>{v}</Text> }]}
             />

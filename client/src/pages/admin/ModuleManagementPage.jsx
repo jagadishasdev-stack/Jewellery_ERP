@@ -5,16 +5,17 @@
  */
 import React, { useState, useRef } from 'react';
 import {
-  Card, Typography, Switch, Table, Tag, Space, Button, Select,
+  Card, Typography, Switch, Table, Tag, Space, Button, Select, Input,
   Row, Col, Statistic, Alert, Divider, Tooltip, Popconfirm, Badge, message, Empty,
 } from 'antd';
 import {
-  AppstoreOutlined, ThunderboltOutlined, SaveOutlined, InfoCircleOutlined,
+  AppstoreOutlined, ThunderboltOutlined, SaveOutlined, InfoCircleOutlined, ExperimentOutlined, PlusOutlined, DeleteOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { modulesApi, tenantApi } from '../../api/modules';
+import { modulesApi, tenantApi, featureFlagsApi } from '../../api/modules';
 import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -23,7 +24,7 @@ const BUSINESS_TYPES = [
   {
     key: 'RETAILER',
     label: '🏪 Retailer',
-    color: '#B8860B',
+    color: '#3FC6E8',
     desc: 'Retail shop selling directly to end customers',
     features: ['POS / Retail Sales', 'Customer Management', 'Savings Schemes', 'Inventory', 'Purchase', 'Repair'],
   },
@@ -51,13 +52,13 @@ const BUSINESS_TYPES = [
 ];
 
 const TIERS = [
-  { key: 'Gold', label: '🥇 Gold', color: '#B8860B', desc: 'Essential — billing, stock, customers, basic reports.' },
+  { key: 'Gold', label: '🥇 Gold', color: '#3FC6E8', desc: 'Essential — billing, stock, customers, basic reports.' },
   { key: 'Platinum', label: '⚪ Platinum', color: '#8c8c8c', desc: 'Everything in Gold, plus multi-branch, karigar, schemes, advanced reports.' },
   { key: 'Diamond', label: '💎 Diamond', color: '#40a9ff', desc: 'Everything in Platinum, plus pawnbroking, HR/payroll, CRM, approvals, sync, audit.' },
 ];
 
 const GROUP_COLORS = {
-  Core: '#888', Inventory: '#52c41a', Sales: '#B8860B', Purchase: '#fa8c16',
+  Core: '#888', Inventory: '#52c41a', Sales: '#3FC6E8', Purchase: '#fa8c16',
   Manufacturing: '#ff4d4f', CRM: '#1890ff', Schemes: '#722ed1',
   Accounts: '#13c2c2', Reports: '#eb2f96', Operations: '#555',
 };
@@ -140,6 +141,38 @@ export default function ModuleManagementPage() {
     onError: (err) => message.error(err.response?.data?.message || 'Only a Super Admin can change the subscription tier.'),
   });
 
+  // ── Tenant Feature Flags — ad-hoc, bespoke customizations (distinct from
+  // the fixed module catalog above). Only ever a manual key a developer
+  // chose when building a one-off change for this specific tenant.
+  const [newFlagKey, setNewFlagKey] = useState('');
+  const [newFlagDesc, setNewFlagDesc] = useState('');
+
+  const { data: flags, isLoading: flagsLoading } = useQuery({
+    queryKey: ['feature-flags', managedTenantId],
+    queryFn: () => featureFlagsApi.list(managedTenantId).then((r) => r.data.data),
+    enabled: !!managedTenantId,
+  });
+
+  const flagToggleMutation = useMutation({
+    mutationFn: ({ flagKey, enabled, description }) => featureFlagsApi.toggle(managedTenantId, flagKey, enabled, description),
+    onSuccess: (res) => {
+      message.success(res.data.message);
+      qc.invalidateQueries(['feature-flags', managedTenantId]);
+      setNewFlagKey('');
+      setNewFlagDesc('');
+    },
+    onError: (err) => message.error(err.response?.data?.message || 'Failed.'),
+  });
+
+  const flagRemoveMutation = useMutation({
+    mutationFn: (flagKey) => featureFlagsApi.remove(managedTenantId, flagKey),
+    onSuccess: (res) => {
+      message.success(res.data.message);
+      qc.invalidateQueries(['feature-flags', managedTenantId]);
+    },
+    onError: (err) => message.error(err.response?.data?.message || 'Failed.'),
+  });
+
   const currentBT = ctx?.businessType || 'HYBRID';
   const enabledCount = (allModules || []).filter(m => m.Is_Enabled).length;
   const totalCount = (allModules || []).length;
@@ -155,20 +188,32 @@ export default function ModuleManagementPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>
-            <AppstoreOutlined style={{ color: '#B8860B', marginRight: 8 }} />
-            Module Management
-          </Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Control which ERP modules, business type, and subscription tier are active for a customer
-          </Text>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <AppstoreOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Module Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Control which ERP modules, business type, and subscription tier are active for a customer
+            </Text>
+          </div>
+        </Space>
       </div>
 
       {/* Which customer — nothing below loads until one is picked */}
-      <div ref={tenantPickRef} style={{ background: '#fff', borderRadius: 8, padding: '10px 12px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div ref={tenantPickRef} className="dash-panel-enter erp-card-elevated" style={{ background: '#fff', borderRadius: 12, padding: '10px 12px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
         <Text strong style={{ fontSize: 12 }}>Managing:</Text>
         <Select
           showSearch
@@ -188,23 +233,23 @@ export default function ModuleManagementPage() {
       </div>
 
       {!managedTenantId ? (
-        <Card style={{ borderRadius: 8 }}>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
           <Empty description="Pick a customer above to manage their business type, subscription tier, and modules." />
         </Card>
       ) : (
       <>
       {/* Current Status */}
       <div ref={statusRef}>
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} md={8}>
-          <Card bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 8, borderLeft: `4px solid ${btInfo.color}` }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Col xs={24} md={12}>
+          <Card className="erp-card-elevated" bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)', borderLeft: `4px solid ${btInfo.color}`, height: '100%' }}>
             <Text style={{ fontSize: 11, color: '#888' }}>Business Type</Text>
             <div style={{ fontSize: 20, fontWeight: 700, color: btInfo.color, marginTop: 2 }}>{btInfo.label}</div>
             <Text type="secondary" style={{ fontSize: 11 }}>{btInfo.desc}</Text>
           </Card>
         </Col>
-        <Col xs={12} md={4}>
-          <Card bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
+        <Col xs={24} md={12}>
+          <Card className="erp-card-elevated" bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)', height: '100%' }}>
             <Text style={{ fontSize: 11, color: '#888' }}>Subscription Tier</Text>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>
               {subscriptionTier === 'Gold' && '🥇 Gold'}
@@ -214,27 +259,15 @@ export default function ModuleManagementPage() {
             </div>
           </Card>
         </Col>
-        <Col xs={12} md={4}>
-          <Card bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
-            <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Active Modules</Text>}
-              value={enabledCount} suffix={`/ ${totalCount}`}
-              valueStyle={{ color: '#52c41a', fontWeight: 700 }} />
-          </Card>
-        </Col>
-        <Col xs={12} md={4}>
-          <Card bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
-            <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>Disabled</Text>}
-              value={totalCount - enabledCount}
-              valueStyle={{ color: '#ff4d4f', fontWeight: 700 }} />
-          </Card>
-        </Col>
+        <KPICard title="Active Modules" value={enabledCount} suffix={`/ ${totalCount}`} color="#52c41a" span={{ xs: 12, md: 6 }} animDelay={0} />
+        <KPICard title="Disabled" value={totalCount - enabledCount} color="#ff4d4f" span={{ xs: 12, md: 6 }} animDelay={40} />
       </Row>
       </div>
 
       {/* Business Type Quick Switch */}
       <div ref={businessTypeRef}>
-      <Card style={{ borderRadius: 8, marginBottom: 16 }}
-        title={<span><ThunderboltOutlined style={{ color: '#B8860B' }} /> Change Business Type</span>}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }}
+        title={<span><ThunderboltOutlined style={{ color: '#3FC6E8' }} /> Change Business Type</span>}>
         <Alert
           message="Changing the business type will re-provision all modules to their defaults for that type. Your custom overrides will be reset."
           type="warning" showIcon style={{ marginBottom: 14, fontSize: 11 }} />
@@ -266,9 +299,9 @@ export default function ModuleManagementPage() {
               title={`Switch to ${BUSINESS_TYPES.find(b => b.key === selectedBT)?.label}?`}
               description="This will reset all module settings to the defaults for this business type."
               onConfirm={() => provisionMutation.mutate(selectedBT)}
-              okText="Yes, Switch" okButtonProps={{ style: { background: '#B8860B', borderColor: '#B8860B' } }}>
+              okText="Yes, Switch" okButtonProps={{ style: { background: '#3FC6E8', borderColor: '#3FC6E8' } }}>
               <Button type="primary" loading={provisionMutation.isPending}
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
                 ⚡ Apply {BUSINESS_TYPES.find(b => b.key === selectedBT)?.label} Configuration
               </Button>
             </Popconfirm>
@@ -279,7 +312,7 @@ export default function ModuleManagementPage() {
       </div>
 
       {/* Subscription Tier Switch — Super Admin only, same access level this whole page already requires */}
-      <Card style={{ borderRadius: 8, marginBottom: 16 }}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }}
         title={<span>🥇 Change Subscription Tier</span>}>
         <Alert
           message="This is separate from Business Type — it's the SECOND gate a module must pass. A module only shows up if it's included in BOTH this tenant's business type defaults AND their subscription tier."
@@ -309,8 +342,8 @@ export default function ModuleManagementPage() {
               title={`Switch to ${selectedTier}?`}
               description="Modules not included in this tier will be hidden immediately, even if the business type would normally include them."
               onConfirm={() => tierMutation.mutate(selectedTier)}
-              okText="Yes, Switch" okButtonProps={{ style: { background: '#B8860B', borderColor: '#B8860B' } }}>
-              <Button type="primary" loading={tierMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+              okText="Yes, Switch" okButtonProps={{ style: { background: '#3FC6E8', borderColor: '#3FC6E8' } }}>
+              <Button type="primary" loading={tierMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
                 ⚡ Switch to {selectedTier}
               </Button>
             </Popconfirm>
@@ -321,7 +354,7 @@ export default function ModuleManagementPage() {
 
       {/* Module Toggle Table by Group */}
       <div ref={moduleToggleRef}>
-      <Card style={{ borderRadius: 8 }} title="Individual Module Control"
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} title="Individual Module Control"
         extra={<Text type="secondary" style={{ fontSize: 11 }}>Core modules cannot be disabled</Text>}>
         {Object.entries(grouped).map(([group, mods]) => (
           <div key={group} style={{ marginBottom: 20 }}>
@@ -345,7 +378,7 @@ export default function ModuleManagementPage() {
                       <br />
                       {mod.Is_Core && <Tag color="default" style={{ fontSize: 9 }}>Core</Tag>}
                       {!mod.Is_Core && !mod.Is_Enabled && !mod.Tier_Restricted && <Tag color="red" style={{ fontSize: 9 }}>Disabled</Tag>}
-                      {mod.Tier_Restricted && <Tag color="gold" style={{ fontSize: 9 }}>🔒 Needs higher tier</Tag>}
+                      {mod.Tier_Restricted && <Tag color="purple" style={{ fontSize: 9 }}>🔒 Needs higher tier</Tag>}
                     </div>
                     <Tooltip title={
                       mod.Tier_Restricted ? `Not included in the ${subscriptionTier} plan — upgrade to unlock` :
@@ -369,6 +402,81 @@ export default function ModuleManagementPage() {
         ))}
       </Card>
       </div>
+
+      {/* Tenant Feature Flags — bespoke, one-off customizations */}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginTop: 16 }}
+        title={<span><ExperimentOutlined style={{ color: '#722ed1' }} /> Custom Feature Flags</span>}
+        extra={<Text type="secondary" style={{ fontSize: 11 }}>For one-off code changes built just for this customer</Text>}>
+        <Alert
+          message="Use this for a bespoke customization you built for this one tenant (a new flag key you created in code), not for the standard modules above. A flag with no row here is OFF by default for every tenant."
+          type="info" showIcon style={{ marginBottom: 14, fontSize: 11 }} />
+
+        <Space.Compact style={{ width: '100%', marginBottom: 16 }}>
+          <Input
+            placeholder="flag_key (e.g. custom_invoice_header_v2)"
+            value={newFlagKey}
+            onChange={(e) => setNewFlagKey(e.target.value.trim())}
+            style={{ width: '32%' }}
+          />
+          <Input
+            placeholder="Description — what this customization does"
+            value={newFlagDesc}
+            onChange={(e) => setNewFlagDesc(e.target.value)}
+            style={{ width: '48%' }}
+          />
+          <Button
+            type="primary" icon={<PlusOutlined />}
+            style={{ background: '#722ed1', borderColor: '#722ed1' }}
+            disabled={!newFlagKey}
+            loading={flagToggleMutation.isPending}
+            onClick={() => flagToggleMutation.mutate({ flagKey: newFlagKey, enabled: true, description: newFlagDesc })}
+          >
+            Enable for this customer
+          </Button>
+        </Space.Compact>
+
+        {flagsLoading ? null : !flags?.length ? (
+          <Empty description="No custom feature flags set for this customer yet." />
+        ) : (
+          <Row gutter={[10, 10]}>
+            {flags.map((f) => (
+              <Col xs={24} sm={12} md={8} key={f.Flag_ID}>
+                <div style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+                  padding: '10px 14px', borderRadius: 8,
+                  border: `1px solid ${f.Is_Enabled ? '#722ed144' : '#f0f0f0'}`,
+                  background: f.Is_Enabled ? '#722ed108' : '#fafafa',
+                }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Text strong style={{ fontSize: 12 }} code>{f.Flag_Key}</Text>
+                    <br />
+                    {f.Description && <Text type="secondary" style={{ fontSize: 10 }}>{f.Description}</Text>}
+                    <br />
+                    <Text type="secondary" style={{ fontSize: 9 }}>
+                      {f.Is_Enabled ? 'Enabled' : 'Disabled'} by {f.Enabled_By || '—'}
+                    </Text>
+                  </div>
+                  <Space direction="vertical" align="end" size={4}>
+                    <Switch
+                      size="small"
+                      checked={!!f.Is_Enabled}
+                      loading={flagToggleMutation.isPending}
+                      onChange={(v) => flagToggleMutation.mutate({ flagKey: f.Flag_Key, enabled: v, description: f.Description })}
+                    />
+                    <Popconfirm
+                      title="Remove this flag entirely?"
+                      description="This deletes the row completely (not just disables it)."
+                      onConfirm={() => flagRemoveMutation.mutate(f.Flag_Key)}
+                    >
+                      <Button size="small" danger type="text" icon={<DeleteOutlined />} loading={flagRemoveMutation.isPending} />
+                    </Popconfirm>
+                  </Space>
+                </div>
+              </Col>
+            ))}
+          </Row>
+        )}
+      </Card>
       </>
       )}
 

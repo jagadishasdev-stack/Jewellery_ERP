@@ -11,8 +11,17 @@ import AuthLayout from './components/layout/AuthLayout';
 
 // Pages
 import LoginPage from './pages/auth/LoginPage';
+import PortalRoot from './portal/PortalRoot';
+import PortalLayout from './portal/PortalLayout';
+import PortalLoginPage from './portal/PortalLoginPage';
+import PortalDashboardPage from './portal/PortalDashboardPage';
+import PortalSchemeDetailPage from './portal/PortalSchemeDetailPage';
+import PortalDrawsPage from './portal/PortalDrawsPage';
+import PortalFamilyPage from './portal/PortalFamilyPage';
+import PortalShopPage from './portal/PortalShopPage';
 import DashboardPage from './pages/DashboardPage';
 import HelpCenterPage from './pages/help/HelpCenterPage';
+import DownloadsPage from './pages/downloads/DownloadsPage';
 import POSPage from './pages/pos/POSPage';
 import BillingHub from './pages/billing/BillingHub';
 import InventoryPage from './pages/inventory/InventoryPage';
@@ -71,10 +80,12 @@ import PrinterSettingsPage from './pages/admin/PrinterSettingsPage';
 import PrintHistoryPage from './pages/admin/PrintHistoryPage';
 import ThemeSettingsPage from './pages/admin/ThemeSettingsPage';
 import CompanySettingsPage from './pages/admin/CompanySettingsPage';
+import SmsCampaignsPage from './pages/marketing/SmsCampaignsPage';
 import LabelDesignerPage from './pages/admin/LabelDesignerPage';
 import TransferPage from './pages/transfer/TransferPage';
 import PurchasePage from './pages/purchase/PurchasePage';
 import PurchaseHub from './pages/purchase/PurchaseHub';
+import PurchaseReturnPage from './pages/purchase/PurchaseReturnPage';
 import ReportsHub from './pages/reports/ReportsHub';
 import SalesReportsPage from './pages/reports/SalesReportsPage';
 import InventoryReportsPage from './pages/reports/InventoryReportsPage';
@@ -126,6 +137,7 @@ import DrawAndReportsPage from './pages/savings/DrawAndReportsPage';
 import AgentManagementPage from './pages/savings/AgentManagementPage';
 import BinManagementPage from './pages/bin/BinManagementPage';
 import ProductCatalogPage from './pages/catalog/ProductCatalogPage';
+import ImageSettingsPage from './pages/catalog/ImageSettingsPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AuditSecurityPage from './pages/admin/AuditSecurityPage';
 import ModuleManagementPage from './pages/admin/ModuleManagementPage';
@@ -163,6 +175,21 @@ function App() {
       {/* Customer Display — no layout, fullscreen */}
       <Route path="/customer-display" element={<CustomerDisplayPage />} />
 
+      {/* Savings Club customer portal — fully public (mobile+OTP login of
+          its own, see PortalLoginPage), no staff auth, no MainLayout/sidebar.
+          One link per tenant: /portal/<Tenant_ID>. */}
+      <Route path="/portal/:tenantId" element={<PortalRoot />}>
+        <Route path="login" element={<PortalLoginPage />} />
+        <Route element={<PortalLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<PortalDashboardPage />} />
+          <Route path="scheme/:groupCode/:memberCode" element={<PortalSchemeDetailPage />} />
+          <Route path="family" element={<PortalFamilyPage />} />
+          <Route path="shop" element={<PortalShopPage />} />
+          <Route path="draws" element={<PortalDrawsPage />} />
+        </Route>
+      </Route>
+
       {/* Add Stock — no sidebar/layout, fullscreen, so the whole screen is
           the entry form + what's just been added. Still requires login
           (ProtectedRoute), just not wrapped in MainLayout — closing it
@@ -186,6 +213,7 @@ function App() {
       >
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/downloads" element={<DownloadsPage />} />
         <Route path="/help" element={<HelpCenterPage />} />
         <Route path="/billing" element={<ProtectedRoute permission="sales"><BillingHub /></ProtectedRoute>} />
         <Route path="/pos" element={<ProtectedRoute permission="sales"><POSPage /></ProtectedRoute>} />
@@ -230,6 +258,7 @@ function App() {
         <Route path="/admin/print-history" element={<ProtectedRoute permission="tenant_management"><PrintHistoryPage /></ProtectedRoute>} />
         <Route path="/admin/theme-settings" element={<ProtectedRoute permission="tenant_management"><ThemeSettingsPage /></ProtectedRoute>} />
         <Route path="/admin/company-settings" element={<ProtectedRoute permission="tenant_management"><CompanySettingsPage /></ProtectedRoute>} />
+        <Route path="/marketing/sms-campaigns" element={<ProtectedRoute permission="tenant_management"><SmsCampaignsPage /></ProtectedRoute>} />
         {/* tenant_management, not global_master — every tenant admin designs their own tag now, not just Super Admin (who has both permissions anyway) */}
         <Route path="/admin/label-designer" element={<ProtectedRoute permission="tenant_management"><LabelDesignerPage /></ProtectedRoute>} />
         <Route path="/floors" element={<FloorsPage />} />
@@ -238,6 +267,7 @@ function App() {
         <Route path="/transfer" element={<ProtectedRoute permission="inventory"><TransferPage /></ProtectedRoute>} />
         <Route path="/purchase" element={<PurchasePage />} />
         <Route path="/purchase/hub" element={<PurchaseHub />} />
+        <Route path="/purchase/return" element={<PurchaseReturnPage />} />
         <Route path="/reports" element={<ReportsHub />} />
         <Route path="/reports/sales-reports" element={<SalesReportsPage />} />
         <Route path="/reports/inventory-reports" element={<InventoryReportsPage />} />
@@ -299,6 +329,7 @@ function App() {
         <Route path="/savings/agents" element={<AgentManagementPage />} />
         <Route path="/savings/adjustment" element={<ProtectedRoute permission="accounts"><SchemeAdjustmentPage /></ProtectedRoute>} />
         <Route path="/catalog" element={<ProductCatalogPage />} />
+        <Route path="/catalog/image-settings" element={<ImageSettingsPage />} />
         <Route path="/bin" element={<BinManagementPage />} />
         {/* Admin-only routes */}
         <Route path="/admin/dashboard" element={<ProtectedRoute permission="tenant_management"><AdminDashboard /></ProtectedRoute>} />

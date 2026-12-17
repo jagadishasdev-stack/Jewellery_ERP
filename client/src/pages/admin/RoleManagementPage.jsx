@@ -136,7 +136,7 @@ export default function RoleManagementPage() {
       render: (v, r) => (
         <Space>
           <Text strong style={{ fontSize: 13 }}>{v}</Text>
-          {isSystem(r) && <Tag color="gold" style={{ fontSize: 10 }}>System</Tag>}
+          {isSystem(r) && <Tag color="purple" style={{ fontSize: 10 }}>System</Tag>}
         </Space>
       ),
     },
@@ -185,7 +185,7 @@ export default function RoleManagementPage() {
     <div>
       {PERMISSION_GROUPS.map(group => (
         <div key={group.group} style={{ marginBottom: 16 }}>
-          <Text strong style={{ fontSize: 12, color: '#B8860B' }}>{group.group}</Text>
+          <Text strong style={{ fontSize: 12, color: '#3FC6E8' }}>{group.group}</Text>
           <Divider style={{ margin: '6px 0 10px' }} />
           <Row gutter={[8, 8]}>
             {group.perms.map(p => (
@@ -194,7 +194,7 @@ export default function RoleManagementPage() {
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   padding: '6px 10px', borderRadius: 6,
                   background: permissions[p.key] ? '#FFF8E1' : '#fafafa',
-                  border: `1px solid ${permissions[p.key] ? '#B8860B44' : '#f0f0f0'}`,
+                  border: `1px solid ${permissions[p.key] ? '#3FC6E844' : '#f0f0f0'}`,
                 }}>
                   <Text style={{ fontSize: 12 }}>{p.label}</Text>
                   <Switch size="small" checked={!!permissions[p.key]}
@@ -221,26 +221,42 @@ export default function RoleManagementPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}><SafetyOutlined style={{ color: '#B8860B', marginRight: 8 }} />Role Management</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>Create and manage roles with granular permissions</Text>
-        </div>
-        <Button ref={createRoleRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SafetyOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Role Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Create and manage roles with granular permissions</Text>
+          </div>
+        </Space>
+        <Button ref={createRoleRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={openCreate}>
           Create Role
         </Button>
       </div>
 
       <Alert message="System roles (Super Admin, Client Admin) cannot be deleted. At least one Super Admin must always exist."
-        type="info" showIcon style={{ marginBottom: 14, fontSize: 11 }} />
+        type="info" showIcon style={{ marginBottom: 16, borderRadius: 8 }} />
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={roles || []} loading={isLoading}
-          rowKey="Role_ID" size="small" pagination={false} />
+          rowKey="Role_ID" size="middle" pagination={false} />
       </Card>
       </div>
 
@@ -277,7 +293,7 @@ export default function RoleManagementPage() {
           <div style={{ marginTop: 16 }}>
             <Button type="primary" htmlType="submit" block size="large"
               loading={createMutation.isPending || updateMutation.isPending}
-              style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}>
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}>
               {editRole ? 'Save Role Changes' : 'Create Role'}
             </Button>
           </div>

@@ -63,7 +63,7 @@ export default function MasterReauthGate({ children }) {
     <div className="page-wrapper" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
       <Card style={{ borderRadius: 12, maxWidth: 420, width: '100%', boxShadow: '0 4px 24px rgba(0,0,0,0.08)' }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <SafetyCertificateOutlined style={{ fontSize: 40, color: '#B8860B' }} />
+          <SafetyCertificateOutlined style={{ fontSize: 40, color: '#3FC6E8' }} />
           <Title level={4} style={{ margin: '10px 0 4px' }}>Confirm Master Login</Title>
           <Text type="secondary" style={{ fontSize: 12 }}>Data Migration can write into any tenant's live data — re-enter your Super Admin password to continue.</Text>
         </div>
@@ -75,7 +75,7 @@ export default function MasterReauthGate({ children }) {
             <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} onPressEnter={handleVerify} autoFocus placeholder="Re-enter your password" />
           </Form.Item>
           {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-          <Button type="primary" block loading={loading} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={handleVerify}>
+          <Button type="primary" block loading={loading} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={handleVerify}>
             Verify & Continue
           </Button>
         </Form>

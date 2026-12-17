@@ -40,7 +40,7 @@ function AnimatedRate({ value, prevValue, flash }) {
   return (
     <span style={{
       transition:  'color 0.3s',
-      color:       flash === 'up' ? '#4ade80' : flash === 'down' ? '#f87171' : '#FFD700',
+      color:       flash === 'up' ? '#4ade80' : flash === 'down' ? '#f87171' : '#8CDDF1',
     }}>
       ₹{parseFloat(display || 0).toLocaleString('en-IN')}
     </span>
@@ -63,7 +63,7 @@ function MarqueeTicker({ rates }) {
         display:         'inline-block',
         whiteSpace:      'nowrap',
         animation:       'marqueeScroll 18s linear infinite',
-        color:           '#FFD700',
+        color:           '#8CDDF1',
         fontSize:        11,
         fontWeight:      600,
         letterSpacing:   '0.3px',
@@ -120,7 +120,7 @@ export default function GoldRateBar() {
 
   // Desktop rate items
   const desktopRates = [
-    { key: 'rate_24k',   label: '24K', color: '#FFD700' },
+    { key: 'rate_24k',   label: '24K', color: '#8CDDF1' },
     { key: 'rate_22k',   label: '22K', color: '#FFA500' },
     { key: 'rate_18k',   label: '18K', color: '#CD7F32' },
     { key: 'rate_silver',label: 'Ag',  color: '#C0C0C0' },
@@ -140,8 +140,8 @@ export default function GoldRateBar() {
   if (!visible) {
     return (
       <div style={{
-        background:   '#0d0d0d',
-        borderBottom: '1px solid #2d2200',
+        background:   '#0D2630',
+        borderBottom: '1px solid #163B49',
         display:      'flex',
         justifyContent: isMobile ? 'center' : 'flex-end',
         padding:      '0 16px',
@@ -153,7 +153,7 @@ export default function GoldRateBar() {
             onClick={toggleVisible}
             icon={<span style={{ fontSize: 12 }}>💰</span>}
             style={{
-              color: '#B8860B', fontSize: 10, fontWeight: 700, letterSpacing: '0.5px',
+              color: '#3FC6E8', fontSize: 10, fontWeight: 700, letterSpacing: '0.5px',
               height: 22, display: 'flex', alignItems: 'center', gap: 4,
               textTransform: 'uppercase',
             }}
@@ -168,13 +168,13 @@ export default function GoldRateBar() {
   return (
     <>
       <div style={{
-        background:    'linear-gradient(90deg, #0d0d0d 0%, #1a1400 50%, #0d0d0d 100%)',
+        background:    'linear-gradient(90deg, #0D2630 0%, #163B49 50%, #0D2630 100%)',
         height:        40,
         padding:       '0 16px',
         display:       'flex',
         alignItems:    'center',
         justifyContent:'space-between',
-        borderBottom:  '1px solid #2d2200',
+        borderBottom:  '1px solid #163B49',
         gap:           10,
         overflow:      'hidden',
       }}>
@@ -183,7 +183,7 @@ export default function GoldRateBar() {
           <span style={{ fontSize: 14 }}>💰</span>
           {!isMobile && (
             <Text style={{
-              color:         '#B8860B',
+              color:         '#3FC6E8',
               fontSize:      9,
               letterSpacing: '1.5px',
               fontWeight:    700,
@@ -207,7 +207,7 @@ export default function GoldRateBar() {
               return (
                 <React.Fragment key={r.key}>
                   {i > 0 && (
-                    <div style={{ width: 1, height: 20, background: '#2d2200', margin: '0 16px' }} />
+                    <div style={{ width: 1, height: 20, background: '#163B49', margin: '0 16px' }} />
                   )}
                   <Space size={5} style={{ flexShrink: 0 }}>
                     {/* Metal badge */}
@@ -262,7 +262,7 @@ export default function GoldRateBar() {
           {canEdit && (
             <Tooltip title="Set today's rates">
               <EditOutlined
-                style={{ color: '#B8860B', cursor: 'pointer', fontSize: 12 }}
+                style={{ color: '#3FC6E8', cursor: 'pointer', fontSize: 12 }}
                 onClick={() => {
                   form.setFieldsValue({
                     rate_22k:    rates.rate_22k,
@@ -318,7 +318,7 @@ export default function GoldRateBar() {
             block
             size="large"
             loading={updateMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 700 }}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 700 }}
           >
             Update & Broadcast to All Displays
           </Button>

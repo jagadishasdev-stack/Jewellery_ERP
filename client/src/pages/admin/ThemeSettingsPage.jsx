@@ -16,15 +16,22 @@ import {
   useUiThemeStore, applyThemeToDocument,
   FONT_OPTIONS, FONT_WEIGHT_OPTIONS, TEXT_CASE_OPTIONS,
 } from '../../store/uiThemeStore';
+import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
 
 const { Title, Text } = Typography;
 
-const DEFAULTS = { Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#B8860B', Text_Case: 'none', Logo_URL: null, Logo_Size: 100 };
+const DEFAULTS = { Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#3FC6E8', Text_Case: 'none', Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e' };
 
 export default function ThemeSettingsPage() {
   const qc = useQueryClient();
   const setGlobalTheme = useUiThemeStore((s) => s.setTheme);
+  const { user } = useAuthStore();
+  // Font Color is a platform-owner-only control — not exposed to regular
+  // tenant admins, who get Primary_Color (buttons/sidebar/links) but
+  // shouldn't be able to recolor body/heading text app-wide for their
+  // whole tenant from this page.
+  const canEditFontColor = user?.tenantId === 'SA_MASTER';
   const [draft, setDraft] = useState(DEFAULTS);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -94,16 +101,31 @@ export default function ThemeSettingsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title"><BgColorsOutlined style={{ color: '#B8860B', marginRight: 8 }} />Theme Settings</div>
-          <div className="page-header-sub">Font, color and text case for the whole tenant — applies to every user, everywhere in the app.</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BgColorsOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Theme Settings</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Font, color and text case for the whole tenant — applies to every user, everywhere in the app</Text>
+          </div>
+        </Space>
       </div>
 
-      <Row gutter={16}>
+      <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Card title="Appearance" loading={isLoading} style={{ borderRadius: 10 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Appearance</Text>} loading={isLoading} style={{ borderRadius: 12 }}>
             <div ref={controlsRef}>
               <Space direction="vertical" size={20} style={{ width: '100%' }}>
                 <div>
@@ -173,6 +195,9 @@ export default function ThemeSettingsPage() {
 
                 <div>
                   <Text strong style={{ display: 'block', marginBottom: 6 }}>Primary Color</Text>
+                  <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
+                    Buttons, links, and the sidebar across every screen.
+                  </Text>
                   <Space>
                     <ColorPicker
                       value={draft.Primary_Color}
@@ -181,6 +206,24 @@ export default function ThemeSettingsPage() {
                     />
                   </Space>
                 </div>
+
+                {canEditFontColor && (
+                  <div>
+                    <Text strong style={{ display: 'block', marginBottom: 6 }}>
+                      Font Color <Tag color="purple" style={{ marginLeft: 4 }}>Super Admin only</Tag>
+                    </Text>
+                    <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
+                      Overrides heading/body text color everywhere in the app — not visible to regular tenant admins.
+                    </Text>
+                    <Space>
+                      <ColorPicker
+                        value={draft.Font_Color}
+                        onChange={(c) => setDraft((p) => ({ ...p, Font_Color: c.toHexString() }))}
+                        showText
+                      />
+                    </Space>
+                  </div>
+                )}
 
                 <div>
                   <Text strong style={{ display: 'block', marginBottom: 6 }}>Text Case</Text>
@@ -212,13 +255,13 @@ export default function ThemeSettingsPage() {
 
         <Col xs={24} lg={12}>
           <div ref={previewRef}>
-            <Card title="Live Preview" style={{ borderRadius: 10 }}>
+            <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Live Preview</Text>} style={{ borderRadius: 12 }}>
               <Space direction="vertical" size={14} style={{ width: '100%' }}>
-                <div style={{ background: '#1A1A1A', padding: 12, borderRadius: 8, textAlign: 'center' }}>
+                <div style={{ background: draft.Primary_Color, padding: 12, borderRadius: 8, textAlign: 'center' }}>
                   <img src={draft.Logo_URL || '/logo.png'} alt="Logo preview" style={{ height: 56 * ((draft.Logo_Size || 100) / 100), maxWidth: '100%' }} />
                 </div>
-                <Title level={4} style={{ margin: 0 }}>Sample Heading</Title>
-                <Text>This is how regular body text will look across every screen in the app.</Text>
+                <Title level={4} style={{ margin: 0, color: draft.Font_Color }}>Sample Heading</Title>
+                <Text style={{ color: draft.Font_Color }}>This is how regular body text will look across every screen in the app.</Text>
                 <Space wrap>
                   <Button type="primary" style={{ background: draft.Primary_Color, borderColor: draft.Primary_Color }}>Primary Button</Button>
                   <Button>Default Button</Button>

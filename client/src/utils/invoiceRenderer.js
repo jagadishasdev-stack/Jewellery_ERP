@@ -27,13 +27,19 @@
  */
 import { generateQrDataUrl } from './qrCodeUtil';
 
+// wMM/hMM are the real physical page size a printer driver understands —
+// @page's `size` is specified in these, never in px (see
+// buildInvoicePrintDocument below): drivers for a fixed-media printer
+// (thermal rolls especially) match on physical units, and relying on a
+// browser's px->inch assumption for sizing a page was the root cause of
+// invoices printing at the wrong physical size on some printers.
 export const PAPER_SIZES = {
-  A4:         { w: 794,  h: 1123 },
-  A4_L:       { w: 1123, h: 794  },
-  A5:         { w: 559,  h: 794  },
-  THERMAL_80: { w: 302,  h: 850  },
-  THERMAL_58: { w: 219,  h: 850  },
-  CUSTOM:     { w: 794,  h: 1123 },
+  A4:         { w: 794,  h: 1123, wMM: 210, hMM: 297 },
+  A4_L:       { w: 1123, h: 794,  wMM: 297, hMM: 210 },
+  A5:         { w: 559,  h: 794,  wMM: 148, hMM: 210 },
+  THERMAL_80: { w: 302,  h: 850,  wMM: 80,  hMM: 225 },
+  THERMAL_58: { w: 219,  h: 850,  wMM: 58,  hMM: 225 },
+  CUSTOM:     { w: 794,  h: 1123, wMM: 210, hMM: 297 },
 };
 
 const num = (v) => parseFloat(v || 0);
@@ -67,13 +73,19 @@ export async function resolveInvoiceQrDataUrls(blocks, data = {}) {
   return Object.fromEntries(entries);
 }
 
+// Columns that read as numbers belong right-aligned, like every real
+// printed invoice — the previous left-aligned-everything table was one of
+// the concrete things that made the output look like a plain data dump
+// rather than a designed invoice.
+const NUMERIC_COLUMNS = new Set(['#', 'gross wt', 'net wt', 'rate', 'making', 'gst', 'amount']);
+
 function renderItemsTable(content, data) {
   const columns = content?.columns?.length ? content.columns : ['#', 'Item', 'Purity', 'Gross Wt', 'Net Wt', 'Rate', 'Making', 'GST', 'Amount'];
   const items = data.items || [];
   const cellFor = (col, item, idx) => {
     switch (col.toLowerCase()) {
       case '#': return idx + 1;
-      case 'item': return escapeHtml(item.item_name) + (content?.show_huid && item.huid ? `<br><small>HUID: ${escapeHtml(item.huid)}</small>` : '');
+      case 'item': return escapeHtml(item.item_name) + (content?.show_huid && item.huid ? `<br><small style="color:#777;">HUID: ${escapeHtml(item.huid)}</small>` : '');
       case 'purity': return escapeHtml(item.purity || '-');
       case 'gross wt': return fmtWeight(item.gross_weight);
       case 'net wt': return fmtWeight(item.net_weight ?? item.gross_weight);
@@ -87,17 +99,18 @@ function renderItemsTable(content, data) {
   return `
     <table style="width:100%; border-collapse:collapse; font-size:9pt;">
       <thead>
-        <tr style="background:#B8860B; color:#fff;">
-          ${columns.map((c) => `<th style="padding:5px 6px; text-align:left; font-size:8pt;">${escapeHtml(c)}</th>`).join('')}
+        <tr style="background:#0E7C96; color:#fff;">
+          ${columns.map((c) => `<th style="padding:7px 8px; text-align:${NUMERIC_COLUMNS.has(c.toLowerCase()) ? 'right' : 'left'}; font-size:8pt; font-weight:600; letter-spacing:0.4px; text-transform:uppercase;">${escapeHtml(c)}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
         ${items.map((item, idx) => `
-          <tr style="border-bottom:1px solid #e0e0e0;">
-            ${columns.map((c) => `<td style="padding:5px 6px;">${cellFor(c, item, idx)}</td>`).join('')}
+          <tr style="background:${idx % 2 ? '#F7FAFC' : '#fff'}; border-bottom:1px solid #e8edf2;">
+            ${columns.map((c) => `<td style="padding:7px 8px; text-align:${NUMERIC_COLUMNS.has(c.toLowerCase()) ? 'right' : 'left'};${c.toLowerCase() === 'item' ? ' font-weight:600;' : ''}">${cellFor(c, item, idx)}</td>`).join('')}
           </tr>
-        `).join('') || `<tr><td colspan="${columns.length}" style="padding:10px; text-align:center; color:#999;">No items</td></tr>`}
+        `).join('') || `<tr><td colspan="${columns.length}" style="padding:14px; text-align:center; color:#999;">No items</td></tr>`}
       </tbody>
+      <tfoot><tr><td colspan="${columns.length}" style="border-top:2px solid #0E7C96; padding:0;"></td></tr></tfoot>
     </table>
   `;
 }
@@ -145,14 +158,19 @@ function renderTotals(content, data) {
     data.round_off && ['Round Off', data.round_off],
   ].filter(Boolean);
   return `
-    <table style="width:100%; border-collapse:collapse; font-size:9pt;">
-      ${rows.map(([label, val]) => `
-        <tr><td style="padding:3px 4px;">${escapeHtml(label)}</td><td style="padding:3px 4px; text-align:right;">${fmtCurrency(val)}</td></tr>
-      `).join('')}
-      <tr style="border-top:2px solid #B8860B; font-weight:700; font-size:11pt;">
-        <td style="padding:6px 4px;">NET PAYABLE</td><td style="padding:6px 4px; text-align:right; color:#B8860B;">${fmtCurrency(data.net_payable)}</td>
-      </tr>
-    </table>
+    <div style="border:1px solid #d8e2e8; border-radius:6px; overflow:hidden;">
+      <table style="width:100%; border-collapse:collapse; font-size:9pt;">
+        ${rows.map(([label, val]) => `
+          <tr><td style="padding:4px 10px; color:#444;">${escapeHtml(label)}</td><td style="padding:4px 10px; text-align:right; color:#444;">${fmtCurrency(val)}</td></tr>
+        `).join('')}
+      </table>
+      <table style="width:100%; border-collapse:collapse; font-size:12pt; background:#0E7C96;">
+        <tr>
+          <td style="padding:9px 10px; font-weight:700; color:#fff; letter-spacing:0.3px;">NET PAYABLE</td>
+          <td style="padding:9px 10px; text-align:right; font-weight:700; color:#fff;">${fmtCurrency(data.net_payable)}</td>
+        </tr>
+      </table>
+    </div>
   `;
 }
 
@@ -162,8 +180,16 @@ function renderBlock(b, data, qrDataUrls) {
 
   switch (b.type) {
     case 'logo':
-    case 'image':
-      return `<div style="${pos}">${c.url ? `<img src="${c.url}" style="max-width:100%; max-height:100%; object-fit:contain;" />` : ''}</div>`;
+    case 'image': {
+      // `c.url` may be a literal address (an image uploaded straight into
+      // THIS template, e.g. a custom signature/stamp) or a merge token like
+      // {{shop_logo}} (used by the shared global default templates, so one
+      // template definition shows every tenant's own uploaded logo instead
+      // of a single hardcoded image) — resolveMergeFields leaves a plain
+      // URL with no {{...}} in it untouched, so this is safe either way.
+      const url = resolveMergeFields(c.url, data);
+      return `<div style="${pos}">${url ? `<img src="${url}" style="max-width:100%; max-height:100%; object-fit:contain;" />` : ''}</div>`;
+    }
 
     case 'shop_header':
       return `<div style="${pos} display:flex; flex-direction:column; align-items:${c.align === 'center' ? 'center' : c.align === 'right' ? 'flex-end' : 'flex-start'}; justify-content:center; text-align:${c.align || 'center'}; font-size:${c.fontSize || 14}pt; font-weight:${c.bold ? 700 : 400}; white-space:pre-line;">${escapeHtml(resolveMergeFields(c.text, data))}</div>`;
@@ -209,7 +235,7 @@ function renderBlock(b, data, qrDataUrls) {
         c.show_24k && data.gold_rate_24k && `24K: ${fmtCurrency(data.gold_rate_24k)}/g`,
         c.show_silver !== false && data.silver_rate && `Silver: ${fmtCurrency(data.silver_rate)}/g`,
       ].filter(Boolean);
-      return `<div style="${pos} font-size:9pt; background:#FFF8E7; padding:4px 6px;">${rows.join(' | ')}</div>`;
+      return `<div style="${pos} font-size:9pt; background:#E6FAFD; padding:4px 6px;">${rows.join(' | ')}</div>`;
     }
 
     case 'payment': {
@@ -239,7 +265,7 @@ function renderBlock(b, data, qrDataUrls) {
 
     case 'karigar_table': {
       const columns = c.columns?.length ? c.columns : ['Item', 'Issued Wt', 'Return Wt', 'Wastage', 'Wages'];
-      return `<div style="${pos}"><table style="width:100%; border-collapse:collapse; font-size:9pt;"><thead><tr style="background:#B8860B; color:#fff;">${columns.map((h) => `<th style="padding:4px;">${escapeHtml(h)}</th>`).join('')}</tr></thead></table></div>`;
+      return `<div style="${pos}"><table style="width:100%; border-collapse:collapse; font-size:9pt;"><thead><tr style="background:#3FC6E8; color:#fff;">${columns.map((h) => `<th style="padding:4px;">${escapeHtml(h)}</th>`).join('')}</tr></thead></table></div>`;
     }
 
     case 'bank_details': {
@@ -261,7 +287,7 @@ function renderBlock(b, data, qrDataUrls) {
       </div>`;
 
     case 'stamp':
-      return `<div style="${pos} display:flex; align-items:center; justify-content:center; border:2px solid ${c.color || '#B8860B'}; border-radius:50%; color:${c.color || '#B8860B'}; font-weight:700; font-size:9pt; transform:rotate(-12deg);">${escapeHtml(c.text || 'RECEIVED')}</div>`;
+      return `<div style="${pos} display:flex; align-items:center; justify-content:center; border:2px solid ${c.color || '#3FC6E8'}; border-radius:50%; color:${c.color || '#3FC6E8'}; font-weight:700; font-size:9pt; transform:rotate(-12deg);">${escapeHtml(c.text || 'RECEIVED')}</div>`;
 
     case 'qr_code': {
       const src = qrDataUrls?.[b.id] || '';
@@ -277,10 +303,10 @@ function renderBlock(b, data, qrDataUrls) {
     }
 
     case 'line':
-      return `<div style="${pos} border-top:${c.thickness || 1}px ${c.style || 'solid'} ${c.color || '#B8860B'};"></div>`;
+      return `<div style="${pos} border-top:${c.thickness || 1}px ${c.style || 'solid'} ${c.color || '#3FC6E8'};"></div>`;
 
     case 'rectangle':
-      return `<div style="${pos} background:${c.fillColor || 'transparent'}; border:${c.borderWidth || 1}px solid ${c.borderColor || '#B8860B'}; border-radius:${c.borderRadius || 0}px;"></div>`;
+      return `<div style="${pos} background:${c.fillColor || 'transparent'}; border:${c.borderWidth || 1}px solid ${c.borderColor || '#3FC6E8'}; border-radius:${c.borderRadius || 0}px;"></div>`;
 
     case 'excel_grid':
       return `<div style="${pos} overflow:auto;">${renderExcelGrid(c, data)}</div>`;
@@ -302,16 +328,25 @@ export function renderInvoiceHTML(blocks, canvasWidthPx, canvasHeightPx, data = 
   return `<div style="position:relative; width:${canvasWidthPx}px; height:${canvasHeightPx}px; background:#fff; font-family:Arial, sans-serif; color:#1a1a2e;">${blockHtml}</div>`;
 }
 
-/** Wraps renderInvoiceHTML()'s output in a standalone print document. */
-export function buildInvoicePrintDocument(blocks, canvasWidthPx, canvasHeightPx, data, qrDataUrls) {
+/**
+ * Wraps renderInvoiceHTML()'s output in a standalone print document.
+ * `paperMM` ({ wMM, hMM }, from PAPER_SIZES) sizes the actual printed page
+ * in physical millimetres — the one unit every printer driver agrees on.
+ * Falls back to converting canvasWidthPx/canvasHeightPx at the standard
+ * 96px/inch CSS ratio when a caller doesn't pass it (keeps older callers
+ * working), but every current caller passes it explicitly.
+ */
+export function buildInvoicePrintDocument(blocks, canvasWidthPx, canvasHeightPx, data, qrDataUrls, paperMM) {
   const body = renderInvoiceHTML(blocks, canvasWidthPx, canvasHeightPx, data, qrDataUrls);
+  const wMM = paperMM?.wMM || +(canvasWidthPx / 3.7795275591).toFixed(1);
+  const hMM = paperMM?.hMM || +(canvasHeightPx / 3.7795275591).toFixed(1);
   return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8" />
 <title>${escapeHtml(data.invoice_no || 'Invoice')}</title>
 <style>
-  @page { size: ${canvasWidthPx}px ${canvasHeightPx}px; margin: 0; }
+  @page { size: ${wMM}mm ${hMM}mm; margin: 0; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { width: ${canvasWidthPx}px; }
 </style>

@@ -10,7 +10,7 @@ import {
   Typography, Card, Table, Button, Space, Tag, Modal, Form, Select,
   InputNumber, DatePicker, Input, message, Popconfirm, Descriptions, Empty,
 } from 'antd';
-import { PlusOutlined, CheckCircleOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, CheckCircleOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { stockReconciliationApi, ornamentsApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
@@ -89,16 +89,36 @@ export default function StockReconciliationPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Stock Reconciliation</Title>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateOpen(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SyncOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Stock Reconciliation</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Record a physical count as a Draft, review every variance, then explicitly Apply</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
           New Reconciliation
         </Button>
       </div>
 
-      <Card bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+      <Card className="dash-panel-enter erp-card-elevated" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
         <Table
-          scroll={{ x: 'max-content' }} size="small" loading={isLoading} rowKey="Recon_ID" pagination={{ pageSize: 15 }}
+          bordered
+          scroll={{ x: 'max-content' }} size="middle" loading={isLoading} rowKey="Recon_ID" pagination={{ pageSize: 15 }}
           dataSource={reconciliations || []} columns={listColumns}
         />
       </Card>
@@ -131,7 +151,8 @@ export default function StockReconciliationPage() {
           </Form.Item>
 
           <Table
-            scroll={{ x: 'max-content' }} size="small" pagination={false} rowKey="Ornament_ID"
+            bordered
+            scroll={{ x: 'max-content' }} size="middle" pagination={false} rowKey="Ornament_ID"
             dataSource={pendingItems}
             locale={{ emptyText: 'No items added yet' }}
             columns={[
@@ -150,7 +171,7 @@ export default function StockReconciliationPage() {
             style={{ marginBottom: 16 }}
           />
 
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save as Draft
           </Button>
         </Form>
@@ -168,7 +189,8 @@ export default function StockReconciliationPage() {
               <Descriptions.Item label="Notes" span={2}>{detail.header.Notes || '-'}</Descriptions.Item>
             </Descriptions>
             <Table
-              scroll={{ x: 'max-content' }} size="small" loading={detailLoading} rowKey="Item_ID" pagination={false}
+              bordered
+              scroll={{ x: 'max-content' }} size="middle" loading={detailLoading} rowKey="Item_ID" pagination={false}
               dataSource={detail.items || []} columns={detailColumns}
               locale={{ emptyText: <Empty description="No items" /> }}
             />

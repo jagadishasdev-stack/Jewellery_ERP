@@ -668,6 +668,92 @@ router.get('/tenant/:id/modules', authenticate, requireSuperAdmin, async (req, r
   }
 });
 
+// ─── GET /api/super-admin/tenant/:id/feature-flags — list this tenant's flags ──
+// Ad-hoc, bespoke per-tenant customizations — distinct from the fixed
+// tbl_erp_modules catalog above (see utils/featureFlags.js's own doc
+// comment). Returns only flags that actually have a row for this tenant;
+// any Flag_Key not listed here is OFF for them by default.
+router.get('/tenant/:id/feature-flags', authenticate, requireSuperAdmin, async (req, res) => {
+  try {
+    const tenant = await db('tbl_tenant_master').where('Tenant_ID', req.params.id).first();
+    if (!tenant) return sendError(res, 404, 'Tenant not found.');
+
+    const flags = await db('tbl_tenant_feature_flags')
+      .where('Tenant_ID', req.params.id)
+      .orderBy('Flag_Key');
+    return sendSuccess(res, flags);
+  } catch (err) {
+    console.error('SA feature-flags fetch error:', err.message);
+    return sendError(res, 500, 'Failed to fetch feature flags.');
+  }
+});
+
+// ─── POST /api/super-admin/tenant/:id/feature-flags — create/toggle a flag ─────
+router.post('/tenant/:id/feature-flags', authenticate, requireSuperAdmin, async (req, res) => {
+  const tenantId = req.params.id;
+  const { flagKey, enabled, description } = req.body;
+  if (!flagKey || typeof enabled !== 'boolean') {
+    return sendError(res, 400, 'flagKey and enabled (boolean) required.');
+  }
+  try {
+    const tenant = await db('tbl_tenant_master').where('Tenant_ID', tenantId).first();
+    if (!tenant) return sendError(res, 404, 'Tenant not found.');
+
+    const existing = await db('tbl_tenant_feature_flags').where({ Tenant_ID: tenantId, Flag_Key: flagKey }).first();
+    if (existing) {
+      await db('tbl_tenant_feature_flags').where({ Tenant_ID: tenantId, Flag_Key: flagKey }).update({
+        Is_Enabled: enabled, Enabled_By: req.user.username, Enabled_Date: new Date(),
+        ...(description ? { Description: description } : {}),
+      });
+    } else {
+      await db('tbl_tenant_feature_flags').insert({
+        Tenant_ID: tenantId, Flag_Key: flagKey, Is_Enabled: enabled,
+        Description: description || null, Enabled_By: req.user.username,
+      });
+    }
+
+    const { auditLog } = require('../utils/auditLogger');
+    await auditLog({
+      tenantId: req.user.tenantId, userId: req.user.userId,
+      tableName: 'tbl_tenant_feature_flags', recordId: `${tenantId}:${flagKey}`,
+      actionType: 'UPDATE',
+      description: `SA ${req.user.username} ${enabled ? 'ENABLED' : 'DISABLED'} feature flag "${flagKey}" for tenant ${tenantId}`,
+      req,
+    });
+
+    return sendSuccess(res, { tenantId, flagKey, enabled }, `Feature flag "${flagKey}" ${enabled ? 'enabled' : 'disabled'} for ${tenantId}.`);
+  } catch (err) {
+    console.error('SA feature-flag toggle error:', err.message);
+    return sendError(res, 500, 'Failed to toggle feature flag.');
+  }
+});
+
+// ─── DELETE /api/super-admin/tenant/:id/feature-flags/:flagKey — remove a flag ──
+// Distinct from disabling: removes the row entirely (back to "never set"),
+// for cleaning up a flag that's no longer relevant rather than leaving a
+// disabled row behind indefinitely.
+router.delete('/tenant/:id/feature-flags/:flagKey', authenticate, requireSuperAdmin, async (req, res) => {
+  try {
+    const deleted = await db('tbl_tenant_feature_flags')
+      .where({ Tenant_ID: req.params.id, Flag_Key: req.params.flagKey }).del();
+    if (!deleted) return sendError(res, 404, 'Flag not found for this tenant.');
+
+    const { auditLog } = require('../utils/auditLogger');
+    await auditLog({
+      tenantId: req.user.tenantId, userId: req.user.userId,
+      tableName: 'tbl_tenant_feature_flags', recordId: `${req.params.id}:${req.params.flagKey}`,
+      actionType: 'DELETE',
+      description: `SA ${req.user.username} removed feature flag "${req.params.flagKey}" from tenant ${req.params.id}`,
+      req,
+    });
+
+    return sendSuccess(res, null, 'Feature flag removed.');
+  } catch (err) {
+    console.error('SA feature-flag delete error:', err.message);
+    return sendError(res, 500, 'Failed to remove feature flag.');
+  }
+});
+
 // ─── GET /api/super-admin/tenant/:id/savings-summary — Savings Club counts ─────
 router.get('/tenant/:id/savings-summary', authenticate, requireSuperAdmin, async (req, res) => {
   const tenantId = req.params.id;

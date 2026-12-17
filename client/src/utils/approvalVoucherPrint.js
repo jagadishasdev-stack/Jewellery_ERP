@@ -21,7 +21,7 @@ const voucherShell = (title, voucherNumber, bodyHtml) => `
 <style>
   * { box-sizing: border-box; }
   body { font-family: Arial, Helvetica, sans-serif; padding: 24px; color: #222; }
-  h1 { font-size: 18px; margin: 0 0 2px; color: #B8860B; }
+  h1 { font-size: 18px; margin: 0 0 2px; color: #3FC6E8; }
   h2 { font-size: 13px; margin: 0 0 16px; color: #666; font-weight: normal; }
   .voucher-no { font-size: 15px; font-weight: bold; font-family: monospace; margin-bottom: 4px; }
   .meta-row { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 12px; }
@@ -29,7 +29,7 @@ const voucherShell = (title, voucherNumber, bodyHtml) => `
   .meta-col b { display: block; color: #888; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
   th, td { border: 1px solid #ddd; padding: 6px 8px; font-size: 11px; text-align: left; }
-  th { background: #faf6ee; color: #B8860B; }
+  th { background: #faf6ee; color: #3FC6E8; }
   tfoot td { font-weight: bold; background: #fafafa; }
   .signatures { display: flex; justify-content: space-between; margin-top: 60px; }
   .sig-box { width: 45%; border-top: 1px solid #333; padding-top: 4px; font-size: 11px; text-align: center; }

@@ -82,7 +82,7 @@ export default function CounterSelectPage({ onSelected }) {
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <div style={{
-            width: 72, height: 72, borderRadius: '50%', background: '#B8860B',
+            width: 72, height: 72, borderRadius: '50%', background: '#3FC6E8',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 32, marginBottom: 16,
           }}>
@@ -145,7 +145,7 @@ export default function CounterSelectPage({ onSelected }) {
               block
               size="large"
               icon={<CheckCircleFilled />}
-              style={{ marginTop: 16, background: '#B8860B', borderColor: '#B8860B', height: 48, fontWeight: 700 }}
+              style={{ marginTop: 16, background: '#3FC6E8', borderColor: '#3FC6E8', height: 48, fontWeight: 700 }}
               onClick={handleConfirm}
               disabled={!selectedId}
             >

@@ -7,7 +7,7 @@
  */
 import React, { useState } from 'react';
 import { Table, Card, Input, Select, DatePicker, Space, Tag, Button, Typography, message } from 'antd';
-import { SearchOutlined, PrinterOutlined } from '@ant-design/icons';
+import { SearchOutlined, PrinterOutlined, BarcodeOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../api/modules';
 import { useAuthStore } from '../../store/authStore';
@@ -78,14 +78,31 @@ export default function BarcodeReportPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Barcode Report</div>
-          <div className="page-header-sub">{data?.items?.length || 0} barcodes{data?.truncated ? ' (showing first 2000 — narrow your filters for the rest)' : ''}</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BarcodeOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Barcode Report</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              {data?.items?.length || 0} barcodes{data?.truncated ? ' (showing first 2000 — narrow your filters for the rest)' : ''}
+            </Text>
+          </div>
+        </Space>
       </div>
 
-      <Card className="erp-card" style={{ marginBottom: 12 }} bodyStyle={{ padding: '12px 16px' }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <Space wrap>
           <Input.Search
             placeholder="Search barcode / article number..."
@@ -106,9 +123,10 @@ export default function BarcodeReportPage() {
         </Space>
       </Card>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <div className="table-responsive">
           <Table
+            bordered
             className="erp-table"
             columns={columns}
             dataSource={data?.items || []}
@@ -116,7 +134,7 @@ export default function BarcodeReportPage() {
             rowKey="Ornament_ID"
             scroll={{ x: 900 }}
             pagination={{ pageSize: 50, showTotal: (t) => `${t} barcodes` }}
-            size="small"
+            size="middle"
           />
         </div>
       </Card>

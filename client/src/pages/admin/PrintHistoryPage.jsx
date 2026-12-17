@@ -6,7 +6,7 @@
  * whether it actually succeeded — not just whether the sale saved.
  */
 import React, { useState } from 'react';
-import { Table, Typography, Space, Tag, Select, DatePicker, Input, Button } from 'antd';
+import { Table, Typography, Space, Tag, Select, DatePicker, Input, Button, Card } from 'antd';
 import { HistoryOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -52,35 +52,55 @@ export default function PrintHistoryPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><HistoryOutlined style={{ color: '#B8860B' }} />Print History</Space>
-        </Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <HistoryOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Print History</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every print attempt — which printer, when, by whom, and whether it succeeded</Text>
+          </div>
+        </Space>
       </div>
 
-      <Space wrap style={{ marginBottom: 16, background: '#fff', padding: 16, borderRadius: 8, boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}>
-        <RangePicker value={dateRange} onChange={(v) => { setDateRange(v || [null, null]); setPage(1); }} />
-        <Select allowClear placeholder="All statuses" style={{ width: 150 }} value={status} onChange={(v) => { setStatus(v); setPage(1); }}>
-          <Option value="Success">Success</Option>
-          <Option value="Failed">Failed</Option>
-        </Select>
-        <Input.Search placeholder="Search document number" style={{ width: 220 }} value={search} onChange={(e) => setSearch(e.target.value)} allowClear />
-        <Button icon={<ReloadOutlined />} onClick={() => refetch()}>Refresh</Button>
-      </Space>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: 16 }}>
+        <Space wrap size={12}>
+          <RangePicker size="large" value={dateRange} onChange={(v) => { setDateRange(v || [null, null]); setPage(1); }} />
+          <Select allowClear placeholder="All statuses" size="large" style={{ width: 150 }} value={status} onChange={(v) => { setStatus(v); setPage(1); }}>
+            <Option value="Success">Success</Option>
+            <Option value="Failed">Failed</Option>
+          </Select>
+          <Input.Search placeholder="Search document number" size="large" style={{ width: 240 }} value={search} onChange={(e) => setSearch(e.target.value)} allowClear />
+          <Button size="large" icon={<ReloadOutlined />} onClick={() => refetch()}>Refresh</Button>
+        </Space>
+      </Card>
 
-      <Table
-        columns={columns}
-        dataSource={items}
-        rowKey="Log_ID"
-        loading={isLoading}
-        size="small"
-        scroll={{ x: 'max-content' }}
-        style={{ background: '#fff', borderRadius: 8, boxShadow: '0 1px 4px rgba(0,0,0,.07)' }}
-        pagination={{
-          current: page, pageSize: limit, total: data?.total || 0,
-          onChange: setPage, showSizeChanger: false,
-        }}
-      />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered
+          columns={columns}
+          dataSource={items}
+          rowKey="Log_ID"
+          loading={isLoading}
+          size="middle"
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            current: page, pageSize: limit, total: data?.total || 0,
+            onChange: setPage, showSizeChanger: false,
+          }}
+        />
+      </Card>
     </div>
   );
 }

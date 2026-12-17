@@ -3,7 +3,7 @@ import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Input, InputNumber, Select, Switch, Row, Col, message, Divider,
 } from 'antd';
-import { PlusOutlined, EditOutlined, SettingOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, SettingOutlined, GoldOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { savingsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
@@ -28,7 +28,7 @@ function SchemeSettingsCard() {
   });
 
   return (
-    <Card size="small" title={<span><SettingOutlined /> POS Adjustment Settings</span>} style={{ borderRadius: 8, marginBottom: 16 }} loading={isLoading}>
+    <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}><SettingOutlined /> POS Adjustment Settings</Text>} style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '18px 20px' }} loading={isLoading}>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
@@ -49,7 +49,7 @@ function SchemeSettingsCard() {
             onChange={v => setLocal(p => ({ ...p, Allow_Active_Scheme_Bonus: v }))} />
         </div>
         <Button type="primary" size="small" loading={saveMutation.isPending}
-          style={{ background: '#B8860B', borderColor: '#B8860B', width: 120 }}
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', width: 120 }}
           onClick={() => saveMutation.mutate(local)}>
           Save Settings
         </Button>
@@ -105,9 +105,30 @@ export default function SchemeMasterPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Scheme Master</Title>
-        <Button ref={newBtnRef} type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={openNew}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Scheme Master</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Define every Gold/Silver/Digi Gold plan — tenure, bonus, and maturity rules
+            </Text>
+          </div>
+        </Space>
+        <Button ref={newBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }} onClick={openNew}>
           New Scheme
         </Button>
       </div>
@@ -115,9 +136,10 @@ export default function SchemeMasterPage() {
       {canManageSettings && <SchemeSettingsCard />}
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
-            scroll={{ x: "max-content" }} columns={columns} dataSource={schemes || []} loading={isLoading} rowKey="Scheme_ID" size="small" pagination={false} />
+            bordered
+            scroll={{ x: "max-content" }} columns={columns} dataSource={schemes || []} loading={isLoading} rowKey="Scheme_ID" size="middle" pagination={false} />
       </Card>
       </div>
 
@@ -158,7 +180,7 @@ export default function SchemeMasterPage() {
           </Row>
           <Form.Item name="Description" label="Description"><Input.TextArea rows={2} /></Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={saveMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save Scheme
           </Button>
         </Form>

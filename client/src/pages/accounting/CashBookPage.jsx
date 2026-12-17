@@ -6,12 +6,13 @@
  * Bank Book/P&L/Balance Sheet, all four in the same state.
  */
 import React, { useState } from 'react';
-import { Table, DatePicker, Typography, Space, Tag, Button, Card, Statistic, Row, Col } from 'antd';
+import { Table, DatePicker, Typography, Space, Tag, Button, Card, Row, Col } from 'antd';
 import { WalletOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -51,26 +52,42 @@ export default function CashBookPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><WalletOutlined style={{ color: '#52c41a' }} />Cash Book</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <WalletOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Cash Book</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Cash Account, full history with a running balance</Text>
+          </div>
+        </Space>
         <Space>
-          <RangePicker value={range} onChange={(v) => v && setRange(v)} format="DD-MMM-YYYY" />
-          <Button icon={<DownloadOutlined />} onClick={() => exportCSV(data?.entries, 'cash_book')} disabled={!data?.entries?.length}>CSV</Button>
+          <RangePicker size="large" value={range} onChange={(v) => v && setRange(v)} format="DD-MMM-YYYY" />
+          <Button size="large" icon={<DownloadOutlined />} onClick={() => exportCSV(data?.entries, 'cash_book')} disabled={!data?.entries?.length}>CSV</Button>
         </Space>
       </div>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 14 }}>
-        <Col xs={24} md={8}>
-          <Card style={{ borderRadius: 8, borderTop: '3px solid #52c41a' }}>
-            <Statistic title="Closing Balance" value={data?.closingBalance || 0} formatter={(v) => formatCurrency(v)} valueStyle={{ color: '#52c41a', fontWeight: 700 }} />
-          </Card>
-        </Col>
+        <KPICard title="Closing Balance" value={data?.closingBalance || 0} formatter={formatCurrency} icon={<WalletOutlined />} color="#52c41a" span={{ xs: 24, md: 8 }} animDelay={0} />
       </Row>
 
-      <Table
-        size="small" columns={columns} dataSource={data?.entries || []} loading={isLoading}
-        rowKey={(r, i) => i} pagination={{ pageSize: 30 }} scroll={{ x: 'max-content' }}
-      />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table
+          bordered size="middle" columns={columns} dataSource={data?.entries || []} loading={isLoading}
+          rowKey={(r, i) => i} pagination={{ pageSize: 30 }} scroll={{ x: 'max-content' }}
+        />
+      </Card>
 
       <PageTour steps={tourSteps} />
     </div>

@@ -14,13 +14,14 @@
 import React, { useState, useRef } from 'react';
 import {
   Card, Typography, DatePicker, Button, Space, Tag, Tabs, Table,
-  Row, Col, Statistic, Alert, Empty, message,
+  Row, Col, Statistic, Alert, Empty, message, Segmented,
 } from 'antd';
-import { DownloadOutlined, FileProtectOutlined } from '@ant-design/icons';
+import { DownloadOutlined, FileProtectOutlined, EyeInvisibleOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -41,14 +42,19 @@ export default function GstReturnsPage() {
   const [dateRange, setDateRange] = useState([dayjs().startOf('month'), dayjs()]);
   const fromDate = dateRange[0].format('YYYY-MM-DD');
   const toDate = dateRange[1].format('YYYY-MM-DD');
+  // 'all' is the one real, complete return — every taxable sale, regardless
+  // of which screen it was entered from or whether it involved hidden
+  // stock. 'hidden' is a read-only breakdown of just the hidden-stock
+  // portion of that SAME total, never a smaller alternative return.
+  const [scope, setScope] = useState('all');
 
   const { data: gstr1, isLoading: gstr1Loading } = useQuery({
-    queryKey: ['gstr1', fromDate, toDate],
-    queryFn: () => reportsApi.gstr1({ fromDate, toDate }).then((r) => r.data.data),
+    queryKey: ['gstr1', fromDate, toDate, scope],
+    queryFn: () => reportsApi.gstr1({ fromDate, toDate, scope }).then((r) => r.data.data),
   });
   const { data: gstr3b, isLoading: gstr3bLoading } = useQuery({
-    queryKey: ['gstr3b', fromDate, toDate],
-    queryFn: () => reportsApi.gstr3b({ fromDate, toDate }).then((r) => r.data.data),
+    queryKey: ['gstr3b', fromDate, toDate, scope],
+    queryFn: () => reportsApi.gstr3b({ fromDate, toDate, scope }).then((r) => r.data.data),
   });
 
   const dateRangeRef = useRef(null);
@@ -101,13 +107,13 @@ export default function GstReturnsPage() {
 
   const Section = ({ title, hint, data, columns, filename, rowKey }) => (
     <Card
-      style={{ borderRadius: 8, marginBottom: 16 }}
+      className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10, marginBottom: 16 }}
       title={title}
       extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(data || [], filename)}>Export CSV</Button>}
     >
       {hint && <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>{hint}</Text>}
       <Table
-        scroll={{ x: 'max-content' }} size="small" columns={columns} dataSource={data || []}
+        bordered scroll={{ x: 'max-content' }} size="middle" columns={columns} dataSource={data || []}
         rowKey={rowKey} pagination={{ pageSize: 10 }} loading={gstr1Loading}
         locale={{ emptyText: <Empty description="Nothing for this period." /> }}
       />
@@ -116,10 +122,28 @@ export default function GstReturnsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><FileProtectOutlined style={{ color: '#B8860B' }} />GST Returns</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileProtectOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>GST Returns</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>GSTR-1 and GSTR-3B — the real underlying numbers to file from</Text>
+          </div>
+        </Space>
         <div ref={dateRangeRef}>
-          <RangePicker value={dateRange} onChange={(d) => d && setDateRange(d)} format="DD-MMM-YYYY"
+          <RangePicker value={dateRange} onChange={(d) => d && setDateRange(d)} format="DD-MMM-YYYY" size="large"
             presets={[
               { label: 'This Month', value: [dayjs().startOf('month'), dayjs()] },
               { label: 'Last Month', value: [dayjs().subtract(1, 'month').startOf('month'), dayjs().subtract(1, 'month').endOf('month')] },
@@ -128,33 +152,47 @@ export default function GstReturnsPage() {
       </div>
 
       <Alert
-        type="warning" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
+        type="warning" showIcon style={{ marginBottom: 16, borderRadius: 10 }}
         message="Not an automatic GSTN upload"
         description="These tables give you the real underlying numbers to file GSTR-1/3B from — via your CA, the GST offline utility, or the portal directly. Place of Supply shows the state name, not the portal's 2-digit code; cross-check before filing."
       />
 
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10, marginBottom: 16 }} bodyStyle={{ padding: '14px 20px' }}>
+        <Space align="center" wrap style={{ width: '100%', justifyContent: 'space-between' }}>
+          <Segmented
+            value={scope}
+            onChange={setScope}
+            options={[
+              { label: 'Full Report (All Sales)', value: 'all' },
+              { label: <span><EyeInvisibleOutlined /> Hidden Stock Only</span>, value: 'hidden' },
+            ]}
+          />
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {scope === 'all'
+              ? 'The complete return — every taxable sale, regardless of screen or hidden-stock status. This is the number to file.'
+              : 'Read-only breakdown of the hidden-stock portion already included in the Full Report above — not a separate return.'}
+          </Text>
+        </Space>
+      </Card>
+
       <div ref={tabsRef}>
       <Tabs
         defaultActiveKey="gstr1"
+        size="large"
         items={[
           {
             key: 'gstr1', label: 'GSTR-1 (Outward Supplies)',
             children: (
               <>
                 {gstr1?.docSummary && (
-                  <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+                  <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
                     {[
-                      { title: 'Total Invoices', value: gstr1.docSummary.total_count, color: '#B8860B' },
+                      { title: 'Total Invoices', value: gstr1.docSummary.total_count, color: '#3FC6E8' },
                       { title: 'Cancelled', value: gstr1.docSummary.cancelled_count, color: '#ff4d4f' },
-                      { title: 'From Invoice', value: gstr1.docSummary.from_invoice || '-', color: '#1890ff', isText: true },
-                      { title: 'To Invoice', value: gstr1.docSummary.to_invoice || '-', color: '#1890ff', isText: true },
+                      { title: 'From Invoice', value: gstr1.docSummary.from_invoice || '-', color: '#1890ff' },
+                      { title: 'To Invoice', value: gstr1.docSummary.to_invoice || '-', color: '#1890ff' },
                     ].map((s, i) => (
-                      <Col xs={12} md={6} key={i}>
-                        <Card bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-                          <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{s.title}</Text>}
-                            value={s.value} valueStyle={{ color: s.color, fontSize: s.isText ? 12 : 18, fontWeight: 700 }} />
-                        </Card>
-                      </Col>
+                      <KPICard key={i} title={s.title} value={s.value} color={s.color} span={{ xs: 12, md: 6 }} animDelay={i * 40} />
                     ))}
                   </Row>
                 )}
@@ -174,7 +212,7 @@ export default function GstReturnsPage() {
             children: gstr3b && (
               <Row gutter={[16, 16]}>
                 <Col xs={24} md={12}>
-                  <Card title="3.1 Outward Taxable Supplies" style={{ borderRadius: 8 }} loading={gstr3bLoading}>
+                  <Card title="3.1 Outward Taxable Supplies" className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }} loading={gstr3bLoading}>
                     {[
                       { label: 'Taxable Value', val: gstr3b.outward_taxable_supplies.taxable_value },
                       { label: 'IGST', val: gstr3b.outward_taxable_supplies.igst },
@@ -189,7 +227,7 @@ export default function GstReturnsPage() {
                   </Card>
                 </Col>
                 <Col xs={24} md={12}>
-                  <Card title="4. Eligible ITC" style={{ borderRadius: 8 }} loading={gstr3bLoading}>
+                  <Card title="4. Eligible ITC" className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }} loading={gstr3bLoading}>
                     {[
                       { label: 'IGST Available', val: gstr3b.itc_available.igst },
                       { label: 'CGST Available', val: gstr3b.itc_available.cgst },
@@ -203,11 +241,11 @@ export default function GstReturnsPage() {
                   </Card>
                 </Col>
                 <Col xs={24}>
-                  <Card title="Net Tax Payable" style={{ borderRadius: 8 }} loading={gstr3bLoading}>
+                  <Card title="Net Tax Payable" className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 10 }} loading={gstr3bLoading}>
                     <Row gutter={16}>
-                      <Col xs={8}><Statistic title="IGST" value={gstr3b.tax_payable.igst} formatter={formatCurrency} valueStyle={{ color: '#B8860B' }} /></Col>
-                      <Col xs={8}><Statistic title="CGST" value={gstr3b.tax_payable.cgst} formatter={formatCurrency} valueStyle={{ color: '#B8860B' }} /></Col>
-                      <Col xs={8}><Statistic title="SGST" value={gstr3b.tax_payable.sgst} formatter={formatCurrency} valueStyle={{ color: '#B8860B' }} /></Col>
+                      <Col xs={8}><Statistic title="IGST" value={gstr3b.tax_payable.igst} formatter={formatCurrency} valueStyle={{ color: '#3FC6E8' }} /></Col>
+                      <Col xs={8}><Statistic title="CGST" value={gstr3b.tax_payable.cgst} formatter={formatCurrency} valueStyle={{ color: '#3FC6E8' }} /></Col>
+                      <Col xs={8}><Statistic title="SGST" value={gstr3b.tax_payable.sgst} formatter={formatCurrency} valueStyle={{ color: '#3FC6E8' }} /></Col>
                     </Row>
                     <Alert style={{ marginTop: 12, fontSize: 11 }} type="info" showIcon
                       message="Computed as Output − Input within the same head (IGST offsets IGST, CGST offsets CGST, SGST offsets SGST). Real cross-utilization rules (e.g. IGST credit against CGST/SGST liability) are more flexible than this — verify with your CA before payment." />

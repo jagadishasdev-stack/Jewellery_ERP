@@ -81,11 +81,11 @@ export default function OldGoldModal({ open, goldRate, onClose, onConfirm }) {
             <Divider style={{ margin: '10px 0' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <Text strong style={{ fontSize: 15 }}>Exchange Value</Text>
-              <Text strong style={{ fontSize: 16, color: '#B8860B' }}>{formatCurrency(calc.value)}</Text>
+              <Text strong style={{ fontSize: 16, color: '#3FC6E8' }}>{formatCurrency(calc.value)}</Text>
             </div>
           </div>
           <Button
-            type="primary" block style={{ marginTop: 16, background: '#B8860B', borderColor: '#B8860B' }}
+            type="primary" block style={{ marginTop: 16, background: '#3FC6E8', borderColor: '#3FC6E8' }}
             onClick={handleConfirm}
           >
             Apply Exchange

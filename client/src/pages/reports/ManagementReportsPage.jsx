@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { reportsApi, tenantApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -132,29 +133,24 @@ export default function ManagementReportsPage() {
       children: (
         <>
           {/* KPI Cards */}
-          <Row gutter={[10, 10]} style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             {[
-              { title: 'Period Revenue', value: parseFloat(s.total_revenue || 0), color: '#B8860B', fmt: formatCurrency },
+              { title: 'Period Revenue', value: parseFloat(s.total_revenue || 0), color: '#3FC6E8', fmt: formatCurrency },
               { title: 'Bills Issued', value: parseInt(s.total_bills || 0), color: '#1890ff' },
               { title: 'GST Collected', value: parseFloat(s.total_gst || 0), color: '#722ed1', fmt: formatCurrency },
               { title: 'Avg Bill Value', value: parseInt(s.total_bills || 0) > 0 ? parseFloat(s.total_revenue || 0) / parseInt(s.total_bills) : 0, color: '#fa8c16', fmt: formatCurrency },
               { title: 'Stock Value (MRP)', value: parseFloat(inv.total_mrp || 0), color: '#52c41a', fmt: formatCurrency },
               { title: 'Total Pieces', value: parseInt(inv.total_pieces || 0), color: '#13c2c2' },
             ].map((c, i) => (
-              <Col xs={12} sm={8} lg={4} key={i}>
-                <Card bodyStyle={{ padding: '12px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.07)', borderTop: `3px solid ${c.color}` }}>
-                  <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                    value={c.value} formatter={c.fmt ? v => c.fmt(v) : undefined}
-                    valueStyle={{ color: c.color, fontSize: 16, fontWeight: 700 }} />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.fmt} color={c.color}
+                span={{ xs: 12, sm: 8, lg: 4 }} animDelay={i * 40} />
             ))}
           </Row>
 
           <Row gutter={[14, 14]}>
             {/* Target Achievement */}
             <Col xs={24} md={10}>
-              <Card title={<span><TrophyOutlined /> Target vs Achievement</span>} style={{ borderRadius: 8 }}
+              <Card className="dash-panel-enter erp-card-elevated" title={<span><TrophyOutlined /> Target vs Achievement</span>} style={{ borderRadius: 12 }}
                 extra={<Button size="small" icon={<EditOutlined />} onClick={() => { targetsForm.setFieldsValue({ Monthly_Sales_Target: monthTarget || undefined, Monthly_Collection_Target: collectionTarget || undefined }); setTargetsModalOpen(true); }}>Edit Targets</Button>}>
                 {monthTarget > 0 || collectionTarget > 0 ? (
                   <>
@@ -169,29 +165,29 @@ export default function ManagementReportsPage() {
 
             {/* Payment Mode Breakdown */}
             <Col xs={24} md={14}>
-              <Card title="Revenue by Payment Mode" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title="Revenue by Payment Mode" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
                 <Table
-            scroll={{ x: "max-content" }}
+            bordered scroll={{ x: "max-content" }}
                   columns={[
                     { title: 'Mode', dataIndex: 'Payment_Mode', render: v => <Tag color="blue">{v || 'Other'}</Tag> },
                     { title: 'Bills', dataIndex: 'count', width: 70 },
-                    { title: 'Amount', dataIndex: 'amount', render: v => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+                    { title: 'Amount', dataIndex: 'amount', render: v => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
                     {
                       title: '% Share', render: (_, r) => {
                         const total = parseFloat(s.total_revenue || 1);
-                        return <Progress percent={Math.round((parseFloat(r.amount || 0) / total) * 100)} size="small" strokeColor="#B8860B" />;
+                        return <Progress percent={Math.round((parseFloat(r.amount || 0) / total) * 100)} size="small" strokeColor="#3FC6E8" />;
                       }
                     },
                   ]}
-                  dataSource={salesSummary?.byPaymentMode || []} rowKey="Payment_Mode" size="small" pagination={false} />
+                  dataSource={salesSummary?.byPaymentMode || []} rowKey="Payment_Mode" size="middle" pagination={false} />
               </Card>
             </Col>
           </Row>
 
           {/* Daily trend */}
-          <Card title="Daily Revenue Trend" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8, marginTop: 14 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title="Daily Revenue Trend" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12, marginTop: 16 }}>
             <Table
-            scroll={{ x: "max-content" }}
+            bordered scroll={{ x: "max-content" }}
               columns={[
                 { title: 'Date', dataIndex: 'date', render: v => dayjs(v).format('ddd, DD-MMM') },
                 { title: 'Bills', dataIndex: 'bills', width: 70 },
@@ -200,11 +196,11 @@ export default function ManagementReportsPage() {
                   title: 'Trend', render: (_, r) => {
                     const max = Math.max(...(salesSummary?.dailyBreakdown || []).map(d => parseFloat(d.revenue || 0)), 1);
                     const pct = Math.round((parseFloat(r.revenue || 0) / max) * 100);
-                    return <Progress percent={pct} strokeColor="#B8860B" showInfo={false} size="small" />;
+                    return <Progress percent={pct} strokeColor="#3FC6E8" showInfo={false} size="small" />;
                   }
                 },
               ]}
-              dataSource={salesSummary?.dailyBreakdown || []} rowKey="date" size="small" pagination={{ pageSize: 10 }} />
+              dataSource={salesSummary?.dailyBreakdown || []} rowKey="date" size="middle" pagination={{ pageSize: 10 }} />
           </Card>
         </>
       ),
@@ -213,17 +209,17 @@ export default function ManagementReportsPage() {
       key: 'branch', label: <span><BranchesOutlined /> Branch Analytics</span>,
       children: (
         <>
-          <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             <Col xs={24} md={8}>
-              <Card title="Branch Performance Summary" style={{ borderRadius: 8 }}>
-                <Statistic title="Total Branches Active" value={(branchData || []).length} valueStyle={{ color: '#B8860B', fontWeight: 700 }} />
+              <Card className="dash-panel-enter erp-card-elevated" title="Branch Performance Summary" style={{ borderRadius: 12 }}>
+                <Statistic title="Total Branches Active" value={(branchData || []).length} valueStyle={{ color: '#3FC6E8', fontWeight: 700 }} />
                 <Statistic title="Combined Revenue" value={parseFloat(s.total_revenue || 0)} formatter={v => formatCurrency(v)} valueStyle={{ color: '#52c41a', fontWeight: 700 }} style={{ marginTop: 12 }} />
               </Card>
             </Col>
             <Col xs={24} md={16}>
-              <Card title="Branch Wise Sales" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title="Branch Wise Sales" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
                 <Table
-            scroll={{ x: "max-content" }} columns={branchCols} dataSource={branchData || []} rowKey="branch_name" size="small" pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={branchCols} dataSource={branchData || []} rowKey="branch_name" size="middle" pagination={false} />
               </Card>
             </Col>
           </Row>
@@ -233,9 +229,9 @@ export default function ManagementReportsPage() {
     {
       key: 'employee', label: <span><UserOutlined /> Employee Analytics</span>,
       children: (
-        <Card title="Employee / Operator Performance" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+        <Card className="dash-panel-enter erp-card-elevated" title="Employee / Operator Performance" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
           <Table
-            scroll={{ x: "max-content" }} columns={employeeCols} dataSource={counterData?.counterStats || []} rowKey="counter" size="small" pagination={{ pageSize: 20 }} />
+            bordered scroll={{ x: "max-content" }} columns={employeeCols} dataSource={counterData?.counterStats || []} rowKey="counter" size="middle" pagination={{ pageSize: 20 }} />
         </Card>
       ),
     },
@@ -244,7 +240,7 @@ export default function ManagementReportsPage() {
       children: (
         <Row gutter={[16, 16]}>
           <Col xs={24} md={12}>
-            <Card title={<span><TrophyOutlined /> Monthly Sales Target</span>} style={{ borderRadius: 8 }}
+            <Card className="dash-panel-enter erp-card-elevated" title={<span><TrophyOutlined /> Monthly Sales Target</span>} style={{ borderRadius: 12 }}
               extra={<Button size="small" icon={<EditOutlined />} onClick={() => { targetsForm.setFieldsValue({ Monthly_Sales_Target: monthTarget || undefined, Monthly_Collection_Target: collectionTarget || undefined }); setTargetsModalOpen(true); }}>Edit Targets</Button>}>
               <TargetBar label="Total Sales Revenue" achieved={parseFloat(s.total_revenue || 0)} target={monthTarget} />
               <TargetBar label="Cash Collection" achieved={parseFloat(s.total_collected || 0)} target={collectionTarget} />
@@ -256,9 +252,9 @@ export default function ManagementReportsPage() {
             </Card>
           </Col>
           <Col xs={24} md={12}>
-            <Card title="Counter Wise Target" bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
+            <Card className="dash-panel-enter erp-card-elevated" title="Counter Wise Target" bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
               <Table
-            scroll={{ x: "max-content" }}
+            bordered scroll={{ x: "max-content" }}
                 columns={[
                   { title: 'Counter', dataIndex: 'counter', render: v => <Text strong>{v}</Text> },
                   { title: 'Achieved', dataIndex: 'total_revenue', render: v => formatCurrency(v) },
@@ -270,7 +266,7 @@ export default function ManagementReportsPage() {
                     }
                   },
                 ]}
-                dataSource={counterData?.counterStats || []} rowKey="counter" size="small" pagination={false} />
+                dataSource={counterData?.counterStats || []} rowKey="counter" size="middle" pagination={false} />
             </Card>
           </Col>
         </Row>
@@ -280,22 +276,43 @@ export default function ManagementReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><DashboardOutlined style={{ color: '#eb2f96', marginRight: 8 }} />Management Reports & Analytics</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DashboardOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Management Reports & Analytics</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>KPIs, target tracking, branch and employee performance</Text>
+          </div>
+        </Space>
+      </div>
+
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 20, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <div ref={dateRangeRef}>
         <Space>
-          <RangePicker value={dateRange} onChange={d => d && setDateRange(d)} format="DD-MMM-YYYY"
+          <RangePicker size="large" value={dateRange} onChange={d => d && setDateRange(d)} format="DD-MMM-YYYY"
             presets={[
               { label: 'This Month', value: [dayjs().startOf('month'), dayjs()] },
               { label: 'Last Month', value: [dayjs().subtract(1, 'month').startOf('month'), dayjs().subtract(1, 'month').endOf('month')] },
               { label: 'This Year', value: [dayjs().startOf('year'), dayjs()] },
             ]} />
-          <Button icon={<BarChartOutlined />} onClick={() => window.print()}>Print Report</Button>
+          <Button size="large" icon={<BarChartOutlined />} onClick={() => window.print()}>Print Report</Button>
         </Space>
         </div>
-      </div>
+      </Card>
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
       </div>
 
       <Modal title="Edit Sales Targets" open={targetsModalOpen} onCancel={() => setTargetsModalOpen(false)} footer={null} destroyOnClose>
@@ -307,7 +324,7 @@ export default function ManagementReportsPage() {
             <InputNumber style={{ width: '100%' }} min={0} step={10000} />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={saveTargetsMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save Targets
           </Button>
         </Form>

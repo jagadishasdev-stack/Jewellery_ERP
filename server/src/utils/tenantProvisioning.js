@@ -52,7 +52,9 @@ const knexLib = require('knex');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const controlDb = require('../db/knex');
+const { STANDARD_ACCOUNTS } = require('./standardChartOfAccounts');
 
 const BASE_CONNECTION = {
   host: process.env.DB_HOST || 'localhost',
@@ -198,4 +200,96 @@ SCHEMA_FILE=schema.sql
   fs.writeFileSync(path.join(dir, 'README_NOT_PROVISIONED.md'), readme);
 }
 
-module.exports = { provisionTenantDatabase, dropDatabase, prepareLocalMySqlTemplate, GLOBAL_REFERENCE_TABLES };
+/**
+ * The actual tenant row + starter data (branch, admin user, chart of
+ * accounts, invoice templates, default-enabled modules) — factored out of
+ * tenant.js's POST /create so the exact same, already-tested sequence can
+ * also seed a brand-new LOCAL shop database (see utils/localShopSetup.js),
+ * not just a cloud dedicated-database tenant. Both callers run this inside
+ * their own transaction (`trx`) against the tenant's own database;
+ * `globalDb` is wherever the CURRENT platform's role list and global
+ * invoice templates actually live — the control-plane connection for a
+ * cloud tenant, or that same `trx`/database for a standalone local shop,
+ * where there is no separate control plane at all.
+ */
+async function seedTenantRecords({ trx, globalDb, tenantData, adminUsername, adminPassword, createdBy }) {
+  await trx('tbl_tenant_master').insert({ ...tenantData, Is_Active: true, Created_By: createdBy });
+
+  await trx('tbl_branch_master').insert({
+    Branch_ID: `${tenantData.Tenant_ID}_001`,
+    Tenant_ID: tenantData.Tenant_ID,
+    Branch_Name: 'Main Branch',
+    Branch_Code: '001',
+    Is_Head_Office: true,
+    City: tenantData.City || 'Bangalore',
+  });
+
+  const salt = await bcrypt.genSalt(12);
+  const hash = await bcrypt.hash(adminPassword, salt);
+  const adminRole = await globalDb('tbl_role_master').where({ Role_Name: 'Client Admin' }).first();
+  if (!adminRole) throw new Error('"Client Admin" role not found — seed tbl_role_master before provisioning a tenant.');
+
+  await trx('tbl_user_master').insert({
+    Tenant_ID: tenantData.Tenant_ID,
+    Username: adminUsername,
+    Password_Hash: hash,
+    Password_Salt: salt,
+    Role_ID: adminRole.Role_ID,
+    Full_Name: `${tenantData.Company_Name} Admin`,
+    Is_Active: true,
+    Is_Admin: true,
+    All_Branch_Access: true,
+    Created_By: createdBy,
+  });
+
+  await trx('tbl_customer_display_settings').insert({
+    Tenant_ID: tenantData.Tenant_ID,
+    Header_Message: `Welcome to ${tenantData.Company_Name}`,
+    Footer_Message: '100% BIS Hallmarked Gold',
+    Created_By: createdBy,
+  });
+
+  await trx('tbl_chart_of_accounts').insert(
+    STANDARD_ACCOUNTS.map((a) => ({
+      Tenant_ID: tenantData.Tenant_ID,
+      Account_Code: a.code,
+      Account_Name: a.name,
+      Account_Group: a.group,
+      Account_Sub_Group: a.sub,
+      Is_System: true,
+    }))
+  );
+
+  const globalTemplates = await globalDb('tbl_invoice_template_master').whereNull('Tenant_ID');
+  if (globalTemplates.length > 0) {
+    const JSON_COLS = ['Field_Visibility', 'Field_Order', 'Field_Labels', 'Slideshow_Image_URLs'];
+    const tenantTemplates = globalTemplates.map(({ Template_ID, Tenant_ID, Sync_UUID, Created_Date, Last_Updated_Date, Last_Updated_By, ...tmpl }) => {
+      const row = { ...tmpl };
+      JSON_COLS.forEach((col) => {
+        if (row[col] !== null && row[col] !== undefined && typeof row[col] === 'object') {
+          row[col] = JSON.stringify(row[col]);
+        }
+      });
+      row.Tenant_ID = tenantData.Tenant_ID;
+      row.Created_By = createdBy;
+      return row;
+    });
+    await trx('tbl_invoice_template_master').insert(tenantTemplates);
+  }
+
+  const businessType = tenantData.Business_Type || 'HYBRID';
+  const btColMap = { RETAILER: 'Default_Retailer', WHOLESALER: 'Default_Wholesaler', MANUFACTURER: 'Default_Manufacturer', HYBRID: 'Default_Hybrid' };
+  const btCol = btColMap[businessType] || 'Default_Hybrid';
+  const allModules = await trx('tbl_erp_modules');
+  if (allModules.length > 0) {
+    const moduleRows = allModules.map((m) => ({
+      Tenant_ID: tenantData.Tenant_ID,
+      Module_Key: m.Module_Key,
+      Is_Enabled: m.Is_Core ? true : !!m[btCol],
+      Enabled_By: createdBy,
+    }));
+    await trx('tbl_tenant_modules').insert(moduleRows).onConflict(['Tenant_ID', 'Module_Key']).ignore();
+  }
+}
+
+module.exports = { provisionTenantDatabase, dropDatabase, prepareLocalMySqlTemplate, seedTenantRecords, GLOBAL_REFERENCE_TABLES };

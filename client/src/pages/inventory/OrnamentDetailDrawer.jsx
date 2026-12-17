@@ -47,7 +47,7 @@ export default function OrnamentDetailDrawer({ ornamentId, open, onClose }) {
     <Drawer
       title={
         <Space>
-          <BarcodeOutlined style={{ color: '#B8860B' }} />
+          <BarcodeOutlined style={{ color: '#3FC6E8' }} />
           <Text strong>{ornament.Type_Name || 'Ornament'} Details</Text>
           <Tag color={statusColor}>{statusText}</Tag>
         </Space>
@@ -93,7 +93,7 @@ export default function OrnamentDetailDrawer({ ornamentId, open, onClose }) {
         </Descriptions.Item>
         <Descriptions.Item label="Design">{ornament.Design_Name || '-'}</Descriptions.Item>
         <Descriptions.Item label="Purity">
-          <Tag color="gold">{ornament.Purity_Code || '-'}</Tag>
+          <Tag color="purple">{ornament.Purity_Code || '-'}</Tag>
         </Descriptions.Item>
         <Descriptions.Item label="Hallmark">{ornament.Hallmark_Certificate_No || '-'}</Descriptions.Item>
       </Descriptions>
@@ -140,7 +140,7 @@ export default function OrnamentDetailDrawer({ ornamentId, open, onClose }) {
         <Descriptions.Item label="Taxable Value">{formatCurrency(ornament.Taxable_Value)}</Descriptions.Item>
         <Descriptions.Item label="GST (3%)">{formatCurrency(ornament.GST_Amount)}</Descriptions.Item>
         <Descriptions.Item label="Total Price (MRP)" span={2}>
-          <Text strong style={{ color: '#B8860B', fontSize: 16 }}>{formatCurrency(ornament.Total_Price)}</Text>
+          <Text strong style={{ color: '#3FC6E8', fontSize: 16 }}>{formatCurrency(ornament.Total_Price)}</Text>
         </Descriptions.Item>
       </Descriptions>
 

@@ -76,19 +76,34 @@ export default function SchemeAdjustmentPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}><Space><SwapOutlined style={{ color: '#B8860B' }} />Scheme Adjustment</Space></Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>Adjust a member's balance against an existing bill, or foreclose a scheme stopping early — both post to the real ledger automatically.</Text>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SwapOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Scheme Adjustment</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Adjust a member's balance against an existing bill, or foreclose a scheme stopping early — both post to the real ledger automatically</Text>
+          </div>
+        </Space>
       </div>
 
-      <div ref={searchRef} style={{ marginBottom: 16 }}>
+      <div ref={searchRef} style={{ marginBottom: 20 }}>
         <Space.Compact style={{ width: '100%', maxWidth: 480 }}>
           <Input size="large" placeholder="Search by name, mobile, or member number" value={query}
             onChange={(e) => setQuery(e.target.value)} onPressEnter={runSearch} />
           <Button size="large" type="primary" icon={<SearchOutlined />} loading={isFetching} onClick={runSearch}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Search</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Search</Button>
         </Space.Compact>
       </div>
 
@@ -96,10 +111,10 @@ export default function SchemeAdjustmentPage() {
         {searchTrigger && !isFetching && !(results || []).length && (
           <Empty description={`No Active or Matured scheme member matches "${searchTrigger}".`} />
         )}
-        <Row gutter={[12, 12]}>
+        <Row gutter={[16, 16]}>
           {(results || []).map((m) => (
             <Col xs={24} sm={12} lg={8} key={m.Member_ID}>
-              <Card size="small" style={{ borderRadius: 10 }}>
+              <Card className="dash-panel-enter erp-card-elevated" size="small" style={{ borderRadius: 12 }}>
                 <Space direction="vertical" size={4} style={{ width: '100%' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Text strong>{m.Member_Name}</Text>
@@ -107,7 +122,7 @@ export default function SchemeAdjustmentPage() {
                   </div>
                   <Text type="secondary" style={{ fontSize: 12 }}>{m.Member_Number} · {m.Mobile} · {m.Scheme_Name}</Text>
                   <Space size={16}>
-                    <span><Text type="secondary" style={{ fontSize: 11 }}>Balance</Text><br /><Text strong style={{ color: '#B8860B' }}>{formatCurrency(m.Available_Balance)}</Text></span>
+                    <span><Text type="secondary" style={{ fontSize: 11 }}>Balance</Text><br /><Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(m.Available_Balance)}</Text></span>
                     <span><Text type="secondary" style={{ fontSize: 11 }}>Bonus</Text><br /><Text strong style={{ color: '#722ed1' }}>{formatCurrency(m.Available_Bonus)}</Text></span>
                   </Space>
                   <Space style={{ marginTop: 6 }}>
@@ -165,7 +180,7 @@ export default function SchemeAdjustmentPage() {
           <Form.Item name="Reason" label="Reason / Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={adjustInvoiceMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={adjustInvoiceMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Apply Adjustment
           </Button>
         </Form>

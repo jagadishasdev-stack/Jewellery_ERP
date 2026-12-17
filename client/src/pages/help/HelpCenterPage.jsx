@@ -5,13 +5,14 @@
  * also reachable anytime from the floating "?" button on that screen.
  */
 import React from 'react';
-import { Collapse, Typography, Button, Tag, Space, Steps, Alert, Divider } from 'antd';
+import { Collapse, Typography, Button, Tag, Space, Steps, Alert, Divider, Card } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   ShoppingCartOutlined, BarcodeOutlined, GoldOutlined, SwapOutlined,
   ToolOutlined, TeamOutlined, ApartmentOutlined, FileTextOutlined,
   BarChartOutlined, WalletOutlined, SettingOutlined, RightOutlined,
-  DatabaseOutlined, ShoppingOutlined, RocketOutlined,
+  DatabaseOutlined, ShoppingOutlined, RocketOutlined, DesktopOutlined,
+  CheckCircleFilled, WarningOutlined, QuestionCircleOutlined,
 } from '@ant-design/icons';
 
 const { Title, Text } = Typography;
@@ -20,7 +21,7 @@ const GROUPS = [
   {
     key: 'billing',
     title: '💎 Billing & Sales',
-    icon: <ShoppingCartOutlined style={{ color: '#B8860B' }} />,
+    icon: <ShoppingCartOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Billing Hub', desc: 'Retail, wholesale, GST invoice, estimate, order booking — pick a bill type.', path: '/billing' },
       { title: 'Retail POS', desc: 'Scan items, apply adjustments, split payments, checkout & print.', path: '/pos' },
@@ -29,7 +30,7 @@ const GROUPS = [
   {
     key: 'inventory',
     title: '📦 Inventory & Catalog',
-    icon: <BarcodeOutlined style={{ color: '#B8860B' }} />,
+    icon: <BarcodeOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Stock Management & Barcode Printing', desc: 'Add stock, scan barcodes, print barcode/RFID tags to your label printer.', path: '/inventory' },
       { title: 'Add Stock', desc: 'Dedicated form for adding a single new stock item.', path: '/inventory/add' },
@@ -40,7 +41,7 @@ const GROUPS = [
   {
     key: 'purchase-bin',
     title: '🛍️ Purchase & Master Bin',
-    icon: <DatabaseOutlined style={{ color: '#B8860B' }} />,
+    icon: <DatabaseOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Purchase Hub', desc: 'Gold, silver, diamond, and vendor purchase bills.', path: '/purchase/hub' },
       { title: 'Purchase History', desc: 'Browse and search past purchase entries.', path: '/purchase' },
@@ -50,7 +51,7 @@ const GROUPS = [
   {
     key: 'karigar',
     title: '🥇 Karigar / Goldsmith',
-    icon: <GoldOutlined style={{ color: '#B8860B' }} />,
+    icon: <GoldOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Karigar List', desc: 'Overview of all karigars and their open issues.', path: '/karigar' },
       { title: 'Issue Gold', desc: 'Send gold out to a goldsmith for making.', path: '/karigar/issue' },
@@ -61,7 +62,7 @@ const GROUPS = [
   {
     key: 'approval',
     title: '🔄 Approval Out',
-    icon: <SwapOutlined style={{ color: '#B8860B' }} />,
+    icon: <SwapOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Pending Approvals', desc: 'Everything currently out with a customer/party on approval.', path: '/approval' },
       { title: 'Issue on Approval', desc: 'Send tagged items out to a customer/party on approval.', path: '/approval/issue' },
@@ -75,7 +76,7 @@ const GROUPS = [
   {
     key: 'repair',
     title: '🔧 Repair',
-    icon: <ToolOutlined style={{ color: '#B8860B' }} />,
+    icon: <ToolOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Repair Orders', desc: 'Create and track customer repair jobs.', path: '/repair' },
       { title: 'Job Card Report', desc: 'Report/listing of repair job cards.', path: '/repair/job-cards' },
@@ -84,7 +85,7 @@ const GROUPS = [
   {
     key: 'customers',
     title: '👥 Customers',
-    icon: <TeamOutlined style={{ color: '#B8860B' }} />,
+    icon: <TeamOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Customers', desc: 'Search, add, and view a customer\'s purchase history & loyalty.', path: '/customers' },
     ],
@@ -92,17 +93,17 @@ const GROUPS = [
   {
     key: 'floors',
     title: '🏬 Floors & Stock Transfer',
-    icon: <ApartmentOutlined style={{ color: '#B8860B' }} />,
+    icon: <ApartmentOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Floors & Counters', desc: 'Set up floors, counters and trays to track where stock physically sits.', path: '/floors' },
       { title: 'Stock Transfer', desc: 'Move stock between branches, floors, or counters.', path: '/transfer' },
-      { title: 'Hidden Stock', desc: 'Unofficial-mode-only view of hidden stock (admin).', path: '/floors/hidden-stock' },
+      { title: 'Hidden Stock', desc: 'Full-Inventory-only view of stock hidden from the Sales Floor (admin).', path: '/floors/hidden-stock' },
     ],
   },
   {
     key: 'invoice',
     title: '📄 Invoice Templates',
-    icon: <FileTextOutlined style={{ color: '#B8860B' }} />,
+    icon: <FileTextOutlined style={{ color: '#3FC6E8' }} />,
     intro: <InvoiceStudioFlow />,
     items: [
       { title: 'Invoice Studio', desc: 'Drag-and-drop designer for your printed invoice layout.', path: '/invoice/studio' },
@@ -138,7 +139,7 @@ const GROUPS = [
   {
     key: 'savings',
     title: '🪙 Savings Club',
-    icon: <WalletOutlined style={{ color: '#B8860B' }} />,
+    icon: <WalletOutlined style={{ color: '#3FC6E8' }} />,
     intro: <SchemeAdjustmentFlow />,
     items: [
       { title: 'Savings Dashboard', desc: 'Overview of the whole savings club module.', path: '/savings' },
@@ -154,7 +155,7 @@ const GROUPS = [
   {
     key: 'new-modules',
     title: '🆕 New Modules (Pawnbroking, HR, CRM & More)',
-    icon: <RocketOutlined style={{ color: '#B8860B' }} />,
+    icon: <RocketOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Pawnbroking / Gold Loans', desc: 'Pledge items against a loan, track interest owed, record payments, redeem or auction.', path: '/pawnbroking' },
       { title: 'Insurance & AMC', desc: 'Sell jewellery insurance and annual maintenance contracts; log service visits.', path: '/insurance-amc' },
@@ -172,7 +173,7 @@ const GROUPS = [
   {
     key: 'admin',
     title: '⚙️ Admin',
-    icon: <SettingOutlined style={{ color: '#B8860B' }} />,
+    icon: <SettingOutlined style={{ color: '#3FC6E8' }} />,
     items: [
       { title: 'Analytics Dashboard', desc: 'Tenant-level analytics and audit overview.', path: '/admin/dashboard' },
       { title: 'Audit & Security', desc: 'Login history, session log, change trail.', path: '/admin/audit' },
@@ -191,11 +192,20 @@ const GROUPS = [
       { title: 'Label Designer (Super Admin)', desc: 'Design the barcode/RFID tag layout used when printing labels.', path: '/admin/label-designer' },
     ],
   },
+  {
+    key: 'local-shop-setup',
+    title: '🖥️ Local Shop Setup & Backup (Desktop App)',
+    icon: <DesktopOutlined style={{ color: '#3FC6E8' }} />,
+    intro: <LocalShopSetupFlow />,
+    items: [
+      { title: 'Data Backup', desc: 'Automatic .sql + .json backups, schedule, and download history — for this shop\'s own data.', path: '/admin/backup' },
+    ],
+  },
 ];
 
 // Small inline icon so we don't need an extra top-level import name clash with BankOutlined used elsewhere.
 function BankOutlinedIcon() {
-  return <span role="img" aria-label="bank" style={{ color: '#B8860B' }}>🏦</span>;
+  return <span role="img" aria-label="bank" style={{ color: '#3FC6E8' }}>🏦</span>;
 }
 
 // ── Three distinct situations a scheme member's balance/bonus gets used in ─────
@@ -362,7 +372,7 @@ function InvoiceStudioFlow() {
                       display: 'flex', gap: 10, padding: '6px 10px', fontSize: 11,
                       background: i % 2 ? '#fff' : '#FFFBF0',
                     }}>
-                      <Tag color="gold" style={{ minWidth: 150, textAlign: 'center', margin: 0 }}>{row.type}</Tag>
+                      <Tag color="purple" style={{ minWidth: 150, textAlign: 'center', margin: 0 }}>{row.type}</Tag>
                       <Text style={{ fontSize: 11 }}>{row.usedIn}</Text>
                     </div>
                   ))}
@@ -384,58 +394,208 @@ function InvoiceStudioFlow() {
   );
 }
 
+// ── Setting up a brand-new shop's own computer, from scratch ───────────────
+// Covers the Desktop App's first-run "Set Up This Shop" wizard — creating
+// that one shop's own independent local database on its own machine, and
+// the automatic backups that come with it. Screenshots are the real
+// setup.html page (desktop/resources/setup.html), not mockups.
+function LocalShopSetupFlow() {
+  return (
+    <div style={{ background: '#FFFBF0', border: '1px solid #F0E0B0', borderRadius: 8, padding: '16px 20px', marginBottom: 16 }}>
+      <Text strong style={{ fontSize: 14, color: '#8B6914' }}>🖥️ Setting Up a New Shop's Computer — Step by Step</Text>
+      <div style={{ marginTop: 4, marginBottom: 12 }}>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          This is for giving a shop/location its own independent install — its own database, living entirely on
+          that shop's own computer, separate from every other shop. Do this once per computer, the first time the
+          Desktop App runs on it.
+        </Text>
+      </div>
+
+      <Alert
+        type="warning" showIcon style={{ marginBottom: 14, fontSize: 12 }}
+        message="Each shop's data currently stays on that shop's own computer only"
+        description="It does not sync to any central/cloud system yet — that's planned for later, not built yet. For now, think of each shop's install as fully independent."
+      />
+
+      <Steps
+        direction="vertical" size="small" status="finish"
+        items={[
+          {
+            title: <Text strong style={{ fontSize: 13 }}>1. Install the Desktop App on the shop's computer</Text>,
+            description: (
+              <Text style={{ fontSize: 12 }}>
+                PostgreSQL must already be installed and <Text strong>running</Text> on that computer before you start —
+                the app creates a new database inside it, but doesn't install Postgres itself. Then install and open the
+                Jewellery ERP Desktop App like any other program.
+              </Text>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>2. The "Set Up This Shop" screen appears — only the very first time</Text>,
+            description: (
+              <div>
+                <Text style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
+                  On a brand-new install, this setup screen opens automatically before the real ERP does. Once this
+                  shop is set up, this screen never appears again on this same computer — the app just opens straight
+                  into the real ERP from then on.
+                </Text>
+                <img src="/help/local-shop-setup-form.png" alt="Shop Setup form, filled in with an example shop"
+                  style={{ maxWidth: '100%', borderRadius: 8, border: '1px solid #e8e8e8', display: 'block' }} />
+              </div>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>3. Fill in "Your Shop"</Text>,
+            description: (
+              <Text style={{ fontSize: 12 }}>
+                <Text strong>Store / Tenant ID</Text> — a short code like <Text code>TULASI_BLR</Text> (shop name +
+                city is a good pattern). Letters, numbers and underscore only, no spaces. <Text strong>Choose this
+                carefully</Text> — it becomes part of the new database's actual name, so it's not something to casually
+                rename later. Then Shop/Company Name, City, and an optional Brand Code.
+              </Text>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>4. Fill in "Your Admin Login"</Text>,
+            description: (
+              <Text style={{ fontSize: 12 }}>
+                The username and password the shop owner/manager will use to log into the ERP every day going
+                forward — this becomes a real Client Admin account with full access, created automatically once
+                setup finishes.
+              </Text>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>5. Fill in "Local Postgres Connection"</Text>,
+            description: (
+              <Text style={{ fontSize: 12 }}>
+                This is the <Text strong>Postgres database software's own login</Text> on this computer — not the ERP
+                login from step 4. Host/Port are almost always <Text code>localhost</Text> / <Text code>5432</Text>.
+                Ask whoever installed Postgres on this machine for the User/Password if you don't already have them.
+              </Text>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>6. Click "Set Up My Shop" and wait</Text>,
+            description: (
+              <Text style={{ fontSize: 12 }}>
+                This can take up to a minute — it's genuinely creating a brand-new database, building every table in
+                it, and loading the default master data (item types, purities, chart of accounts, etc.) from scratch.
+                Don't close the app while it's working.
+              </Text>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>7. Done — the real ERP opens automatically</Text>,
+            description: (
+              <div>
+                <Text style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
+                  <CheckCircleFilled style={{ color: '#52c41a', marginRight: 4 }} />
+                  On success, the app moves straight into the real ERP — log in with the admin username/password from
+                  step 4 and Tenant ID from step 3.
+                </Text>
+                <img src="/help/local-shop-setup-success.png" alt="Shop Setup screen showing the success message"
+                  style={{ maxWidth: '100%', borderRadius: 8, border: '1px solid #e8e8e8', display: 'block' }} />
+              </div>
+            ),
+          },
+          {
+            title: <Text strong style={{ fontSize: 13 }}>8. Backups are already running — nothing extra to turn on</Text>,
+            description: (
+              <div>
+                <Text style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
+                  Every 15 minutes, a complete <Text code>.sql</Text> dump <Text strong>and</Text> a complete{' '}
+                  <Text code>.json</Text> export of this shop's data are both saved automatically to a hidden folder
+                  on this <Text strong>same computer's own Desktop</Text>, keeping the most recent 96 backups and
+                  deleting older ones on its own. Open <Text strong>Admin → Data Backup</Text> (below) anytime to see
+                  the history, download a past backup, or change the schedule.
+                </Text>
+                <img src="/help/backup-page-overview.png" alt="Data Backup page showing schedule and history"
+                  style={{ maxWidth: '100%', borderRadius: 8, border: '1px solid #e8e8e8', display: 'block' }} />
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <Divider style={{ margin: '12px 0' }} />
+      <Alert
+        type="info" showIcon style={{ fontSize: 12 }}
+        icon={<WarningOutlined />}
+        message="&quot;A database with this name already exists&quot;"
+        description="This means this computer has already been set up for a shop before — each computer should only go through this setup once, for one shop. If you genuinely need to start over on the same machine, that has to be done carefully by someone comfortable with Postgres (it means dropping the old database first) — ask for help rather than guessing."
+      />
+    </div>
+  );
+}
+
 export default function HelpCenterPage() {
   const navigate = useNavigate();
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">❓ Help / How to Use</div>
-          <div className="page-header-sub">
-            Every module in one place — pick a screen below, it opens for real and walks you through it step by step.
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <QuestionCircleOutlined />
           </div>
-        </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Help / How to Use</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every module in one place — pick a screen below, it opens for real and walks you through it step by step</Text>
+          </div>
+        </Space>
       </div>
 
-      <Collapse
-        defaultActiveKey={['billing', 'invoice', 'accounting', 'savings', 'new-modules']}
-        items={GROUPS.map((g) => ({
-          key: g.key,
-          label: <Space>{g.icon}<Text strong>{g.title}</Text><Tag color="gold" style={{ marginLeft: 4 }}>{g.items.length}</Tag></Space>,
-          children: (
-            <Space direction="vertical" style={{ width: '100%' }} size={8}>
-              {g.intro}
-              {g.items.map((it) => (
-                <div
-                  key={it.path}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                    padding: '10px 14px', borderRadius: 8, background: '#fafafa', border: '1px solid #f0f0f0',
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <Text strong style={{ fontSize: 13 }}>{it.title}</Text>
-                    <div><Text type="secondary" style={{ fontSize: 12 }}>{it.desc}</Text></div>
-                  </div>
-                  <Button
-                    size="small"
-                    type="primary"
-                    icon={<RightOutlined />}
-                    style={{ background: '#B8860B', borderColor: '#B8860B', fontWeight: 600, flexShrink: 0 }}
-                    onClick={() => navigate(it.path, { state: { startTour: true } })}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 16 }}>
+        <Collapse
+          defaultActiveKey={['billing', 'invoice', 'accounting', 'savings', 'new-modules']}
+          items={GROUPS.map((g) => ({
+            key: g.key,
+            label: <Space>{g.icon}<Text strong>{g.title}</Text><Tag color="purple" style={{ marginLeft: 4 }}>{g.items.length}</Tag></Space>,
+            children: (
+              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+                {g.intro}
+                {g.items.map((it) => (
+                  <div
+                    key={it.path}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                      padding: '10px 14px', borderRadius: 8, background: '#fafafa', border: '1px solid #f0f0f0',
+                    }}
                   >
-                    Start
-                  </Button>
-                </div>
-              ))}
-            </Space>
-          ),
-        }))}
-      />
+                    <div style={{ minWidth: 0 }}>
+                      <Text strong style={{ fontSize: 13 }}>{it.title}</Text>
+                      <div><Text type="secondary" style={{ fontSize: 12 }}>{it.desc}</Text></div>
+                    </div>
+                    <Button
+                      size="small"
+                      type="primary"
+                      icon={<RightOutlined />}
+                      style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600, flexShrink: 0 }}
+                      onClick={() => navigate(it.path, { state: { startTour: true } })}
+                    >
+                      Start
+                    </Button>
+                  </div>
+                ))}
+              </Space>
+            ),
+          }))}
+        />
+      </Card>
 
       <div style={{ marginTop: 20 }}>
-        <Tag color="gold" style={{ padding: '4px 10px' }}>Tip</Tag>
+        <Tag color="purple" style={{ padding: '4px 10px' }}>Tip</Tag>
         <Text type="secondary" style={{ fontSize: 12, marginLeft: 6 }}>
           Every screen listed above also has a floating "?" button in the bottom-right corner —
           click it anytime to replay that screen's walkthrough.

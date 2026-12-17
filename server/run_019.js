@@ -46,8 +46,8 @@ async function run() {
       t.string('Apple_App_ID', 30).nullable();   // App Store ID
       t.string('Play_Store_URL', 300).nullable();
       t.string('App_Store_URL', 300).nullable();
-      t.string('Primary_Color', 20).defaultTo('#B8860B');
-      t.string('Secondary_Color', 20).defaultTo('#FFD700');
+      t.string('Primary_Color', 20).defaultTo('#3FC6E8');
+      t.string('Secondary_Color', 20).defaultTo('#8CDDF1');
       t.string('Logo_URL', 500).nullable();
       t.text('Terms_And_Conditions').nullable();
       t.text('Privacy_Policy').nullable();

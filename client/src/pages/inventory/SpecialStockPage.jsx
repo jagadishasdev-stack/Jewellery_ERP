@@ -15,7 +15,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Row, Col, Card, Table, Button, Modal, Form, Input, Select,
-  Typography, Space, Tag, Tabs, Statistic, message, Segmented,
+  Typography, Space, Tag, Tabs, message, Segmented,
   Alert, Divider, Empty,
 } from 'antd';
 import {
@@ -28,6 +28,7 @@ import { floorsApi, ornamentsApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import { METAL_TYPE_COLORS } from '../../utils/metalTypes';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const exportCSV = (data, filename) => {
@@ -46,7 +47,7 @@ const { TabPane } = Tabs;
 const { Option } = Select;
 const { TextArea } = Input;
 
-const GOLD = '#B8860B';
+const GOLD = '#3FC6E8';
 
 const friendlyError = (err, fallback) => {
   if (err?.response?.status === 403) return "You don't have permission to perform this action.";
@@ -205,7 +206,7 @@ export default function SpecialStockPage() {
     { title: 'Metal', dataIndex: 'Metal_Type', render: v => <Tag color={METAL_TYPE_COLORS[v] || 'default'}>{v || '-'}</Tag> },
     { title: 'Weight', dataIndex: 'Gross_Weight', render: v => formatWeight(v) },
     { title: 'Value', dataIndex: 'Total_Price', render: v => <Text strong style={{ color: GOLD }}>{formatCurrency(v)}</Text> },
-    { title: 'Special Type', dataIndex: 'Special_Stock_Type', render: v => v ? <Tag color="gold">{v}</Tag> : '-' },
+    { title: 'Special Type', dataIndex: 'Special_Stock_Type', render: v => v ? <Tag color="purple">{v}</Tag> : '-' },
     { title: 'Location', render: (_, r) => [r.Floor_Name, r.Counter_Name].filter(Boolean).join(' / ') || r.Physical_Location || '-' },
     { title: 'Status', render: (_, r) => r.Is_Sold ? <Tag color="red">Sold</Tag> : <Tag color="green">In Stock</Tag> },
   ];
@@ -216,11 +217,28 @@ export default function SpecialStockPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><StarOutlined style={{ color: GOLD }} />Special Stock Management</Space>
-        </Title>
-        <Button icon={<SyncOutlined />} onClick={() => navigate('/tally')}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <StarOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Special Stock Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>In-house production, special collections, reserved pieces — same billing, GST, and accounting as normal stock</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<SyncOutlined />} onClick={() => navigate('/tally')}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
           Export Vouchers to Tally →
         </Button>
       </div>
@@ -229,40 +247,32 @@ export default function SpecialStockPage() {
       <Alert
         message="One inventory, one accounting system — this is a display classification only"
         description="Special Stock (in-house karigar production, special collections, reserved pieces) bills through the exact same POS/sales flow, same GST, same accounting, same reports as normal stock. This screen only changes which items show up here by default — nothing is excluded from any statutory or financial record."
-        type="info" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
+        type="info" showIcon style={{ marginBottom: 20, borderRadius: 8 }}
       />
       </div>
 
       {/* Reconciliation — Normal + Special = Total, always visible, no gating */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         {[
           { title: 'Normal Stock', color: '#52c41a', d: normal },
           { title: 'Special Stock', color: GOLD, d: special },
           { title: 'Combined Physical Inventory', color: '#1890ff', d: combined },
         ].map((s, i) => (
-          <Col xs={24} md={8} key={i}>
-            <Card loading={summaryLoading} bodyStyle={{ padding: '14px 20px' }}
-              style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-              <Statistic title={<Text style={{ fontSize: 12, color: '#888' }}>{s.title}</Text>}
-                value={parseInt(s.d.pieces || 0)} suffix="pcs"
-                valueStyle={{ color: s.color, fontSize: 22, fontWeight: 700 }} />
-              <Space size={12} style={{ marginTop: 4 }}>
-                <Text type="secondary" style={{ fontSize: 12 }}>{formatWeight(s.d.weight)}</Text>
-                <Text type="secondary" style={{ fontSize: 12 }}>{formatCurrency(s.d.value)}</Text>
-              </Space>
-            </Card>
-          </Col>
+          <KPICard key={i} title={s.title} value={parseInt(s.d.pieces || 0)} suffix="pcs" color={s.color}
+            secondary={`${formatWeight(s.d.weight)} · ${formatCurrency(s.d.value)}`}
+            span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={i * 40} />
         ))}
       </Row>
 
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab}>
+      <Tabs activeKey={activeTab} onChange={setActiveTab} size="large">
         {/* ═══ Classify Stock ═══ */}
         <TabPane tab={<span><StarOutlined /> Classify Stock</span>} key="classify">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 20 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 20 }}>
             <Text strong style={{ display: 'block', marginBottom: 8 }}>What do you want to classify as Special Stock?</Text>
             <div ref={levelRef}>
             <Segmented
+              size="large"
               value={classifyLevel}
               onChange={changeLevel}
               options={[
@@ -297,8 +307,9 @@ export default function SpecialStockPage() {
 
                   {selectedItems.length > 0 ? (
                     <Table
+                      bordered
                       scroll={{ x: 'max-content' }}
-                      size="small"
+                      size="middle"
                       dataSource={selectedItems}
                       rowKey="Ornament_ID"
                       pagination={false}
@@ -385,8 +396,8 @@ export default function SpecialStockPage() {
 
         {/* ═══ Special Stock List ═══ */}
         <TabPane tab={<span><StarOutlined /> Special Stock List</span>} key="list">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}
-            title={`Special Stock Items (${(specialStock || []).length})`}
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
+            title={<Text strong style={{ fontSize: 15 }}>Special Stock Items ({(specialStock || []).length})</Text>}
             extra={
               <Space>
                 <Button icon={<DownloadOutlined />} onClick={() => exportCSV((specialStock || []).map(r => ({
@@ -403,12 +414,13 @@ export default function SpecialStockPage() {
               </Space>
             }>
             <Table
+              bordered
               scroll={{ x: 'max-content' }}
               columns={specialColumns}
               dataSource={specialStock || []}
               loading={specialLoading}
               rowKey="Ornament_ID"
-              size="small"
+              size="middle"
               pagination={{ pageSize: 20 }}
               rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
             />

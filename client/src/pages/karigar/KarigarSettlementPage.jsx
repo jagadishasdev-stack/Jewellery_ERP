@@ -3,7 +3,8 @@ import {
   Card, Row, Col, Form, Select, DatePicker, Button, Table,
   Typography, Divider, Space, Tag, message, Statistic,
 } from 'antd';
-import { PrinterOutlined, CalculatorOutlined } from '@ant-design/icons';
+import { PrinterOutlined, CalculatorOutlined, DollarOutlined } from '@ant-design/icons';
+import KPICard from '../../components/KPICard';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { karigarApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
@@ -115,14 +116,14 @@ export default function KarigarSettlementPage() {
       <td>${formatWeight(i.Wastage_Weight)}</td><td>${formatCurrency(i.Wastage_Deduction)}</td></tr>`).join('');
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
       body{font-family:Arial,sans-serif;padding:20px;font-size:11pt}
-      h2{color:#B8860B;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#666;font-size:10pt;margin-bottom:12px}
-      .line{border-top:2px solid #B8860B;margin:10px 0}
+      h2{color:#3FC6E8;text-align:center;margin-bottom:4px}.sub{text-align:center;color:#666;font-size:10pt;margin-bottom:12px}
+      .line{border-top:2px solid #3FC6E8;margin:10px 0}
       table{width:100%;border-collapse:collapse;margin:10px 0}
-      th{background:#B8860B;color:#fff;padding:6px 8px;text-align:left;font-size:10pt}
+      th{background:#3FC6E8;color:#fff;padding:6px 8px;text-align:left;font-size:10pt}
       td{padding:5px 8px;border-bottom:1px solid #f0f0f0;font-size:10pt}
       .row{display:flex;justify-content:space-between;padding:4px 0}
       .label{color:#888}.val{font-weight:bold}
-      .total{font-size:14pt;font-weight:bold;color:#B8860B}
+      .total{font-size:14pt;font-weight:bold;color:#3FC6E8}
       .footer{margin-top:40px;display:flex;justify-content:space-between}
       .sig{border-top:1px solid #000;width:180px;text-align:center;padding-top:5px;font-size:9pt}
       @media print{body{padding:4mm}}
@@ -172,10 +173,29 @@ export default function KarigarSettlementPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Karigar Settlement</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DollarOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Karigar Settlement</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Calculate wages for a period, review wastage deductions, then pay</Text>
+          </div>
+        </Space>
         {settlementData && (
-          <Button icon={<PrinterOutlined />} onClick={printSettlement}>Print Bill</Button>
+          <Button size="large" icon={<PrinterOutlined />} onClick={printSettlement}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>Print Bill</Button>
         )}
       </div>
 
@@ -183,10 +203,10 @@ export default function KarigarSettlementPage() {
         {/* Filter */}
         <Col xs={24}>
           <div ref={filterRef}>
-          <Card style={{ borderRadius: 8 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
             <Form form={form} layout="inline">
               <Form.Item name="karigarId" label="Karigar" rules={[{ required: true }]}>
-                <Select style={{ width: 220 }} placeholder="Select karigar" showSearch optionFilterProp="children">
+                <Select style={{ width: 220 }} size="large" placeholder="Select karigar" showSearch optionFilterProp="children">
                   {(karigars || []).map((k) => (
                     <Option key={k.Vendor_ID} value={k.Vendor_ID}>{k.Vendor_Name}</Option>
                   ))}
@@ -194,14 +214,15 @@ export default function KarigarSettlementPage() {
               </Form.Item>
               <Form.Item name="dateRange" label="Period" rules={[{ required: true }]}>
                 <RangePicker
+                  size="large"
                   defaultValue={[dayjs().startOf('month'), dayjs().endOf('month')]}
                   format="DD-MMM-YYYY"
                 />
               </Form.Item>
               <Form.Item>
-                <Button type="primary" icon={<CalculatorOutlined />} loading={loading}
+                <Button type="primary" size="large" icon={<CalculatorOutlined />} loading={loading}
                   onClick={calculate}
-                  style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+                  style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}>
                   Calculate Settlement
                 </Button>
               </Form.Item>
@@ -216,17 +237,19 @@ export default function KarigarSettlementPage() {
             <Col xs={24} lg={16}>
               <div ref={issuesTableRef}>
               <Card
-                title={`Settlement — ${selectedKarigar?.Vendor_Name}`}
-                style={{ borderRadius: 8 }}
+                className="dash-panel-enter erp-card-elevated"
+                title={<Text strong style={{ fontSize: 15 }}>Settlement — {selectedKarigar?.Vendor_Name}</Text>}
+                style={{ borderRadius: 12 }}
                 bodyStyle={{ padding: 0 }}
               >
                 <Table
+            bordered
             scroll={{ x: "max-content" }}
                   columns={columns}
                   dataSource={settlementData.items}
                   rowKey={(r, i) => i}
                   pagination={false}
-                  size="small"
+                  size="middle"
                   summary={() => (
                     <Table.Summary.Row
             scroll={{ x: "max-content" }} style={{ background: '#fafafa', fontWeight: 700 }}>
@@ -246,7 +269,7 @@ export default function KarigarSettlementPage() {
             {/* Settlement Summary */}
             <Col xs={24} lg={8}>
               <div ref={summaryRef}>
-              <Card title="Payment Summary" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Payment Summary</Text>} style={{ borderRadius: 12 }}>
                 <Space direction="vertical" style={{ width: '100%' }} size={10}>
                   <Statistic title="Gross Wages" value={settlementData.totals.grossWages} formatter={(v) => formatCurrency(v)} />
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -256,7 +279,7 @@ export default function KarigarSettlementPage() {
                   <Divider style={{ margin: '8px 0' }} />
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Text strong style={{ fontSize: 16 }}>Net Payable</Text>
-                    <Text strong style={{ fontSize: 20, color: '#B8860B' }}>
+                    <Text strong style={{ fontSize: 20, color: '#3FC6E8' }}>
                       {formatCurrency(settlementData.totals.netWages)}
                     </Text>
                   </div>

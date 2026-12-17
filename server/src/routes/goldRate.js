@@ -8,6 +8,8 @@ const { authenticate } = require('../middleware/auth');
 const { branchVal } = require('../utils/branchAccess');
 const db = require('../db/knex');
 const dayjs = require('dayjs');
+const { fetchGoodReturnsRates } = require('../utils/externalRateFetch');
+const goldSavingsBridge = require('../services/goldSavingsBridge');
 
 // ─── GET /api/gold-rate/live ───────────────────────────────────────────────────
 // Returns the most relevant rate for the authenticated tenant (and
@@ -151,10 +153,35 @@ router.post('/set', authenticate, async (req, res) => {
       });
     }
 
+    // Gold Savings App integration (SA_MASTER only — see goldSavingsBridge.js).
+    // Fire-and-forget: GSA being briefly unreachable must never fail or
+    // delay the rate-set response for the person at the counter.
+    goldSavingsBridge.pushGoldRate(tenantId, {
+      rate22k: savedRate.Rate_22K, rate24k: savedRate.Rate_24K, rate18k: savedRate.Rate_18K,
+    }).catch((err) => console.error('[GoldSavingsBridge] rate push failed:', err.message));
+
     return sendSuccess(res, savedRate, `Gold rate set: 22K = ₹${rate_22k}/g`);
   } catch (err) {
     console.error('Set rate error:', err);
     return sendError(res, 500, 'Failed to set gold rate.');
+  }
+});
+
+// ─── GET /api/gold-rate/external-live ─────────────────────────────────────────
+// Optional convenience: pulls today's reference rate from goodreturns.in for
+// this tenant's own city (falls back to the national rate if their city
+// isn't one goodreturns.in covers). Returns numbers only — it never writes
+// anything itself. The frontend pre-fills the existing manual "Set Rate"
+// form with them so staff can still review/edit before saving, exactly as
+// if they'd typed the numbers in themselves.
+router.get('/external-live', authenticate, async (req, res) => {
+  try {
+    const tenant = await db('tbl_tenant_master').where({ Tenant_ID: req.user.tenantId }).first();
+    const rates = await fetchGoodReturnsRates(tenant?.City);
+    return sendSuccess(res, rates);
+  } catch (err) {
+    console.error('[GoldRate] External fetch failed:', err.message);
+    return sendError(res, 502, 'Could not fetch the live rate from GoodReturns right now — please enter it manually.');
   }
 });
 

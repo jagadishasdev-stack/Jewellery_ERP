@@ -7,14 +7,14 @@
 import React, { useState, useRef } from 'react';
 import {
   Card, Form, Input, Switch, Button, Table, Modal,
-  Typography, Tag, message, Alert, Select, Row, Col, Empty,
+  Typography, Tag, message, Alert, Select, Row, Col, Empty, Space,
 } from 'antd';
-import { PlusOutlined, EditOutlined, ShopOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, ShopOutlined, MessageOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { smsApi, tenantApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
 
-const { Title, Paragraph } = Typography;
+const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
 
 const PURPOSES = ['OTP', 'REMINDER', 'RECEIPT', 'MATURITY', 'PROMOTIONAL'];
@@ -65,6 +65,7 @@ function GatewayConfigCard({ tenantId }) {
 
   return (
     <Card
+      className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}
       title="SMS Gateway Configuration"
       loading={isLoading}
       extra={data && !data.isOwnConfig && !isGlobal && <Tag color="orange">No config for this tenant yet — using shared default for now</Tag>}
@@ -124,7 +125,7 @@ function GatewayConfigCard({ tenantId }) {
           </Col>
         </Row>
         <Button type="primary" htmlType="submit" loading={saveMutation.isPending}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
           Save Gateway Config
         </Button>
       </Form>
@@ -192,11 +193,12 @@ function TemplatesCard({ tenantId }) {
 
   return (
     <Card
+      className="dash-panel-enter erp-card-elevated"
       title="SMS Templates"
-      style={{ marginTop: 16 }}
+      style={{ marginTop: 16, borderRadius: 12 }}
       extra={
         <Button type="primary" size="small" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={openNew}>
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} onClick={openNew}>
           Add / Override Template
         </Button>
       }
@@ -207,7 +209,8 @@ function TemplatesCard({ tenantId }) {
         description="Template text must match the DLT-registered wording exactly, except for the variable token (e.g. <OTP>) which gets substituted at send time."
       />
       <Table
-        scroll={{ x: 'max-content' }} size="small" rowKey="Purpose"
+        bordered
+        scroll={{ x: 'max-content' }} size="middle" rowKey="Purpose"
         dataSource={data || []} loading={isLoading} columns={columns}
         pagination={false}
       />
@@ -246,7 +249,7 @@ function TemplatesCard({ tenantId }) {
             <Switch />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={saveMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Save Template
           </Button>
         </Form>
@@ -280,15 +283,32 @@ export default function SmsSettingsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>SMS Settings</Title>
-        <Paragraph type="secondary" style={{ marginTop: 4 }}>
-          Configure the SMS gateway and message templates used for OTP delivery, payment reminders, and other notifications — Super Admin only. Select a client below to view/edit their own DLT-registered setup.
-        </Paragraph>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <MessageOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>SMS Settings</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Gateway and message templates for OTP, reminders, and receipts — Super Admin only
+            </Text>
+          </div>
+        </Space>
       </div>
 
       <div ref={tenantSelectRef}>
-      <Card style={{ marginBottom: 16 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }}>
         <Select
           showSearch
           allowClear
@@ -311,7 +331,7 @@ export default function SmsSettingsPage() {
       </div>
 
       {tenantId === undefined ? (
-        <Card>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }}>
           <Empty
             image={<ShopOutlined style={{ fontSize: 48, color: '#ccc' }} />}
             description="Select a tenant client above to view or edit their SMS gateway and templates."

@@ -52,36 +52,58 @@ export default function BankBookPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><BankOutlined style={{ color: '#1890ff' }} />Bank Book</Space></Title>
-        <RangePicker value={range} onChange={(v) => v && setRange(v)} format="DD-MMM-YYYY" />
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BankOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Bank Book</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>One book per real bank ledger, with a running balance</Text>
+          </div>
+        </Space>
+        <RangePicker size="large" value={range} onChange={(v) => v && setRange(v)} format="DD-MMM-YYYY" />
       </div>
 
       {!books.length && !isLoading && (
-        <Card style={{ borderRadius: 8, textAlign: 'center', padding: 40 }}>
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, textAlign: 'center', padding: 40 }}>
           <Empty description="No bank ledger activity in this period" />
         </Card>
       )}
 
-      <Collapse
-        defaultActiveKey={books.map((b) => b.account?.Account_ID)}
-        items={books.map((b) => ({
-          key: b.account?.Account_ID,
-          label: (
-            <Row justify="space-between" style={{ width: '100%' }} align="middle">
-              <Col><Text strong>{b.account?.Account_Name || 'Bank Account'}</Text></Col>
-              <Col><Statistic value={b.closingBalance || 0} formatter={(v) => formatCurrency(v)} valueStyle={{ fontSize: 14, fontWeight: 700, color: '#1890ff' }} /></Col>
-            </Row>
-          ),
-          extra: <Button size="small" icon={<DownloadOutlined />} onClick={(e) => { e.stopPropagation(); exportCSV(b.entries, (b.account?.Account_Name || 'bank_book').replace(/\s+/g, '_')); }} disabled={!b.entries?.length}>CSV</Button>,
-          children: (
-            <Table
-              size="small" columns={bookColumns} dataSource={b.entries || []} loading={isLoading}
-              rowKey={(r, i) => i} pagination={{ pageSize: 20 }} scroll={{ x: 'max-content' }}
-            />
-          ),
-        }))}
-      />
+      {!!books.length && (
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 8 }}>
+          <Collapse
+            defaultActiveKey={books.map((b) => b.account?.Account_ID)}
+            items={books.map((b) => ({
+              key: b.account?.Account_ID,
+              label: (
+                <Row justify="space-between" style={{ width: '100%' }} align="middle">
+                  <Col><Text strong>{b.account?.Account_Name || 'Bank Account'}</Text></Col>
+                  <Col><Statistic value={b.closingBalance || 0} formatter={(v) => formatCurrency(v)} valueStyle={{ fontSize: 14, fontWeight: 700, color: '#1890ff' }} /></Col>
+                </Row>
+              ),
+              extra: <Button size="small" icon={<DownloadOutlined />} onClick={(e) => { e.stopPropagation(); exportCSV(b.entries, (b.account?.Account_Name || 'bank_book').replace(/\s+/g, '_')); }} disabled={!b.entries?.length}>CSV</Button>,
+              children: (
+                <Table
+                  bordered size="middle" columns={bookColumns} dataSource={b.entries || []} loading={isLoading}
+                  rowKey={(r, i) => i} pagination={{ pageSize: 20 }} scroll={{ x: 'max-content' }}
+                />
+              ),
+            }))}
+          />
+        </Card>
+      )}
 
       <PageTour steps={tourSteps} />
     </div>

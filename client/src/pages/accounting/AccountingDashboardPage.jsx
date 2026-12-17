@@ -6,7 +6,7 @@
  * through (GET /accounting/dashboard) — nothing is precomputed or cached.
  */
 import React, { useRef } from 'react';
-import { Row, Col, Card, Statistic, Typography, Space, Tag } from 'antd';
+import { Row, Col, Card, Typography, Space } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   DollarCircleOutlined, BankOutlined, RiseOutlined, FallOutlined,
@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 
 const { Title, Text } = Typography;
 
@@ -27,19 +28,19 @@ const KPI_CARDS = [
   { key: 'bankBalance', title: 'Bank Balance (All Banks)', icon: <BankOutlined />, color: '#1890ff' },
   { key: 'receivables', title: 'Customer Receivables', icon: <DollarCircleOutlined />, color: '#722ed1' },
   { key: 'payables', title: 'Supplier Payables', icon: <DollarCircleOutlined />, color: '#eb2f96' },
-  { key: 'gstPayable', title: 'Net GST Payable', icon: <PercentageOutlined />, color: '#B8860B' },
+  { key: 'gstPayable', title: 'Net GST Payable', icon: <PercentageOutlined />, color: '#3FC6E8' },
   { key: 'stockValue', title: 'Stock Value (Cost)', icon: <GoldOutlined />, color: '#faad14' },
 ];
 
 const QUICK_LINKS = [
   { title: 'Chart of Accounts', desc: 'Every ledger, grouped by type', icon: <BookOutlined style={{ fontSize: 28, color: '#1890ff' }} />, route: '/accounting/chart-of-accounts', color: '#1890ff' },
   { title: 'Ledger', desc: 'Any account, full history', icon: <BookOutlined style={{ fontSize: 28, color: '#52c41a' }} />, route: '/accounting/ledger', color: '#52c41a' },
-  { title: 'Trial Balance', desc: 'Every account, net Dr/Cr', icon: <AuditOutlined style={{ fontSize: 28, color: '#B8860B' }} />, route: '/accounting/trial-balance', color: '#B8860B' },
+  { title: 'Trial Balance', desc: 'Every account, net Dr/Cr', icon: <AuditOutlined style={{ fontSize: 28, color: '#3FC6E8' }} />, route: '/accounting/trial-balance', color: '#3FC6E8' },
   { title: 'Day Book', desc: 'All vouchers for a day', icon: <CalendarOutlined style={{ fontSize: 28, color: '#722ed1' }} />, route: '/accounting/day-book', color: '#722ed1' },
   { title: 'Voucher Entry', desc: 'Receipt / Payment / Contra / Journal', icon: <WalletOutlined style={{ fontSize: 28, color: '#eb2f96' }} />, route: '/accounting/vouchers', color: '#eb2f96' },
   { title: 'Cash Book', desc: 'Cash Account, full history + running balance', icon: <WalletOutlined style={{ fontSize: 28, color: '#52c41a' }} />, route: '/accounting/cash-book', color: '#52c41a' },
   { title: 'Bank Book', desc: 'One book per real bank ledger', icon: <BankOutlined style={{ fontSize: 28, color: '#1890ff' }} />, route: '/accounting/bank-book', color: '#1890ff' },
-  { title: 'Profit & Loss', desc: 'Income vs Expenses for a period', icon: <LineChartOutlined style={{ fontSize: 28, color: '#B8860B' }} />, route: '/accounting/profit-loss', color: '#B8860B' },
+  { title: 'Profit & Loss', desc: 'Income vs Expenses for a period', icon: <LineChartOutlined style={{ fontSize: 28, color: '#3FC6E8' }} />, route: '/accounting/profit-loss', color: '#3FC6E8' },
   { title: 'Balance Sheet', desc: 'Assets vs Liabilities + Capital', icon: <AuditOutlined style={{ fontSize: 28, color: '#722ed1' }} />, route: '/accounting/balance-sheet', color: '#722ed1' },
 ];
 
@@ -60,25 +61,40 @@ export default function AccountingDashboardPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}><Space><BankOutlined style={{ color: '#1890ff' }} />Accounting Dashboard</Space></Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>Real double-entry books — every number below traces back to a posted voucher.</Text>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BankOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Accounting Dashboard</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Real double-entry books — every number below traces back to a posted voucher</Text>
+          </div>
+        </Space>
       </div>
 
       <Row ref={kpiRef} gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        {KPI_CARDS.map((k) => (
-          <Col xs={12} sm={8} md={6} key={k.key}>
-            <Card size="small" loading={isLoading} style={{ borderRadius: 10, borderTop: `3px solid ${k.color}` }}>
-              <Statistic
-                title={<Text style={{ fontSize: 11, color: '#888' }}>{k.title}</Text>}
-                value={formatCurrency(data?.[k.key] || 0)}
-                prefix={k.icon}
-                valueStyle={{ fontSize: 16, fontWeight: 700, color: k.color }}
-              />
-            </Card>
-          </Col>
+        {KPI_CARDS.map((k, i) => (
+          <KPICard
+            key={k.key}
+            title={k.title}
+            value={data?.[k.key] || 0}
+            formatter={formatCurrency}
+            icon={k.icon}
+            color={k.color}
+            span={{ xs: 12, sm: 8, md: 6 }}
+            animDelay={i * 40}
+          />
         ))}
       </Row>
 

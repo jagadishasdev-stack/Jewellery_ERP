@@ -13,7 +13,7 @@
  * that branch's reports, never a guess.
  */
 import React, { useState } from 'react';
-import { Table, Select, InputNumber, Button, Typography, Space, Tag, Collapse, Alert, message } from 'antd';
+import { Table, Select, InputNumber, Button, Typography, Space, Tag, Collapse, Card, Alert, message } from 'antd';
 import { BankOutlined, SaveOutlined, EditOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
@@ -60,7 +60,7 @@ export default function BranchOpeningBalancesPage() {
             <Space.Compact>
               <InputNumber min={0} value={draft.amount} onChange={(v) => setDraft((d) => ({ ...d, amount: v || 0 }))} style={{ width: 140 }} autoFocus />
               <Select value={draft.type} onChange={(v) => setDraft((d) => ({ ...d, type: v }))} options={[{ value: 'Dr', label: 'Dr' }, { value: 'Cr', label: 'Cr' }]} style={{ width: 70 }} />
-              <Button icon={<SaveOutlined />} type="primary" loading={saveMutation.isPending} onClick={() => save(r)} style={{ background: '#B8860B', borderColor: '#B8860B' }} />
+              <Button icon={<SaveOutlined />} type="primary" loading={saveMutation.isPending} onClick={() => save(r)} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }} />
             </Space.Compact>
           );
         }
@@ -80,9 +80,28 @@ export default function BranchOpeningBalancesPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><BankOutlined style={{ color: '#1890ff' }} />Branch Opening Balances</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BankOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Branch Opening Balances</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Allocate each account's real opening balance per branch</Text>
+          </div>
+        </Space>
         <Select
+          size="large"
           placeholder="Select a branch to allocate opening balances for"
           value={branchId} onChange={setBranchId} style={{ minWidth: 280 }}
           options={(branches || []).map((b) => ({ value: b.Branch_ID, label: `${b.Branch_Name}${b.Is_Head_Office ? ' (Head Office)' : ''}` }))}
@@ -102,19 +121,21 @@ export default function BranchOpeningBalancesPage() {
       )}
 
       {branchId && (
-        <Collapse
-          defaultActiveKey={GROUPS}
-          items={grouped.map(({ group, rows: gr }) => ({
-            key: group,
-            label: <Space><Tag color={GROUP_COLOR[group]}>{group}</Tag><Text type="secondary">{gr.length} account{gr.length !== 1 ? 's' : ''}</Text></Space>,
-            children: (
-              <Table
-                size="small" columns={columns} dataSource={gr} loading={isLoading}
-                rowKey="Account_ID" pagination={false} scroll={{ x: 'max-content' }}
-              />
-            ),
-          }))}
-        />
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 8 }}>
+          <Collapse
+            defaultActiveKey={GROUPS}
+            items={grouped.map(({ group, rows: gr }) => ({
+              key: group,
+              label: <Space><Tag color={GROUP_COLOR[group]}>{group}</Tag><Text type="secondary">{gr.length} account{gr.length !== 1 ? 's' : ''}</Text></Space>,
+              children: (
+                <Table
+                  bordered size="middle" columns={columns} dataSource={gr} loading={isLoading}
+                  rowKey="Account_ID" pagination={false} scroll={{ x: 'max-content' }}
+                />
+              ),
+            }))}
+          />
+        </Card>
       )}
 
       <PageTour steps={[

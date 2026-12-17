@@ -5,13 +5,14 @@
  * Chart of Accounts can jump straight here for a given ledger.
  */
 import React, { useState, useRef } from 'react';
-import { Card, Select, DatePicker, Table, Typography, Space, Tag, Button, Statistic, Row, Col } from 'antd';
+import { Card, Select, DatePicker, Table, Typography, Space, Tag, Button, Row, Col } from 'antd';
 import { BookOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { accountingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -53,7 +54,7 @@ export default function LedgerPage() {
     { title: 'Narration', dataIndex: 'Narration' },
     { title: 'Debit', dataIndex: 'Amount', render: (v, r) => r.Entry_Type === 'Dr' ? <Text style={{ color: '#52c41a', fontWeight: 600 }}>{formatCurrency(v)}</Text> : '-' },
     { title: 'Credit', dataIndex: 'Amount', render: (v, r) => r.Entry_Type === 'Cr' ? <Text style={{ color: '#ff4d4f', fontWeight: 600 }}>{formatCurrency(v)}</Text> : '-' },
-    { title: 'Running Balance', dataIndex: 'Running_Balance', render: (v) => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+    { title: 'Running Balance', dataIndex: 'Running_Balance', render: (v) => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
   ];
 
   const tourSteps = [
@@ -63,36 +64,58 @@ export default function LedgerPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><BookOutlined style={{ color: '#1890ff' }} />Ledger</Space></Title>
-      </div>
-
-      <div ref={pickerRef} style={{ marginBottom: 16 }}>
-        <Space wrap>
-          <Select
-            showSearch style={{ width: 320 }} placeholder="Select a ledger account"
-            value={accountId ? parseInt(accountId) : undefined}
-            optionFilterProp="label"
-            options={(accounts || []).map((a) => ({ value: a.Account_ID, label: `${a.Account_Code} — ${a.Account_Name}` }))}
-            onChange={(v) => setSearchParams({ accountId: v })}
-          />
-          <RangePicker value={dateRange} onChange={setDateRange} format="DD-MMM-YYYY" allowClear
-            presets={[{ label: 'This Month', value: [dayjs().startOf('month'), dayjs()] }, { label: 'This Year', value: [dayjs().startOf('year'), dayjs()] }]} />
-          <Button icon={<DownloadOutlined />} onClick={() => exportCSV(ledger?.entries, 'ledger')} disabled={!ledger?.entries?.length}>CSV</Button>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BookOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Ledger</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Any account's full transaction history, with a running balance</Text>
+          </div>
         </Space>
       </div>
 
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '14px 16px' }}>
+        <div ref={pickerRef}>
+          <Space wrap>
+            <Select
+              showSearch size="large" style={{ width: 320 }} placeholder="Select a ledger account"
+              value={accountId ? parseInt(accountId) : undefined}
+              optionFilterProp="label"
+              options={(accounts || []).map((a) => ({ value: a.Account_ID, label: `${a.Account_Code} — ${a.Account_Name}` }))}
+              onChange={(v) => setSearchParams({ accountId: v })}
+            />
+            <RangePicker size="large" value={dateRange} onChange={setDateRange} format="DD-MMM-YYYY" allowClear
+              presets={[{ label: 'This Month', value: [dayjs().startOf('month'), dayjs()] }, { label: 'This Year', value: [dayjs().startOf('year'), dayjs()] }]} />
+            <Button size="large" icon={<DownloadOutlined />} onClick={() => exportCSV(ledger?.entries, 'ledger')} disabled={!ledger?.entries?.length}>CSV</Button>
+          </Space>
+        </div>
+      </Card>
+
       {accountId && ledger && (
         <>
-          <Row gutter={16} style={{ marginBottom: 16 }}>
-            <Col xs={12} sm={8}><Card size="small"><Statistic title="Opening Balance" value={formatCurrency(ledger.openingBalance)} valueStyle={{ fontSize: 18 }} /></Card></Col>
-            <Col xs={12} sm={8}><Card size="small"><Statistic title="Closing Balance" value={formatCurrency(ledger.closingBalance)} valueStyle={{ fontSize: 18, color: '#B8860B' }} /></Card></Col>
-            <Col xs={24} sm={8}><Card size="small"><Statistic title="Entries" value={ledger.entries.length} valueStyle={{ fontSize: 18 }} /></Card></Col>
+          <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+            <KPICard title="Opening Balance" value={ledger.openingBalance} formatter={formatCurrency} icon={<BookOutlined />} color="#1890ff" span={{ xs: 12, sm: 8 }} animDelay={0} />
+            <KPICard title="Closing Balance" value={ledger.closingBalance} formatter={formatCurrency} icon={<BookOutlined />} color="#3FC6E8" span={{ xs: 12, sm: 8 }} animDelay={40} />
+            <KPICard title="Entries" value={ledger.entries.length} icon={<BookOutlined />} color="#722ed1" span={{ xs: 24, sm: 8 }} animDelay={80} />
           </Row>
-          <Table
-            size="small" columns={columns} dataSource={ledger.entries} loading={isLoading}
-            rowKey={(r, i) => i} pagination={{ pageSize: 25 }} scroll={{ x: 'max-content' }}
-          />
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+            <Table
+              bordered size="middle" columns={columns} dataSource={ledger.entries} loading={isLoading}
+              rowKey={(r, i) => i} pagination={{ pageSize: 25 }} scroll={{ x: 'max-content' }}
+            />
+          </Card>
         </>
       )}
       {!accountId && <Text type="secondary">Select an account above to view its ledger.</Text>}

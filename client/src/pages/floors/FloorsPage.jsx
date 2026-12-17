@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Row, Col, Card, Table, Button, Modal, Form, Input, Select,
-  InputNumber, Typography, Space, Tag, Tabs, Statistic, message,
+  InputNumber, Typography, Space, Tag, Tabs, message,
 } from 'antd';
 import { PlusOutlined, ShopOutlined, ApartmentOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { floorsApi, tenantApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 
 const { Title, Text } = Typography;
 const { TabPane } = Tabs;
@@ -36,7 +37,7 @@ function CounterExpandedRow({ floor, onEdit }) {
   const columns = [
     { title: 'Code', dataIndex: 'Counter_Code', width: 100 },
     { title: 'Name', dataIndex: 'Counter_Name', render: (v) => <Text strong>{v}</Text> },
-    { title: 'Type', dataIndex: 'Counter_Type', render: (v) => <Tag color="gold">{v}</Tag> },
+    { title: 'Type', dataIndex: 'Counter_Type', render: (v) => <Tag color="purple">{v}</Tag> },
     { title: 'Capacity', dataIndex: 'Capacity' },
     { title: 'Status', dataIndex: 'Is_Active', render: (v) => <Tag color={v ? 'green' : 'red'}>{v ? 'Active' : 'Inactive'}</Tag> },
     {
@@ -60,8 +61,9 @@ function CounterExpandedRow({ floor, onEdit }) {
 
   return (
     <Table
+      bordered
       scroll={{ x: "max-content" }} columns={columns} dataSource={counters || []} loading={isLoading}
-      rowKey="Counter_ID" size="small" pagination={false} />
+      rowKey="Counter_ID" size="middle" pagination={false} />
   );
 }
 
@@ -369,89 +371,102 @@ export default function FloorsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><ApartmentOutlined style={{ color: '#B8860B' }} />Floor & Counter Management</Space>
-        </Title>
-        <Button ref={addFloorRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ApartmentOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Floor & Counter Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Floors, counters, trays and hidden locations — with live stock by location</Text>
+          </div>
+        </Space>
+        <Button ref={addFloorRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={openAddFloor}>
           Add Floor
         </Button>
       </div>
 
       {/* Summary */}
-      <Row ref={summaryRef} gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {[
-          { title: 'Total Floors', value: (floors || []).length, color: '#B8860B' },
-          { title: 'Items on Floor', value: totalItems, color: '#1890ff' },
-          { title: 'Floor Stock Value', value: totalValue, formatter: (v) => formatCurrency(v), color: '#52c41a' },
-        ].map((s, i) => (
-          <Col xs={8} key={i}>
-            <Card bodyStyle={{ padding: '16px 20px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-              <Statistic title={<Text style={{ fontSize: 12, color: '#888' }}>{s.title}</Text>}
-                value={s.value} formatter={s.formatter}
-                valueStyle={{ color: s.color, fontSize: 22, fontWeight: 700 }} />
-            </Card>
-          </Col>
-        ))}
+      <Row ref={summaryRef} gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Floors" value={(floors || []).length} color="#3FC6E8"
+          span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+        <KPICard title="Items on Floor" value={totalItems} color="#1890ff"
+          span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+        <KPICard title="Floor Stock Value" value={totalValue} formatter={formatCurrency} color="#52c41a"
+          span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
       </Row>
 
       <div ref={tabsRef}>
-      <Tabs defaultActiveKey="floors">
+      <Tabs defaultActiveKey="floors" size="large">
         <TabPane tab="Floor List" key="floors">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
+            bordered
             scroll={{ x: "max-content" }} columns={floorColumns} dataSource={floors || []} loading={isLoading}
-              rowKey="Floor_ID" size="small" pagination={false}
+              rowKey="Floor_ID" size="middle" pagination={false}
               expandable={{ expandedRowRender: (r) => <CounterExpandedRow floor={r} onEdit={openEditCounter} /> }} />
           </Card>
         </TabPane>
         <TabPane tab="Live Stock by Location" key="stock">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
+            bordered
             scroll={{ x: "max-content" }} columns={stockColumns} dataSource={liveStock || []}
-              rowKey="Physical_Location" size="small" pagination={{ pageSize: 20 }} />
+              rowKey="Physical_Location" size="middle" pagination={{ pageSize: 20 }} />
           </Card>
         </TabPane>
         <TabPane tab="Trays / Showcases" key="trays">
-          <Card style={{ borderRadius: 8, border: 'none', marginBottom: 12 }} bodyStyle={{ padding: 16 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: 16 }}>
             <Space size="middle" wrap>
-              <Select placeholder="Select Floor" style={{ width: 220 }} value={trayFloorId}
+              <Select placeholder="Select Floor" size="large" style={{ width: 220 }} value={trayFloorId}
                 onChange={(v) => { setTrayFloorId(v); setTrayCounterId(null); }}>
                 {(floors || []).map(f => <Option key={f.Floor_ID} value={f.Floor_ID}>{f.Floor_Name}</Option>)}
               </Select>
-              <Select placeholder="Select Counter" style={{ width: 220 }} value={trayCounterId} disabled={!trayFloorId}
+              <Select placeholder="Select Counter" size="large" style={{ width: 220 }} value={trayCounterId} disabled={!trayFloorId}
                 onChange={(v) => setTrayCounterId(v)}>
                 {(trayCounters || []).map(c => <Option key={c.Counter_ID} value={c.Counter_ID}>{c.Counter_Name}</Option>)}
               </Select>
-              <Button type="primary" icon={<PlusOutlined />} disabled={!trayCounterId}
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}
+              <Button type="primary" size="large" icon={<PlusOutlined />} disabled={!trayCounterId}
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}
                 onClick={openAddTray}>
                 Add Tray
               </Button>
             </Space>
           </Card>
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
+              bordered
               scroll={{ x: "max-content" }} columns={trayColumns} dataSource={trays || []} loading={traysLoading}
-              rowKey="Tray_ID" size="small" pagination={false}
+              rowKey="Tray_ID" size="middle" pagination={false}
               locale={{ emptyText: trayCounterId ? 'No trays yet' : 'Select a floor and counter to view trays' }} />
           </Card>
         </TabPane>
         {canHiddenStock && (
           <TabPane tab={<Space><LockOutlined />Hidden Locations</Space>} key="hidden">
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-              <Button type="primary" icon={<PlusOutlined />}
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+              <Button type="primary" size="large" icon={<PlusOutlined />}
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }}
                 onClick={openAddHiddenLoc}>
                 Add Location
               </Button>
             </div>
-            <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+            <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
               <Table
+                bordered
                 scroll={{ x: "max-content" }} columns={hiddenLocColumns} dataSource={hiddenLocations || []} loading={hiddenLocLoading}
-                rowKey="Hidden_Location_ID" size="small" pagination={false} />
+                rowKey="Hidden_Location_ID" size="middle" pagination={false} />
             </Card>
           </TabPane>
         )}
@@ -492,7 +507,7 @@ export default function FloorsPage() {
           )}
           <Button type="primary" htmlType="submit" block
             loading={createFloorMutation.isPending || updateFloorMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             {editingFloor ? 'Update Floor' : 'Create Floor'}
           </Button>
         </Form>
@@ -533,7 +548,7 @@ export default function FloorsPage() {
           )}
           <Button type="primary" htmlType="submit" block
             loading={createCounterMutation.isPending || updateCounterMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             {editingCounter ? 'Update Counter' : 'Create Counter'}
           </Button>
         </Form>
@@ -568,7 +583,7 @@ export default function FloorsPage() {
           )}
           <Button type="primary" htmlType="submit" block
             loading={createTrayMutation.isPending || updateTrayMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             {editingTray ? 'Update Tray' : 'Create Tray'}
           </Button>
         </Form>
@@ -601,7 +616,7 @@ export default function FloorsPage() {
             )}
             <Button type="primary" htmlType="submit" block
               loading={createHiddenLocMutation.isPending || updateHiddenLocMutation.isPending}
-              style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+              style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
               {editingHiddenLoc ? 'Update Location' : 'Create Location'}
             </Button>
           </Form>

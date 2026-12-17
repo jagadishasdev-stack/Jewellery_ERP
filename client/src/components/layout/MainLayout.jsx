@@ -11,7 +11,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Layout, Menu, Avatar, Dropdown, Badge, Typography, Space,
-  Tag, Tooltip, Drawer, Button, Grid, Modal, Input, Empty, Form, message,
+  Tag, Tooltip, Drawer, Button, Grid, Modal, Input, Empty, Form, message, Switch,
 } from 'antd';
 import {
   DashboardOutlined, ShoppingCartOutlined, AppstoreOutlined,
@@ -21,9 +21,9 @@ import {
   ApartmentOutlined, ToolOutlined, SafetyOutlined,
   MenuOutlined, CloseOutlined, HomeOutlined, ShopOutlined,
   WalletOutlined, PieChartOutlined, SearchOutlined, SwapOutlined,
-  QuestionCircleOutlined, BankOutlined, ContactsOutlined, LineChartOutlined,
+  QuestionCircleOutlined, BankOutlined, LineChartOutlined,
   FileProtectOutlined, BuildOutlined, SyncOutlined, SafetyCertificateOutlined,
-  DesktopOutlined,
+  DesktopOutlined, DatabaseOutlined, PrinterOutlined, SolutionOutlined,
 } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
@@ -37,6 +37,7 @@ import NotificationBell from '../NotificationBell';
 import { useRecentWindowsStore } from '../../store/recentWindowsStore';
 import { useUiThemeStore } from '../../store/uiThemeStore';
 import { useNavLayoutStore } from '../../store/navLayoutStore';
+import { useBwThemeStore } from '../../store/bwThemeStore';
 import SplashGate from '../SplashGate';
 
 const { Sider, Header, Content } = Layout;
@@ -55,10 +56,23 @@ const { useBreakpoint } = Grid;
 // Dealer Transaction gets built at all) were deliberately left OUT of this
 // pass — see the Transaction Menu Audit — so nothing here invents a new
 // route or resolves a duplicate without sign-off.
-const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial = false) => {
+// menuPlacement ({ helpTop, pawnbrokingTop }) — tenant-wide admin choice
+// (uiThemeStore) for where Help/How-to-Use and Pawnbroking show: nested
+// under Admin by default (less top-level clutter) or promoted back to the
+// main sidebar/header. Only affects users who actually SEE the Admin
+// group (global_master/tenant_management) — anyone without that
+// permission has nowhere to find a nested item, and pawnbroking staff in
+// particular need it for daily work, so they always get both at the top
+// level regardless of this setting.
+const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial = false, menuPlacement = {}) => {
+  const isAdminUser = permissions.global_master || permissions.tenant_management;
+  const helpTop = !isAdminUser || !!menuPlacement.helpTop;
+  const pawnbrokingTop = !isAdminUser || !!menuPlacement.pawnbrokingTop;
+
   const items = [
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-    { key: '/help', icon: <QuestionCircleOutlined style={{ color: '#B8860B' }} />, label: '❓ Help / How to Use' },
+    { key: '/downloads', icon: <DesktopOutlined />, label: '📥 Downloads' },
+    ...(helpTop ? [{ key: '/help', icon: <QuestionCircleOutlined />, label: '❓ Help / How to Use' }] : []),
   ];
 
   // ── Groups that fold into the new Transaction menu (built here, pushed below) ──
@@ -78,30 +92,36 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
     ];
     // Special Stock is an operational classification (in-house karigar
     // production, special collections, reserved pieces), NOT a tax/
-    // accounting concept — visible in both Official and Unofficial mode,
-    // unlike Hidden Stock below which is deliberately mode-gated.
+    // accounting concept — visible in both Sales Floor and Full Inventory
+    // mode, unlike Hidden Stock below which is deliberately mode-gated.
     if (permissions.tenant_management) {
       inventoryChildren.push({ key: '/inventory/special-stock', label: '⭐ Special Stock' });
     }
     inventoryGroup = { key: 'inventory-group', icon: <AppstoreOutlined />, label: 'Inventory', children: inventoryChildren };
   }
 
+  // Product Catalog — now lives inside Utilities for everyone (one
+  // consistent home for every role), replacing the old
+  // top-level-for-staff / nested-in-Admin-for-admins split.
+  let catalogGroup = null;
   if (isEnabled('inventory')) {
-    items.push({
-      key: 'catalog-group', icon: <AppstoreOutlined style={{ color: '#B8860B' }} />, label: '🖼️ Product Catalog',
+    catalogGroup = {
+      key: 'catalog-group', icon: <AppstoreOutlined />, label: '🖼️ Product Catalog',
       children: [
         { key: '/catalog', label: '🔍 Barcode Search' },
         { key: '/catalog?tab=exhibition', label: '🏪 Exhibition' },
         { key: '/catalog?tab=designs', label: '💍 By Design' },
         { key: '/catalog?tab=sold', label: '📊 Sold Report' },
+        { key: '/catalog?tab=imageStatus', label: '🖼️ Image Status Checker' },
+        { key: '/catalog/image-settings', label: '⚙️ Image Settings' },
       ],
-    });
+    };
   }
 
   let purchaseGroup = null;
   if (isEnabled('purchase') || isEnabled('old_gold')) {
     purchaseGroup = {
-      key: 'purchase-group', icon: <ShoppingCartOutlined style={{ color: '#B8860B' }} />, label: '🛍️ Purchase',
+      key: 'purchase-group', icon: <ShoppingCartOutlined style={{ color: '#3FC6E8' }} />, label: '🛍️ Purchase',
       children: [
         { key: '/purchase/hub', label: '🥇 Purchase Hub' },
         // Relabeled per the Transaction Menu Audit's Duplicate C2: this
@@ -115,6 +135,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
         // just Purchase on could never reach it. Same page, reachable
         // from here too now.
         { key: '/karigar', label: '🏭 Suppliers / Vendors' },
+        { key: '/purchase/return', label: '↩️ Purchase Return' },
       ],
     };
   }
@@ -135,7 +156,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   let approvalGroup = null;
   if (permissions.approval_management && isEnabled('approval_module')) {
     approvalGroup = {
-      key: 'approval-group', icon: <SwapOutlined style={{ color: '#B8860B' }} />, label: '🔄 Approval Out',
+      key: 'approval-group', icon: <SwapOutlined style={{ color: '#3FC6E8' }} />, label: '🔄 Approval Out',
       children: [
         { key: '/approval', label: 'Pending Approvals' },
         { key: '/approval/issue', label: 'Issue on Approval' },
@@ -159,7 +180,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
     };
   }
 
-  if (isEnabled('pawnbroking')) {
+  if (isEnabled('pawnbroking') && pawnbrokingTop) {
     items.push({ key: '/pawnbroking', icon: <BankOutlined />, label: 'Pawnbroking' });
   }
 
@@ -168,17 +189,14 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
     insuranceItem = { key: '/insurance-amc', icon: <SafetyOutlined />, label: 'Insurance & AMC' };
   }
 
-  if (isEnabled('hr_payroll')) {
-    items.push({ key: '/hr-payroll', icon: <TeamOutlined />, label: 'HR & Payroll' });
-  }
+  // HR & Payroll and CRM move into the new Business Suite group below —
+  // same module gates as before, just no longer flat top-level items.
+  const hrPayrollItem = isEnabled('hr_payroll') ? { key: '/hr-payroll', label: 'HR & Payroll' } : null;
+  const crmItem = isEnabled('crm') ? { key: '/crm', label: 'CRM' } : null;
 
-  if (isEnabled('crm')) {
-    items.push({ key: '/crm', icon: <ContactsOutlined />, label: 'CRM' });
-  }
-
-  if (isEnabled('bank_cheque')) {
-    items.push({ key: '/bank-cheque', icon: <BankOutlined />, label: 'Bank & Cheques' });
-  }
+  // Bank & Cheques moves into Transactions → ACCOUNTS (next to Accounting)
+  // below — same module gate as before.
+  const bankChequeItem = isEnabled('bank_cheque') ? { key: '/bank-cheque', label: 'Bank & Cheques' } : null;
 
   // Real double-entry books (Chart of Accounts, Ledger, Trial Balance, Day
   // Book, manual Vouchers) — gated on the Accounts & Finance permission
@@ -205,12 +223,23 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
     };
   }
 
+  // ── These used to each be their own top-level nav item — with Product
+  // Catalog, Pawnbroking, HR & Payroll, CRM, Bank & Cheques, etc. also
+  // competing for the same bar, that pushed the header well past what
+  // fits before AntD's own overflow "…" kicks in, and the result read as
+  // a disorganized grab-bag (client feedback: "if they choose utility
+  // that things dropdown should come", i.e. one Utility header, not nine
+  // scattered ones). Collected into utilityItems below and assembled into
+  // one real top-level "Utility" menu further down, same keys/routes/
+  // gates as before — nothing moved, renamed, or hidden, just regrouped.
+  const utilityItems = [];
+  // Product Catalog's new, single home — see where catalogGroup is built above.
+  if (catalogGroup) utilityItems.push(catalogGroup);
   if (isEnabled('rate_booking_agent_commission')) {
-    items.push({ key: '/rate-agent', icon: <LineChartOutlined />, label: 'Rate Booking & Agents' });
+    utilityItems.push({ key: '/rate-agent', icon: <LineChartOutlined />, label: 'Rate Booking & Agents' });
   }
-
   if (isEnabled('hsn_einvoice_loyalty')) {
-    items.push({ key: '/compliance', icon: <FileProtectOutlined />, label: 'Compliance' });
+    utilityItems.push({ key: '/compliance', icon: <FileProtectOutlined />, label: 'Compliance' });
   }
 
   let manufacturingItem = null;
@@ -218,24 +247,34 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
     manufacturingItem = { key: '/manufacturing', icon: <BuildOutlined />, label: 'Manufacturing / BOM' };
   }
 
-  if (isEnabled('guarantor_certification') || isEnabled('reorder_rfid_card_charges')) {
-    items.push({ key: '/inventory-ops', icon: <GoldOutlined />, label: 'Cert., Reorder & RFID' });
-  }
-
+  // Cert., Reorder & RFID moves into Gadgets & Peripherals below (RFID
+  // hardware tooling) — same module gate as before.
+  const certReorderRfidItem = (isEnabled('guarantor_certification') || isEnabled('reorder_rfid_card_charges'))
+    ? { key: '/inventory-ops', label: 'Cert., Reorder & RFID' } : null;
   if (isEnabled('tally_bridge')) {
-    items.push({ key: '/tally', icon: <SyncOutlined />, label: 'Tally Bridge' });
+    utilityItems.push({ key: '/tally', icon: <SyncOutlined />, label: 'Tally Bridge' });
   }
-
-  if (isEnabled('user_permission_overrides')) {
-    items.push({ key: '/permissions', icon: <SafetyCertificateOutlined />, label: 'Permission Overrides' });
-  }
+  // Permission Overrides moves into Admin (permissions/security settings)
+  // below — also closes what looks like an accidental gap: this page
+  // manages OTHER users' permission overrides but had no permission gate
+  // of its own before, just the module flag. Only the sidebar entry
+  // moves; the route itself is unchanged.
+  const permissionOverridesItem = isEnabled('user_permission_overrides')
+    ? { key: '/permissions', label: '🔑 Permission Overrides' } : null;
 
   let customersItem = null;
   if (isEnabled('customers') || isEnabled('dealers')) {
     customersItem = { key: '/customers', icon: <TeamOutlined />, label: isEnabled('dealers') && !isEnabled('customers') ? 'Dealers' : 'Customers' };
   }
 
-  items.push({ key: '/masters', icon: <SettingOutlined style={{ color: '#B8860B' }} />, label: '⚙️ Master Setup' });
+  // Master Setup moved into the new "Master" sidebar group below for admin
+  // users (with Company Settings and the legacy master screens) — but it
+  // had no permission gate before and any logged-in staff could already
+  // reach it here, so it stays in Utility for anyone without an Admin
+  // dropdown to find it in otherwise (same reasoning as Product Catalog).
+  if (!isAdminUser) {
+    utilityItems.push({ key: '/masters', icon: <SettingOutlined style={{ color: '#3FC6E8' }} />, label: '⚙️ Master Setup' });
+  }
 
   // ── Master Bin Management ────────────────────────────────────────────────────
   // Each bin is its own module key now — a tenant that never does, say,
@@ -251,7 +290,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   if (binChildren.length) {
     binGroup = {
       key: 'bin-group',
-      icon: <AppstoreOutlined style={{ color: '#B8860B' }} />,
+      icon: <AppstoreOutlined style={{ color: '#3FC6E8' }} />,
       label: '🗄️ Master Bin',
       children: [{ key: '/bin', label: '📊 Bin Dashboard' }, ...binChildren],
     };
@@ -260,7 +299,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   let savingsGroup = null;
   if (isEnabled('savings_scheme') || isEnabled('digi_gold') || isEnabled('lucky_draw')) {
     savingsGroup = {
-      key: 'savings-group', icon: <GoldOutlined style={{ color: '#FFD700' }} />, label: '🪙 Savings Club',
+      key: 'savings-group', icon: <GoldOutlined />, label: '🪙 Savings Club',
       children: [
         { key: '/savings', label: '📊 Dashboard' },
         { key: '/savings/schemes', label: '📋 Scheme Master' },
@@ -281,8 +320,8 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
       { key: '/floors', label: 'Floors & Counters' },
       { key: '/transfer', label: 'Stock Transfer' },
     ];
-    // Hidden Stock only ever appears in the sidebar while in Unofficial mode —
-    // it disappears entirely in Official mode, even for admins.
+    // Hidden Stock only ever appears in the sidebar while in Full Inventory
+    // mode — it disappears entirely on the Sales Floor, even for admins.
     if (permissions.tenant_management && isUnofficial) {
       floorChildren.push({ key: '/floors/hidden-stock', label: '🔒 Hidden Stock' });
     }
@@ -323,6 +362,9 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
     };
   }
 
+  // Reports and Savings Club are both pushed in the final ordering block
+  // at the bottom of this function now (both already computed above).
+
   // ── Assemble the Transaction menu — every operational group above,
   // organized under the section labels from the Transaction Menu spec.
   // A `type: 'group'` entry is just a non-clickable section label in antd's
@@ -330,26 +372,11 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   // opened, no extra click needed; it does not change what any item does,
   // only how it's visually grouped.
   const transactionChildren = [];
-  if (reportsGroup) transactionChildren.push(reportsGroup);
-  // "Window" — workspace controls (recent screens, fullscreen, second
-  // screen, keyboard shortcuts). Real content behind this now (see
-  // WindowPage.jsx) reusing the same recent-windows tracking the floating
-  // tab already had — not an empty placeholder.
-  transactionChildren.push({ key: '/window', icon: <DesktopOutlined />, label: '🪟 Window' });
-  // "Utility" — deliberately scoped to genuinely NEW capability (Sync
-  // Status) this pass, not a relocation of the existing Printer
-  // Settings/Label Designer/Excel Import pages already living under Admin
-  // — those stay put, matching the earlier sign-off to leave Admin
-  // untouched. A fuller Utility consolidation is a separate follow-up.
-  if (permissions.tenant_management) {
-    transactionChildren.push({
-      key: 'txn-utility-group', icon: <SyncOutlined />, label: '🛠 Utility',
-      children: [
-        { key: '/admin/sync-status', label: 'Sync Status' },
-        { key: '/admin/backup', label: 'Backup' },
-      ],
-    });
-  }
+  // Window promoted to its own top-level item (see windowItem, assembled
+  // at the bottom of this function) — workspace controls (recent screens,
+  // fullscreen, second screen, keyboard shortcuts) deserve their own slot,
+  // not a buried Transaction child.
+  // Sync Status / Backup moved into Admin below (system administration).
 
   // Customer Order — BillingHub's "Order Booking" modal already creates
   // directly into tbl_bin_orders (binApi.createOrder), the SAME table
@@ -396,7 +423,10 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   const workshopChildren = [jobcardPredictionItem, manufacturingItem].filter(Boolean);
   if (workshopChildren.length) transactionChildren.push({ key: 'txn-workshop-group', type: 'group', label: 'WORKSHOP', children: workshopChildren });
 
-  if (accountingGroup) transactionChildren.push({ key: 'txn-accounts-group', type: 'group', label: 'ACCOUNTS', children: [accountingGroup] });
+  // Bank & Cheques folded in here too — it's not one of the 11 named
+  // modules, and financial/banking fits naturally next to Accounting.
+  const accountsChildren = [accountingGroup, bankChequeItem].filter(Boolean);
+  if (accountsChildren.length) transactionChildren.push({ key: 'txn-accounts-group', type: 'group', label: 'ACCOUNTS', children: accountsChildren });
 
   // Utility — pure navigation convenience links (Transaction Menu spec:
   // "organizational change first, no business logic change"). Every one
@@ -422,22 +452,59 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   }
   if (utilityChildren.length) transactionChildren.push({ key: 'txn-utility-group', type: 'group', label: 'UTILITY', children: utilityChildren });
 
-  if (savingsGroup) transactionChildren.push(savingsGroup);
-
   const otherChildren = [insuranceItem, customersItem].filter(Boolean);
   if (otherChildren.length) transactionChildren.push({ key: 'txn-other-group', type: 'group', label: 'OTHER', children: otherChildren });
 
+  let transactionGroup = null;
   if (transactionChildren.length) {
-    items.splice(2, 0, { key: 'transaction-group', icon: <ShoppingCartOutlined style={{ color: '#B8860B' }} />, label: 'Transaction', children: transactionChildren });
+    transactionGroup = { key: 'transaction-group', icon: <ShoppingCartOutlined />, label: 'Transactions', children: transactionChildren };
   }
 
+  // Invoice Studio itself moved to the Company Settings dropdown below
+  // (it's an invoice-customization setting, not a day-to-day utility) —
+  // the old legacy quick-template editor stays reachable here.
   if (permissions.edit_invoice_template && isEnabled('invoice_studio')) {
-    items.push({ key: '/invoice/studio', icon: <FileTextOutlined />, label: '💎 Invoice Studio' });
-    items.push({ key: '/invoice/template', icon: <FileTextOutlined />, label: 'Quick Template (legacy)' });
+    utilityItems.push({ key: '/invoice/template', icon: <FileTextOutlined />, label: 'Quick Template (legacy)' });
   }
 
+  // One real top-level "Utilities" header for every standalone feature
+  // collected above — same keys/routes/permission gates as before.
+  const utilityGroup = { key: 'utility-group', icon: <ToolOutlined />, label: '🛠️ Utilities', children: utilityItems };
+
+  // Window — its own top-level link (promoted out of Transactions above).
+  const windowItem = { key: '/window', icon: <DesktopOutlined />, label: '🪟 Window' };
+
+  // Gadgets & Peripherals — every screen that configures or talks to a
+  // physical device (printers, label printer, RFID). Each child keeps its
+  // own original permission/module gate so nobody loses access they
+  // already had before this reorg.
+  const gadgetsChildren = [];
+  if (certReorderRfidItem) gadgetsChildren.push(certReorderRfidItem);
+  if (permissions.tenant_management) {
+    gadgetsChildren.push({ key: '/admin/printer-settings', label: '🖨️ Printer Settings' });
+    gadgetsChildren.push({ key: '/admin/label-designer', label: '🏷️ Label Designer' });
+  }
+  let gadgetsGroup = null;
+  if (gadgetsChildren.length) {
+    gadgetsGroup = { key: 'gadgets-group', icon: <PrinterOutlined />, label: '🖨️ Gadgets & Peripherals', children: gadgetsChildren };
+  }
+
+  // Business Suite — a separate home for additional business-management
+  // apps. Starts with CRM + HR & Payroll; adding a future one (e.g. a
+  // dedicated Payroll app) is just another line here, no sidebar
+  // restructuring needed elsewhere.
+  const businessSuiteChildren = [crmItem, hrPayrollItem].filter(Boolean);
+  let businessSuiteGroup = null;
+  if (businessSuiteChildren.length) {
+    businessSuiteGroup = { key: 'business-suite-group', icon: <SolutionOutlined />, label: '💼 Business Suite', children: businessSuiteChildren };
+  }
+
+  let adminGroup = null;
   if (permissions.global_master || permissions.tenant_management) {
     const adminChildren = [];
+    if (!helpTop) adminChildren.push({ key: '/help', icon: <QuestionCircleOutlined />, label: '❓ Help / How to Use' });
+    if (!pawnbrokingTop && isEnabled('pawnbroking')) adminChildren.push({ key: '/pawnbroking', icon: <BankOutlined />, label: 'Pawnbroking' });
+    if (!helpTop || (!pawnbrokingTop && isEnabled('pawnbroking'))) adminChildren.push({ key: 'admin-placement-div', type: 'divider' });
     if (permissions.global_master || permissions.tenant_management) {
       if (isEnabled('advanced_analytics_dashboard')) adminChildren.push({ key: '/admin/dashboard', label: '📊 Analytics Dashboard' });
       if (isEnabled('audit_logs')) adminChildren.push({ key: '/admin/audit', label: '🔐 Audit & Security' });
@@ -447,38 +514,90 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
       adminChildren.push({ key: '/admin/sa-dashboard', label: '🏢 Master Dashboard' });
       adminChildren.push({ key: '/admin/tenants',      label: 'Tenants' });
       adminChildren.push({ key: '/admin/device-licenses', label: '📱 Image App Devices' });
-      // Both are older/parallel master screens — ⚙️ Master Setup (top-level
-      // menu) is the canonical one now; these stay reachable (not deleted,
-      // nothing that already links here breaks) but clearly marked as the
-      // legacy alternates so a new user isn't left guessing which to use.
-      adminChildren.push({ key: '/admin/masters',      label: '📋 All Masters (Legacy)' });
-      adminChildren.push({ key: '/admin/master',       label: 'Quick Master (Legacy)' });
     }
     if (permissions.tenant_management) {
       adminChildren.push({ key: '/admin/users',   label: '👤 Users' });
       adminChildren.push({ key: '/admin/roles',   label: '🔑 Role Management' });
-      adminChildren.push({ key: '/admin/display', label: '🖥️ Display Settings' });
       adminChildren.push({ key: '/admin/policies', label: '📜 Policies' });
-      adminChildren.push({ key: '/admin/printer-settings', label: '🖨️ Printer Settings' });
       adminChildren.push({ key: '/admin/print-history', label: '🧾 Print History' });
       adminChildren.push({ key: '/admin/excel-import', label: '📊 Excel Bulk Import' });
       adminChildren.push({ key: '/admin/theme-settings', label: '🎨 Theme Settings' });
-      adminChildren.push({ key: '/admin/company-settings', label: '🏢 Company Settings' });
-      // Every tenant now designs their own barcode tag here — moved out of
-      // the global_master-only block below (Super Admin still reaches the
-      // same page, just also sees a tenant picker + the global default).
-      adminChildren.push({ key: '/admin/label-designer', label: '🏷️ Label Designer' });
+      if (isEnabled('sms_whatsapp_integration')) adminChildren.push({ key: '/marketing/sms-campaigns', label: '📣 SMS Campaigns' });
+      // System administration — moved in from Transactions' old nested
+      // "Utility" sub-group, since this is system-level config, not a
+      // day-to-day transaction.
+      adminChildren.push({ key: '/admin/sync-status', label: '🔁 Sync Status' });
+      adminChildren.push({ key: '/admin/backup', label: '💾 Backup' });
+      if (permissionOverridesItem) adminChildren.push(permissionOverridesItem);
     }
     if (permissions.global_master) {
       adminChildren.push({ key: '/admin/modules', label: '📦 Module Management' });
-      if (isEnabled('sms_whatsapp_integration')) adminChildren.push({ key: '/admin/sms-settings', label: '💬 SMS Settings' });
       // Data Migration Center — bulk-imports a customer's old ERP data
       // into a chosen tenant, so it's Super-Admin-only (global_master)
       // the same way every other cross-tenant screen in this group is.
       adminChildren.push({ key: '/admin/data-migration', label: '🔄 Data Migration' });
     }
-    items.push({ key: 'admin-group', icon: <SettingOutlined />, label: 'Admin', children: adminChildren });
+    adminGroup = { key: 'admin-group', icon: <SettingOutlined />, label: 'Admin', children: adminChildren };
   }
+
+  // Master — one sidebar home for every "creation"/setup screen: Company
+  // Settings (folded in as its own nested subgroup, no longer a separate
+  // top-level dropdown) plus Master Setup (item types, designs, purities,
+  // gemstones, HSN, branches, etc.) and the two legacy master screens.
+  // Printer Settings/Label Designer moved OUT of Company Settings and into
+  // Gadgets & Peripherals above (they're hardware integrations, not
+  // business configuration). Employee Master has no standalone screen —
+  // employee fields (code, department) are captured when creating a login
+  // under Admin → Users, so there's nothing separate to link here.
+  let masterGroup = null;
+  if (permissions.tenant_management) {
+    const companySettingsChildren = [
+      { key: '/admin/company-settings', label: '🏢 Company Details' },
+      { key: '/admin/display', label: '🖥️ Display Settings' },
+    ];
+    if (permissions.edit_invoice_template && isEnabled('invoice_studio')) {
+      companySettingsChildren.push({ key: '/invoice/studio', label: '💎 Invoice Settings' });
+    }
+    // SMS gateway credentials are a global/shared resource, not a per-tenant
+    // one — kept Super-Admin-only (global_master) here, same gate it always had.
+    if (permissions.global_master && isEnabled('sms_whatsapp_integration')) {
+      companySettingsChildren.push({ key: '/admin/sms-settings', label: '💬 SMS Settings' });
+    }
+
+    const masterChildren = [
+      { key: 'company-settings-group', icon: <ShopOutlined />, label: '🏢 Company Settings', children: companySettingsChildren },
+      { key: '/masters', label: '⚙️ Master Setup' },
+      // Customer Master itself lives at its own page (the same one linked
+      // from Transactions → OTHER) — surfaced here too for discoverability.
+      ...((isEnabled('customers') || isEnabled('dealers')) ? [{ key: '/customers', label: '👤 Customer Master' }] : []),
+    ];
+    if (permissions.global_master) {
+      masterChildren.push({ key: 'master-legacy-div', type: 'divider' });
+      // Both are older/parallel master screens — ⚙️ Master Setup above is
+      // the canonical one now; these stay reachable (not deleted, nothing
+      // that already links here breaks) but clearly marked as the legacy
+      // alternates so a new user isn't left guessing which to use.
+      masterChildren.push({ key: '/admin/masters', label: '📋 All Masters (Legacy)' });
+      masterChildren.push({ key: '/admin/master',  label: 'Quick Master (Legacy)' });
+    }
+    masterGroup = { key: 'master-group', icon: <DatabaseOutlined />, label: '🗂️ Master', children: masterChildren };
+  }
+
+  // ── Final sidebar order ───────────────────────────────────────────────────
+  // Dashboard/Downloads/Help/Pawnbroking already sit in `items` from above
+  // (their own existing toggle logic, untouched). Everything else is
+  // assembled here, in one place, in the exact order requested — adding a
+  // future module later is one more line here, not a hunt through the
+  // function.
+  if (savingsGroup) items.push(savingsGroup);
+  if (masterGroup) items.push(masterGroup);
+  if (transactionGroup) items.push(transactionGroup);
+  if (reportsGroup) items.push(reportsGroup);
+  items.push(utilityGroup);
+  items.push(windowItem);
+  if (gadgetsGroup) items.push(gadgetsGroup);
+  if (businessSuiteGroup) items.push(businessSuiteGroup);
+  if (adminGroup) items.push(adminGroup);
 
   return items;
 };
@@ -602,8 +721,8 @@ function GlobalSearch({ searchableItems, onNavigate, open, setOpen }) {
                   padding: '10px 12px',
                   borderRadius: 8,
                   cursor: 'pointer',
-                  background: isActive ? '#FDF6E3' : 'transparent',
-                  borderLeft: isActive ? '3px solid #B8860B' : '3px solid transparent',
+                  background: isActive ? '#E6FAFD' : 'transparent',
+                  borderLeft: isActive ? '3px solid #3FC6E8' : '3px solid transparent',
                   transition: 'background 0.12s, border-color 0.12s',
                 }}
               >
@@ -679,7 +798,7 @@ function SidebarContent({ collapsed, onNavigate, currentPath, menuItems }) {
           // were permanently expanded at once. 'admin-group' is the one
           // group NOT folded into Transaction, so it keeps its old behavior.
           defaultOpenKeys={collapsed ? [] : ['admin-group']}
-          style={{ background: '#1A1A1A', borderRight: 0, paddingTop: 8 }}
+          style={{ background: '#0D2630', borderRight: 0, paddingTop: 8 }}
           items={menuItems}
           onClick={({ key }) => { if (!key.includes('-group') && !key.includes('-div')) onNavigate(key); }}
           inlineCollapsed={collapsed}
@@ -716,6 +835,8 @@ export default function MainLayout() {
   const screens = useBreakpoint();
   const navLayout = useNavLayoutStore((s) => s.layout);
   const uiTheme = useUiThemeStore((s) => s.theme);
+  const bwEnabled = useBwThemeStore((s) => s.enabled);
+  const toggleBwTheme = useBwThemeStore((s) => s.toggle);
   const headerLogoUrl = uiTheme?.Logo_URL || '/logo.png';
 
   const isMobile = !screens.md;  // <768px
@@ -730,6 +851,26 @@ export default function MainLayout() {
     if (isTablet) setSiderCollapsed(true);
     if (!isMobile && !isTablet) setSiderCollapsed(false);
   }, [isMobile, isTablet]);
+
+  // Retail POS is a working counter screen, not a browsing one — billing
+  // staff need every pixel of width for the cart/payment panels, not the
+  // sidebar sitting there unused mid-sale. Auto-collapse on entry, restore
+  // whatever the sidebar was doing before on exit (not just "always
+  // expand" — respects a tablet user's own auto-collapsed state, or an
+  // admin who'd manually collapsed it for some other reason).
+  const priorSiderCollapsedRef = useRef(null);
+  const wasOnPOSRef = useRef(false);
+  useEffect(() => {
+    const onPOS = location.pathname === '/pos';
+    if (onPOS && !wasOnPOSRef.current) {
+      priorSiderCollapsedRef.current = siderCollapsed;
+      setSiderCollapsed(true);
+    } else if (!onPOS && wasOnPOSRef.current) {
+      setSiderCollapsed(priorSiderCollapsedRef.current ?? false);
+    }
+    wasOnPOSRef.current = onPOS;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
 
   // Close drawer on navigation
   useEffect(() => {
@@ -761,8 +902,11 @@ export default function MainLayout() {
   // header-layout Menu (mode="horizontal"), and global search below —
   // all three are the exact same items, just three different views of them.
   const menuItems = useMemo(
-    () => buildMenuItems(user?.permissions || {}, isEnabled, isUnofficial),
-    [user?.permissions, isEnabled, isUnofficial]
+    () => buildMenuItems(user?.permissions || {}, isEnabled, isUnofficial, {
+      helpTop: uiTheme?.Menu_Help_Top,
+      pawnbrokingTop: uiTheme?.Menu_Pawnbroking_Top,
+    }),
+    [user?.permissions, isEnabled, isUnofficial, uiTheme?.Menu_Help_Top, uiTheme?.Menu_Pawnbroking_Top]
   );
 
   // ── Global search — flattened list of every page this user can see ─────────
@@ -794,12 +938,23 @@ export default function MainLayout() {
         disabled: true,
       },
       { key: 'change-password', icon: <KeyOutlined />, label: 'Change Password' },
+      {
+        key: 'bw-theme',
+        icon: <span style={{ fontSize: 14 }}>{bwEnabled ? '⚫' : '🎨'}</span>,
+        label: (
+          <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+            <span>Black &amp; White Theme</span>
+            <Switch size="small" checked={bwEnabled} onClick={(_, e) => e.stopPropagation()} onChange={toggleBwTheme} />
+          </Space>
+        ),
+      },
       { type: 'divider' },
       { key: 'logout', icon: <LogoutOutlined />, label: 'Logout', danger: true },
     ],
     onClick: ({ key }) => {
       if (key === 'logout') handleLogout();
       if (key === 'change-password') setChangePasswordOpen(true);
+      if (key === 'bw-theme') toggleBwTheme();
     },
   };
 
@@ -827,7 +982,7 @@ export default function MainLayout() {
           width={siderWidth}
           collapsedWidth={collapsedWidth}
           style={{
-            background: '#1A1A1A',
+            background: '#0D2630',
             position: 'fixed',
             height: '100vh',
             left: 0, top: 0,
@@ -854,7 +1009,13 @@ export default function MainLayout() {
           open={mobileDrawerOpen}
           onClose={() => setMobileDrawerOpen(false)}
           width={260}
-          styles={{ body: { padding: 0, background: '#1A1A1A', overflowY: 'auto' }, header: { display: 'none' }, wrapper: { boxShadow: '4px 0 20px rgba(0,0,0,0.3)' } }}
+          styles={{
+            body: {
+              padding: 0, overflowY: 'auto',
+              background: '#3FC6E8',
+            },
+            header: { display: 'none' }, wrapper: { boxShadow: '4px 0 20px rgba(0,0,0,0.3)' },
+          }}
           maskStyle={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(2px)' }}
         >
           <SidebarContent
@@ -886,7 +1047,7 @@ export default function MainLayout() {
             </span>
             {!isMobile && (
               <span style={{ marginLeft: 'auto', fontWeight: 400, fontSize: 11, opacity: 0.6 }}>
-                {isDummy ? 'Ctrl+F12' : 'Ctrl+F5'} to switch back to Official
+                {isDummy ? 'Ctrl+F12' : 'Ctrl+F5'} to switch back to Sales Floor
               </span>
             )}
           </div>
@@ -947,7 +1108,7 @@ export default function MainLayout() {
             {/* Role + business type — hidden on mobile */}
             {!isMobile && (
               <>
-                <Tag color="gold" style={{ margin: 0 }}>{user?.roleName}</Tag>
+                <Tag color="purple" style={{ margin: 0 }}>{user?.roleName}</Tag>
                 <Tag color={
                   businessType === 'RETAILER' ? 'orange' :
                   businessType === 'WHOLESALER' ? 'blue' :
@@ -963,7 +1124,7 @@ export default function MainLayout() {
             <Dropdown menu={userMenu} trigger={['click']} placement="bottomRight">
               <Space style={{ cursor: 'pointer', gap: 6 }}>
                 <Avatar
-                  style={{ background: 'linear-gradient(135deg, #B8860B, #D4A017)', fontSize: 13, fontWeight: 700 }}
+                  style={{ background: 'linear-gradient(135deg, #3FC6E8, #6FD4EE)', fontSize: 13, fontWeight: 700 }}
                   size={34}
                 >
                   {(user?.fullName || user?.username || 'U').charAt(0).toUpperCase()}
@@ -983,14 +1144,14 @@ export default function MainLayout() {
              collapses overflow items into a "More" (…) submenu on its own —
              no extra work needed for the large item count here. ──────────── */}
         {isHeaderLayout && (
-          <div style={{ background: '#1A1A1A', position: 'sticky', top: 60, zIndex: 140, boxShadow: '0 1px 4px rgba(0,0,0,.1)' }}>
+          <div style={{ background: '#3FC6E8', position: 'sticky', top: 60, zIndex: 140, boxShadow: '0 1px 4px rgba(0,0,0,.1)' }}>
             <Menu
               theme="dark"
               mode="horizontal"
               selectedKeys={[currentFullPath]}
               items={menuItems}
               onClick={({ key }) => { if (!key.includes('-group') && !key.includes('-div')) handleNavigate(key); }}
-              style={{ background: '#1A1A1A', borderBottom: 0 }}
+              style={{ background: '#3FC6E8', borderBottom: 0 }}
             />
           </div>
         )}
@@ -1024,12 +1185,12 @@ export default function MainLayout() {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: isActive ? '#B8860B' : '#888',
+                    color: isActive ? '#3FC6E8' : '#888',
                   }}
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <span className="nav-icon" style={{ color: isActive ? '#B8860B' : '#888' }}>{item.icon}</span>
+                  <span className="nav-icon" style={{ color: isActive ? '#3FC6E8' : '#888' }}>{item.icon}</span>
                   <span className="nav-label">{item.label}</span>
                 </button>
               );
@@ -1073,7 +1234,7 @@ export default function MainLayout() {
 
       {/* ── Change Password (self-service, any logged-in user) ──────────────── */}
       <Modal
-        title={<Space><KeyOutlined style={{ color: '#B8860B' }} />Change Password</Space>}
+        title={<Space><KeyOutlined style={{ color: '#3FC6E8' }} />Change Password</Space>}
         open={changePasswordOpen}
         onCancel={() => { setChangePasswordOpen(false); changePasswordForm.resetFields(); }}
         footer={null} destroyOnClose width={400}
@@ -1099,7 +1260,7 @@ export default function MainLayout() {
             <Input.Password placeholder="Re-enter new password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={changePasswordMutation.isPending}
-            style={{ background: '#B8860B', border: 'none', fontWeight: 700 }}>
+            style={{ background: '#3FC6E8', border: 'none', fontWeight: 700 }}>
             Update Password
           </Button>
         </Form>

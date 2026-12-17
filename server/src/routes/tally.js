@@ -90,10 +90,10 @@ router.get('/export/ledgers', authenticate, requireModuleAccess('tally_bridge', 
 // both /export/vouchers (XML) and /export/vouchers-excel (CSV) below so the
 // two formats are always built from the identical, complete journal —
 // every real posted entry, full amounts, nothing filtered out or excluded
-// (unlike the Official-mode report queries elsewhere in this app that
-// deliberately exclude hidden-stock sales — see reports.js/dataModeFilter.js
-// — the accounting journal itself never applies that exclusion, so this
-// export is always the true, complete books).
+// (unlike the Sales Floor's day-to-day report queries elsewhere in this
+// app that deliberately exclude hidden-stock sales — see reports.js/
+// dataModeFilter.js — the accounting journal itself never applies that
+// exclusion, so this export is always the true, complete books).
 async function resolveJournalsForExport(tenantId, from, to) {
   let journalIds;
   if (from || to) {

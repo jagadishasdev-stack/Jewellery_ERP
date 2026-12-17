@@ -7,14 +7,14 @@
  */
 import React, { useState } from 'react';
 import { Table, Card, Button, Modal, Form, Input, InputNumber, Select, DatePicker, Space, Tag, Typography, message } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { jobcardPredictionApi, customersApi, masterApi, karigarApi } from '../../api/modules';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
 import { formatWeight, formatCurrency } from '../../utils/calculations';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const STATUS_COLOR = { Draft: 'default', Confirmed: 'blue', Converted: 'green', Cancelled: 'red' };
 const NEXT_STATUS = { Draft: 'Confirmed', Confirmed: 'Converted' };
@@ -77,26 +77,41 @@ export default function JobcardPredictionPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Jobcard Prediction</div>
-          <div className="page-header-sub">Manufacturing planning — estimates only, no stock is touched until a real transaction happens</div>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setCreateOpen(true)}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <FileTextOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Jobcard Prediction</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Manufacturing planning — estimates only, no stock is touched until a real transaction happens</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
+          onClick={() => setCreateOpen(true)}>
           New Jobcard
         </Button>
       </div>
 
-      <Card className="erp-card" style={{ marginBottom: 12 }} bodyStyle={{ padding: '12px 16px' }}>
-        <Select allowClear placeholder="All statuses" style={{ width: 180 }} value={statusFilter} onChange={setStatusFilter}
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
+        <Select allowClear size="large" placeholder="All statuses" style={{ width: 200 }} value={statusFilter} onChange={setStatusFilter}
           options={['Draft', 'Confirmed', 'Converted', 'Cancelled'].map((s) => ({ value: s, label: s }))} />
       </Card>
 
-      <Card className="erp-card" bodyStyle={{ padding: 0 }}>
-        <div className="table-responsive">
-          <Table className="erp-table" columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Jobcard_ID"
-            pagination={{ pageSize: 20 }} size="small" scroll={{ x: 1000 }} />
-        </div>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={rows || []} loading={isLoading} rowKey="Jobcard_ID"
+          pagination={{ pageSize: 20 }} size="middle" scroll={{ x: 1000 }} />
       </Card>
 
       <Modal title="New Jobcard Prediction" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} width={560} destroyOnClose>
@@ -145,7 +160,7 @@ export default function JobcardPredictionPage() {
           <Form.Item name="Notes" label="Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Create Jobcard Prediction
           </Button>
         </Form>

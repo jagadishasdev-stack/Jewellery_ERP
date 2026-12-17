@@ -33,14 +33,21 @@ router.get('/lookup-by-invoice/:invoiceNumber', authenticate, async (req, res) =
       .join('tbl_ornament_master as o', 'sd.Ornament_ID', 'o.Ornament_ID')
       .leftJoin('tbl_vendor_master as k', 'o.Karigar_ID', 'k.Vendor_ID')
       .leftJoin('tbl_item_type_master as t', 'o.Type_ID', 't.Type_ID')
+      .leftJoin('tbl_purity_master as p', 'o.Purity_ID', 'p.Purity_ID')
       .where('sd.Sale_ID', sale.Sale_ID)
       .select(
         'o.Ornament_ID', 'o.Article_Number', 't.Type_Name',
         'o.Karigar_ID', 'k.Vendor_Name as Karigar_Name',
-        'sd.Total_Line_Price', 'sd.Gross_Weight',
+        'sd.Total_Line_Price', 'sd.Gross_Weight', 'p.Purity_Code',
       );
 
-    return sendSuccess(res, { Sale_ID: sale.Sale_ID, Invoice_Number: sale.Invoice_Number, Sale_Date: sale.Sale_Date, Customer_Name: sale.Customer_Name, items });
+    // Customer_ID/Mobile feed the create-form auto-fill on the frontend —
+    // staff shouldn't have to re-type details that are already on the sale.
+    return sendSuccess(res, {
+      Sale_ID: sale.Sale_ID, Invoice_Number: sale.Invoice_Number, Sale_Date: sale.Sale_Date,
+      Customer_ID: sale.Customer_ID, Customer_Name: sale.Customer_Name, Customer_Mobile: sale.Customer_Mobile,
+      items,
+    });
   } catch (err) {
     return sendError(res, 500, 'Failed to look up invoice.');
   }
@@ -147,7 +154,7 @@ router.put('/:id', authenticate, async (req, res) => {
       .returning('*');
     if (!updated) return sendError(res, 404, 'Repair not found.');
     return sendSuccess(res, updated, 'Repair updated.');
-  } catch (err) { return sendError(res, 500, 'Failed to update repair.'); }
+  } catch (err) { console.error('[Repair] PUT /:id failed:', err.message); return sendError(res, 500, 'Failed to update repair.'); }
 });
 
 // ── POST /api/repair/:id/deliver  ─────────────────────────────────────────────

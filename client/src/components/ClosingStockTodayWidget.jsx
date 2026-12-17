@@ -30,7 +30,7 @@ export default function ClosingStockTodayWidget() {
     { label: "Today's Sales", value: totals.soldWeight, formatter: formatWeight, color: '#ff4d4f' },
     { label: "Today's Approval Issues", value: totals.approvalIssueWeight, formatter: formatWeight, color: '#fa8c16' },
     { label: "Today's Approval Receipts", value: totals.approvalReceiveWeight, formatter: formatWeight, color: '#722ed1' },
-    { label: "Today's Closing Stock", value: totals.closingWeight, formatter: formatWeight, color: '#B8860B' },
+    { label: "Today's Closing Stock", value: totals.closingWeight, formatter: formatWeight, color: '#3FC6E8' },
     { label: 'Total Tags', value: totals.tags, color: '#52c41a' },
   ];
 

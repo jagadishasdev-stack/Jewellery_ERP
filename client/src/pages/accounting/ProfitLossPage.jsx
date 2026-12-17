@@ -4,12 +4,13 @@
  * see CashBookPage.jsx's header comment.
  */
 import React, { useState } from 'react';
-import { Table, DatePicker, Typography, Space, Tag, Row, Col, Card, Statistic, Alert } from 'antd';
+import { Table, DatePicker, Typography, Space, Tag, Row, Col, Card, Alert } from 'antd';
 import { LineChartOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { accountingApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -35,28 +36,37 @@ export default function ProfitLossPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><LineChartOutlined style={{ color: '#B8860B' }} />Profit & Loss</Space></Title>
-        <RangePicker value={range} onChange={(v) => setRange(v)} format="DD-MMM-YYYY" placeholder={['Financial Year Start', 'Today']} />
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <LineChartOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Profit & Loss</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Income vs Expenses for a period</Text>
+          </div>
+        </Space>
+        <RangePicker size="large" value={range} onChange={(v) => setRange(v)} format="DD-MMM-YYYY" placeholder={['Financial Year Start', 'Today']} />
       </div>
 
       {data && (
         <Row gutter={[16, 16]} style={{ marginBottom: 14 }}>
-          <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8, borderTop: '3px solid #52c41a' }}>
-              <Statistic title="Total Income" value={data.totalIncome} formatter={(v) => formatCurrency(v)} valueStyle={{ color: '#52c41a', fontWeight: 700 }} />
-            </Card>
-          </Col>
-          <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8, borderTop: '3px solid #ff4d4f' }}>
-              <Statistic title="Total Expenses" value={data.totalExpense} formatter={(v) => formatCurrency(v)} valueStyle={{ color: '#ff4d4f', fontWeight: 700 }} />
-            </Card>
-          </Col>
-          <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8, borderTop: `3px solid ${data.netProfit >= 0 ? '#B8860B' : '#ff4d4f'}` }}>
-              <Statistic title={data.netProfit >= 0 ? 'Net Profit' : 'Net Loss'} value={Math.abs(data.netProfit)} formatter={(v) => formatCurrency(v)} valueStyle={{ color: data.netProfit >= 0 ? '#B8860B' : '#ff4d4f', fontWeight: 700 }} />
-            </Card>
-          </Col>
+          <KPICard title="Total Income" value={data.totalIncome} formatter={formatCurrency} icon={<LineChartOutlined />} color="#52c41a" span={{ xs: 24, md: 8 }} animDelay={0} />
+          <KPICard title="Total Expenses" value={data.totalExpense} formatter={formatCurrency} icon={<LineChartOutlined />} color="#ff4d4f" span={{ xs: 24, md: 8 }} animDelay={40} />
+          <KPICard
+            title={data.netProfit >= 0 ? 'Net Profit' : 'Net Loss'} value={Math.abs(data.netProfit)} formatter={formatCurrency}
+            icon={<LineChartOutlined />} color={data.netProfit >= 0 ? '#3FC6E8' : '#ff4d4f'} span={{ xs: 24, md: 8 }} animDelay={80}
+          />
         </Row>
       )}
 
@@ -64,13 +74,13 @@ export default function ProfitLossPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
-          <Card title={<Tag color="green">Income</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-            <Table size="small" columns={cols('Account')} dataSource={data?.income || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
+          <Card className="dash-panel-enter erp-card-elevated" title={<Tag color="green">Income</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
+            <Table bordered size="middle" columns={cols('Account')} dataSource={data?.income || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
           </Card>
         </Col>
         <Col xs={24} md={12}>
-          <Card title={<Tag color="red">Expenses</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 8 }}>
-            <Table size="small" columns={cols('Account')} dataSource={data?.expenses || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
+          <Card className="dash-panel-enter erp-card-elevated" title={<Tag color="red">Expenses</Tag>} bodyStyle={{ padding: 0 }} style={{ borderRadius: 12 }}>
+            <Table bordered size="middle" columns={cols('Account')} dataSource={data?.expenses || []} loading={isLoading} rowKey="Account_Name" pagination={false} />
           </Card>
         </Col>
       </Row>

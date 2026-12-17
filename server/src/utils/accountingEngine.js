@@ -68,7 +68,7 @@ async function getOrCreateAccount(trx, tenantId, name, group = 'Expenses', sub =
  * @param {string} [opts.narration]
  * @param {Array<{account: string, group?: string, sub?: string, type: 'Dr'|'Cr', amount: number, narration?: string}>} opts.lines
  * @param {string} [opts.entryDate]  YYYY-MM-DD, defaults to today
- * @param {number} [opts.dataMode]   1|2|3, defaults to 3 (Official)
+ * @param {number} [opts.dataMode]   1|2|3, defaults to 3 (Sales Floor)
  * @param {string} [opts.createdBy]
  * @param {import('knex').Knex.Transaction} [opts.trx]  reuse an existing transaction if the caller already has one open
  * @returns {Promise<{journalId: number, journalNumber: string}>}

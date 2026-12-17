@@ -40,6 +40,33 @@ api.interceptors.request.use((config) => {
   return config;
 }, (error) => Promise.reject(error));
 
+// Dashboard-style pages fire many API calls at once; if the token has
+// expired, every one of them 401s independently and (without this) each
+// would fire its own /api/auth/refresh — a burst that used to be able to
+// exhaust the auth rate limiter and lock out real logins from the same IP
+// for 15 minutes. One shared in-flight promise means concurrent 401s all
+// await the SAME refresh call instead of each starting their own.
+let refreshPromise = null;
+const refreshAccessToken = () => {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const stored = localStorage.getItem('jewellery-erp-auth');
+      const refreshToken = stored ? JSON.parse(stored)?.state?.refreshToken : null;
+      if (!refreshToken) return null;
+
+      const res = await axios.post('/api/auth/refresh', { refreshToken });
+      const newToken = res.data?.data?.token;
+      if (newToken) {
+        const current = JSON.parse(localStorage.getItem('jewellery-erp-auth') || '{}');
+        current.state = { ...current.state, token: newToken };
+        localStorage.setItem('jewellery-erp-auth', JSON.stringify(current));
+      }
+      return newToken;
+    })().finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+};
+
 // Response interceptor — handle 401 token expiry
 api.interceptors.response.use(
   (response) => response,
@@ -49,28 +76,20 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
-        // Try refresh token
-        const stored = localStorage.getItem('jewellery-erp-auth');
-        const refreshToken = stored ? JSON.parse(stored)?.state?.refreshToken : null;
-
-        if (refreshToken) {
-          const res = await axios.post('/api/auth/refresh', { refreshToken });
-          const newToken = res.data?.data?.token;
-          if (newToken) {
-            // Update token in localStorage via zustand persist
-            const current = JSON.parse(localStorage.getItem('jewellery-erp-auth') || '{}');
-            current.state = { ...current.state, token: newToken };
-            localStorage.setItem('jewellery-erp-auth', JSON.stringify(current));
-
-            originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
-            return api(originalRequest);
-          }
+        const newToken = await refreshAccessToken();
+        if (newToken) {
+          originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
+          return api(originalRequest);
         }
       } catch (_) {}
 
-      // Refresh failed — redirect to login
+      // Refresh failed — redirect to login (unless already there, which
+      // would otherwise reload-loop: a 401 on this page remounts every
+      // provider, including ones that fetch on mount and would 401 again).
       localStorage.removeItem('jewellery-erp-auth');
-      window.location.href = '/login';
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
 
     return Promise.reject(error);

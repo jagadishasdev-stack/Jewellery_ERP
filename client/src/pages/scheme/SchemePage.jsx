@@ -4,11 +4,12 @@ import {
   Input, InputNumber, Select, DatePicker, Row, Col, message,
   Progress, Statistic, Tabs, Descriptions,
 } from 'antd';
-import { PlusOutlined, GoldOutlined, DollarOutlined } from '@ant-design/icons';
+import { PlusOutlined, GoldOutlined, DollarOutlined, TeamOutlined, WalletOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { schemeApi, customersApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -54,7 +55,7 @@ export default function SchemePage() {
   const schemeColumns = [
     { title: 'Code', dataIndex: 'Scheme_Code', render: v => <Text code>{v}</Text> },
     { title: 'Name', dataIndex: 'Scheme_Name', render: v => <Text strong>{v}</Text> },
-    { title: 'Metal', dataIndex: 'Metal_Type', render: v => <Tag color="gold">{v}</Tag> },
+    { title: 'Metal', dataIndex: 'Metal_Type', render: v => <Tag color="purple">{v}</Tag> },
     { title: 'Duration', dataIndex: 'Duration_Months', render: (v, r) => `${v}+${r.Free_Months} months` },
     { title: 'Monthly', dataIndex: 'Monthly_Amount', render: v => formatCurrency(v) },
     { title: 'Maturity', render: (_, r) => formatCurrency(r.Monthly_Amount * (r.Duration_Months + r.Free_Months)) },
@@ -62,7 +63,7 @@ export default function SchemePage() {
       title: '',
       render: (_, r) => (
         <Button size="small" type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
           onClick={() => { enrollForm.setFieldsValue({ Scheme_ID: r.Scheme_ID }); setEnrollModal(true); }}>
           Enroll Customer
         </Button>
@@ -78,7 +79,7 @@ export default function SchemePage() {
       const pct = Math.round((r.Installments_Paid / r.Total_Installments) * 100);
       return (
         <div style={{ minWidth: 120 }}>
-          <Progress percent={pct} size="small" strokeColor="#B8860B" />
+          <Progress percent={pct} size="small" strokeColor="#3FC6E8" />
           <Text style={{ fontSize: 11 }}>{r.Installments_Paid}/{r.Total_Installments} paid</Text>
         </div>
       );
@@ -107,31 +108,56 @@ export default function SchemePage() {
     { title: '4. Schemes & Enrollments Tabs', description: 'Switch between the list of scheme types you\'ve created and the list of customers enrolled in them, with each one\'s payment progress.', target: () => tabsRef.current },
   ];
 
+  const activeEnrollments = (enrollments || []).filter((e) => e.Status === 'Active').length;
+  const totalCollected = (enrollments || []).reduce((s, e) => s + parseFloat(e.Total_Amount_Paid || 0), 0);
+
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><GoldOutlined style={{ color: '#B8860B' }} />Gold Saving Schemes</Space>
-        </Title>
-        <Button ref={createBtnRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <GoldOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Gold Saving Schemes</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Plans, enrollments, and monthly installment collection</Text>
+          </div>
+        </Space>
+        <Button ref={createBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={() => setSchemeModal(true)}>
           Create Scheme
         </Button>
       </div>
 
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Schemes" value={(schemes || []).length} icon={<GoldOutlined />} color="#3FC6E8" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Active Enrollments" value={activeEnrollments} icon={<TeamOutlined />} color="#722ed1" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={40} />
+        <KPICard title="Total Collected" value={totalCollected} formatter={formatCurrency} icon={<WalletOutlined />} color="#52c41a" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={80} />
+      </Row>
+
       <div ref={tabsRef}>
-      <Tabs defaultActiveKey="schemes">
+      <Tabs size="large" defaultActiveKey="schemes">
         <TabPane tab={`Schemes (${(schemes||[]).length})`} key="schemes">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
-            scroll={{ x: "max-content" }} columns={schemeColumns} dataSource={schemes || []} rowKey="Scheme_ID" size="small" pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={schemeColumns} dataSource={schemes || []} rowKey="Scheme_ID" size="middle" pagination={false} />
           </Card>
         </TabPane>
         <TabPane tab={`Enrollments (${(enrollments||[]).length})`} key="enrollments">
-          <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
-            scroll={{ x: "max-content" }} columns={enrollColumns} dataSource={enrollments || []} rowKey="Enrollment_ID" size="small" pagination={{ pageSize: 20 }} />
+            bordered scroll={{ x: "max-content" }} columns={enrollColumns} dataSource={enrollments || []} rowKey="Enrollment_ID" size="middle" pagination={{ pageSize: 20 }} />
           </Card>
         </TabPane>
       </Tabs>
@@ -149,7 +175,7 @@ export default function SchemePage() {
           </Row>
           <Form.Item name="Monthly_Amount" label="Monthly Amount (₹)" rules={[{ required: true }]}><InputNumber style={{ width: '100%' }} min={100} formatter={v => `₹ ${v}`} /></Form.Item>
           <Form.Item name="Terms" label="Terms & Conditions"><Input.TextArea rows={3} /></Form.Item>
-          <Button type="primary" htmlType="submit" block loading={createSchemeMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>Create Scheme</Button>
+          <Button type="primary" htmlType="submit" block loading={createSchemeMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Create Scheme</Button>
         </Form>
       </Modal>
 
@@ -169,7 +195,7 @@ export default function SchemePage() {
           <Form.Item name="Start_Date" label="Start Date" initialValue={dayjs()} rules={[{ required: true }]}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={enrollMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={enrollMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Enroll & Generate Installment Schedule
           </Button>
         </Form>

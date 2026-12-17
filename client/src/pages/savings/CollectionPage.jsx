@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Input, InputNumber, Select, DatePicker, Row, Col, message,
-  Alert, Statistic, Divider,
+  Alert, Divider,
 } from 'antd';
 import { DollarOutlined, PlusOutlined, PrinterOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { savingsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import { printFromInvoiceStudio } from '../../utils/thermalReceipt';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -115,12 +116,28 @@ export default function CollectionPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space><DollarOutlined style={{ color: '#B8860B' }} />Collection — {dayjs().format('DD-MMM-YYYY')}</Space>
-        </Title>
-        <Button ref={collectBtnRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#52c41a', borderColor: '#52c41a', fontWeight: 700 }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DollarOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Collection</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>{dayjs().format('dddd, DD MMMM YYYY')}</Text>
+          </div>
+        </Space>
+        <Button ref={collectBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 700, color: '#237804' }}
           onClick={() => setCollectModal(true)}>
           + Collect Installment
         </Button>
@@ -132,37 +149,30 @@ export default function CollectionPage() {
           description={lastReceipt.is_complete ? '🎉 Scheme has MATURED! Customer is eligible for redemption.' : undefined}
           type="success" showIcon closable
           action={<Button size="small" onClick={() => printReceipt(lastReceipt)}>Print</Button>}
-          style={{ marginBottom: 16 }}
+          style={{ marginBottom: 16, borderRadius: 8 }}
         />
       )}
 
       {/* Summary */}
       <div ref={summaryRef}>
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {[
-          { title: "Today's Total", value: todayTotal, color: '#B8860B' },
-          { title: 'Cash', value: cashTotal, color: '#52c41a' },
-          { title: 'UPI', value: upiTotal, color: '#1890ff' },
-          { title: 'Bills', value: (collections || []).length, suffix: 'receipts', color: '#722ed1' },
-        ].map((s, i) => (
-          <Col xs={6} key={i}>
-            <Card bodyStyle={{ padding: '12px 16px' }}
-              style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)', borderTop: `3px solid ${s.color}` }}>
-              <Statistic title={<Text style={{ fontSize: 11, color: '#888' }}>{s.title}</Text>}
-                value={s.value} formatter={s.formatter || (v => s.suffix ? v : formatCurrency(v))}
-                suffix={s.suffix}
-                valueStyle={{ color: s.color, fontSize: 18, fontWeight: 700 }} />
-            </Card>
-          </Col>
-        ))}
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Today's Total" value={todayTotal} formatter={formatCurrency} color="#3FC6E8" icon={<DollarOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Cash" value={cashTotal} formatter={formatCurrency} color="#52c41a" icon={<DollarOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={40} />
+        <KPICard title="UPI" value={upiTotal} formatter={formatCurrency} color="#1890ff" icon={<DollarOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={80} />
+        <KPICard title="Bills" value={(collections || []).length} suffix="receipts" color="#722ed1" icon={<DollarOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={120} />
       </Row>
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={collections || []} loading={isLoading}
-          rowKey="Txn_ID" size="small" pagination={{ pageSize: 50 }} />
+          rowKey="Txn_ID" size="middle" pagination={{ pageSize: 50 }} />
       </Card>
       </div>
 

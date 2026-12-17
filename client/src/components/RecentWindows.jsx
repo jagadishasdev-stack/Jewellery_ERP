@@ -37,8 +37,8 @@ export default function RecentWindows() {
           right: 0,
           top: '45%',
           zIndex: 900,
-          background: '#1A1A1A',
-          color: '#FFD700',
+          background: '#0D2630',
+          color: '#8CDDF1',
           padding: '10px 8px',
           borderRadius: '8px 0 0 8px',
           boxShadow: '-2px 2px 8px rgba(0,0,0,0.2)',
@@ -53,7 +53,7 @@ export default function RecentWindows() {
       </div>
 
       <Drawer
-        title={<span><HistoryOutlined style={{ color: '#B8860B', marginRight: 8 }} />Recent Windows</span>}
+        title={<span><HistoryOutlined style={{ color: '#3FC6E8', marginRight: 8 }} />Recent Windows</span>}
         placement="right"
         open={open}
         onClose={() => setOpen(false)}

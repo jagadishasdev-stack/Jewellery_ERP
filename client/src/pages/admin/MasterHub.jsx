@@ -89,59 +89,65 @@ function MasterSection({ title, hint, queryKey, fetchFn, createFn, updateFn, fie
     },
   ];
 
+  const wideField = (f) => f.type === 'textarea' || f.type === 'boolean';
+
   return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <Space>
-          {hint && <Tooltip title={hint}><InfoCircleOutlined style={{ color: '#B8860B' }} /></Tooltip>}
-          <Text type="secondary" style={{ fontSize: 12 }}>{hint}</Text>
-        </Space>
-        <Button type="primary" size="small" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+    <div style={{ marginBottom: 4 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 12, flexWrap: 'wrap' }}>
+        {hint && <Text style={{ fontSize: 13, color: 'var(--ink-500)', lineHeight: 1.5, flex: 1, minWidth: 180 }}>{hint}</Text>}
+        <Button type="primary" icon={<PlusOutlined />} size="large"
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', flexShrink: 0, fontWeight: 600 }}
           onClick={openNew}>
           Add {title}
         </Button>
       </div>
 
       <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={data || []} rowKey={rowKey} loading={isLoading}
-        columns={cols} pagination={{ pageSize: 10, size: 'small' }}
+        className="master-table"
+        bordered
+        scroll={{ x: "max-content" }} size="middle" dataSource={data || []} rowKey={rowKey} loading={isLoading}
+        columns={cols} pagination={{ pageSize: 10 }}
         locale={{ emptyText: `No ${title} created yet. Click "Add ${title}" to start.` }}
       />
 
       <Modal
-        title={editing ? `Edit ${title}` : `Add ${title}`}
+        title={<Text style={{ fontSize: 16, fontWeight: 700 }}>{editing ? `Edit ${title}` : `Add ${title}`}</Text>}
         open={open}
         onCancel={() => { setOpen(false); form.resetFields(); setEditing(null); }}
         footer={null}
+        width={520}
       >
-        <Form form={form} layout="vertical" onFinish={v => saveMutation.mutate(v)}>
-          {fields.map(f => (
-            <Form.Item key={f.name} name={f.name} label={f.label}
-              rules={f.required ? [{ required: true, message: `${f.label} is required` }] : []}
-              initialValue={f.default}
-              valuePropName={f.type === 'boolean' ? 'checked' : 'value'}
-            >
-              {f.type === 'boolean' ? <Switch />
-                : f.type === 'select' ? (
-                    <Select placeholder={`Select ${f.label}`}>
-                      {(f.options || []).map(o =>
-                        typeof o === 'string'
-                          ? <Option key={o} value={o}>{o}</Option>
-                          : <Option key={o.value} value={o.value}>{o.label}</Option>
-                      )}
-                    </Select>
-                  )
-                : f.type === 'number' ? <InputNumber style={{ width: '100%' }} min={0} step={f.step || 1} />
-                : f.type === 'textarea' ? <Input.TextArea rows={2} placeholder={f.placeholder} />
-                : f.type === 'color' ? <Input type="color" style={{ width: 60, height: 36, padding: 2 }} />
-                : <Input placeholder={f.placeholder || `Enter ${f.label}`} />
-              }
-            </Form.Item>
-          ))}
-          <Divider style={{ margin: '8px 0' }} />
-          <Button type="primary" htmlType="submit" block loading={saveMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+        <Form form={form} layout="vertical" onFinish={v => saveMutation.mutate(v)} className="master-form" requiredMark={false}>
+          <Row gutter={14}>
+            {fields.map(f => (
+              <Col key={f.name} xs={24} sm={wideField(f) ? 24 : 12}>
+                <Form.Item name={f.name} label={<Text style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-700)' }}>{f.label}</Text>}
+                  rules={f.required ? [{ required: true, message: `${f.label} is required` }] : []}
+                  initialValue={f.default}
+                  valuePropName={f.type === 'boolean' ? 'checked' : 'value'}
+                >
+                  {f.type === 'boolean' ? <Switch />
+                    : f.type === 'select' ? (
+                        <Select placeholder={`Select ${f.label}`} size="large">
+                          {(f.options || []).map(o =>
+                            typeof o === 'string'
+                              ? <Option key={o} value={o}>{o}</Option>
+                              : <Option key={o.value} value={o.value}>{o.label}</Option>
+                          )}
+                        </Select>
+                      )
+                    : f.type === 'number' ? <InputNumber style={{ width: '100%' }} size="large" min={0} step={f.step || 1} />
+                    : f.type === 'textarea' ? <Input.TextArea rows={2} placeholder={f.placeholder} />
+                    : f.type === 'color' ? <Input type="color" style={{ width: 60, height: 40, padding: 2 }} />
+                    : <Input size="large" placeholder={f.placeholder || `Enter ${f.label}`} />
+                  }
+                </Form.Item>
+              </Col>
+            ))}
+          </Row>
+          <Divider style={{ margin: '4px 0 16px' }} />
+          <Button type="primary" htmlType="submit" block size="large" loading={saveMutation.isPending}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8', height: 46, fontWeight: 700 }}>
             {editing ? 'Update' : 'Save'} {title}
           </Button>
         </Form>
@@ -169,35 +175,52 @@ export default function MasterHub() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <Title level={4} style={{ margin: 0 }}>⚙️ Master Management</Title>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Set up all business configurations here first — then they appear as dropdowns in Inventory, Billing, Reports
-          </Text>
-        </div>
-      </div>
-
-      <div ref={howItWorksRef}>
-      <Alert
-        message="How Masters Work"
-        description={
-          <div style={{ fontSize: 12 }}>
-            <strong>Setup order:</strong>{' '}
-            Item Types → Purities → Collections → Designs → Making Charges → Karigars → Counters → Payment Modes
-            <br />
-            <strong>Then use in:</strong>{' '}
-            Inventory → Add Stock (Item Type, Purity, Design, Making Charge) |
-            POS → Billing (Payment Mode) |
-            Karigar → Issue Gold (Karigar, Design)
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SettingOutlined />
           </div>
-        }
-        type="info" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
-      />
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Master Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              Set these up once — they show up as dropdowns everywhere: Inventory, Billing, Reports
+            </Text>
+          </div>
+        </Space>
       </div>
 
-      <div ref={tabsRef}>
-      <Tabs type="card" defaultActiveKey="product">
+      <div ref={howItWorksRef} className="master-setup-order dash-panel-enter erp-card-elevated" style={{
+        background: '#fff', borderRadius: 12,
+        padding: '16px 20px', marginBottom: 20,
+      }}>
+        <Text strong style={{ fontSize: 13, color: 'var(--ink-900)', display: 'block', marginBottom: 10 }}>
+          <InfoCircleOutlined style={{ color: 'var(--gold)', marginRight: 6 }} />Recommended setup order
+        </Text>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          {['Item Types', 'Purities', 'Collections', 'Designs', 'Making Charges', 'Karigars', 'Counters', 'Payment Modes'].map((step, i, arr) => (
+            <React.Fragment key={step}>
+              <Tag style={{ borderRadius: 999, padding: '3px 12px', fontSize: 12.5, background: 'var(--gold-pale)', border: '1px solid rgba(63,198,232,.25)', color: 'var(--ink-700)' }}>{step}</Tag>
+              {i < arr.length - 1 && <span style={{ color: 'var(--ink-300)' }}>→</span>}
+            </React.Fragment>
+          ))}
+        </div>
+        <Text style={{ fontSize: 12, color: 'var(--ink-500)', display: 'block', marginTop: 10 }}>
+          Then used in: <strong>Inventory → Add Stock</strong> (Item Type, Purity, Design, Making Charge) · <strong>POS → Billing</strong> (Payment Mode) · <strong>Karigar → Issue Gold</strong> (Karigar, Design)
+        </Text>
+      </div>
+
+      <div ref={tabsRef} className="master-hub-tabs">
+      <Tabs type="card" size="large" defaultActiveKey="product">
 
         {/* ════════════════════════════════════════════════════════
             TAB 1 — PRODUCT MASTERS
@@ -206,7 +229,7 @@ export default function MasterHub() {
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
               <div ref={itemTypeCardRef}>
-              <Card title="Item Type Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Item Type Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Item Type"
                   hint="Examples: Ring, Chain, Necklace, Bangle — used when adding stock"
@@ -230,7 +253,7 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Design Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Design Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Design"
                   hint="Design codes like R1001, N2001 — used to identify specific designs in stock"
@@ -254,7 +277,7 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Collection Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Collection Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Collection"
                   hint="Examples: Wedding Collection, Diwali 2026, Daily Wear — group your stock"
@@ -274,7 +297,7 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Sub-Category Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Sub-Category Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Sub Category"
                   hint="Examples: Ladies Ring, Gents Ring, Kids Earring — sub-groups of item types"
@@ -291,7 +314,7 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Brand Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Brand Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Brand"
                   hint="Your brand name or supplier brand — e.g. Own Brand, Tanishq, Nakshatra"
@@ -315,11 +338,10 @@ export default function MasterHub() {
         <TabPane tab={<span><GoldOutlined /> Metal & Purity</span>} key="metal">
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
-              <Card title="Metal Type Master" size="small" style={{ borderRadius: 8 }}>
-                <Alert message="Gold, Silver, Platinum, Diamond are pre-set — add a custom metal type here (e.g. a house-branded alloy) and it becomes selectable everywhere Metal Type is used: Add Stock, Purity, Purchase, Bin Management." type="info" showIcon style={{ marginBottom: 8, fontSize: 11 }} />
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Metal Type Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Metal Type"
-                  hint="A custom type is usable everywhere the moment you add it — no separate setup needed"
+                  hint="Gold, Silver, Platinum, Diamond are pre-set. A custom type (e.g. a house-branded alloy) is usable everywhere the moment you add it — no separate setup needed."
                   queryKey="metal-types"
                   fetchFn={masterApi.getMetalTypes}
                   createFn={masterApi.createMetalType}
@@ -339,11 +361,10 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Purity Master" size="small" style={{ borderRadius: 8 }}>
-                <Alert message="Purities define the karat/fineness. 22K = 91.67%, 24K = 99.9%. These auto-calculate gold value in billing." type="info" showIcon style={{ marginBottom: 8, fontSize: 11 }} />
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Purity Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Purity"
-                  hint="24K, 22K, 18K — each purity has a rate multiplier for billing"
+                  hint="24K = 99.9%, 22K = 91.67%, 18K = 75% — each purity's percentage auto-calculates gold value in billing"
                   queryKey="purities"
                   fetchFn={masterApi.getPurities}
                   createFn={masterApi.createPurity}
@@ -361,11 +382,10 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Making Charge Master" size="small" style={{ borderRadius: 8 }}>
-                <Alert message="Making charges auto-fill when you add stock. Select the charge type that applies to each item." type="info" showIcon style={{ marginBottom: 8, fontSize: 11 }} />
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Making Charge Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Making Charge"
-                  hint="Define how making is charged — Per Gram, Fixed, or Percentage"
+                  hint="Define how making is charged — Per Gram, Fixed, or Percentage. Auto-fills when you add stock."
                   queryKey="making-charges"
                   fetchFn={masterExtApi.getMakingCharges}
                   createFn={masterExtApi.createMakingCharge}
@@ -389,7 +409,7 @@ export default function MasterHub() {
         <TabPane tab="💎 Stone Masters" key="stone">
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
-              <Card title="Gemstone Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Gemstone Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Gemstone"
                   hint="Ruby, Emerald, CZ, Pearl — used when adding studded jewellery"
@@ -409,18 +429,18 @@ export default function MasterHub() {
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Diamond Quality (GIA Standard)" size="small" style={{ borderRadius: 8 }}>
+              <Card className="erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Diamond Quality (GIA Standard)</Text>} style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
                 <DiamondReadOnly queryKey="diamond-quality" fetchFn={masterExtApi.getDiamondQuality}
                   cols={['Quality_Code','Quality_Name']} rowKey="Quality_ID" />
               </Card>
-              <Card title="Diamond Color (GIA Standard)" size="small" style={{ borderRadius: 8, marginTop: 12 }}>
+              <Card className="erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Diamond Color (GIA Standard)</Text>} style={{ borderRadius: 12, marginTop: 12, border: '1px solid var(--ink-300, #d1d5db)' }}>
                 <DiamondReadOnly queryKey="diamond-color" fetchFn={masterExtApi.getDiamondColor}
                   cols={['Color_Code','Color_Name']} rowKey="Color_ID" />
               </Card>
             </Col>
 
             <Col xs={24} lg={12}>
-              <Card title="Diamond Shape" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Diamond Shape</Text>} style={{ borderRadius: 12 }}>
                 <DiamondReadOnly queryKey="diamond-shape" fetchFn={masterExtApi.getDiamondShape}
                   cols={['Shape_Code','Shape_Name']} rowKey="Shape_ID" />
               </Card>
@@ -434,9 +454,9 @@ export default function MasterHub() {
         <TabPane tab={<span><TeamOutlined /> People Masters</span>} key="people">
           <Alert
             message="Karigars and Suppliers are added here. They appear in Karigar Issue, Purchase Entry, and Stock screens."
-            type="info" showIcon style={{ marginBottom: 12 }}
+            type="info" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
           />
-          <Card title="Karigar / Goldsmith / Vendor Master" size="small" style={{ borderRadius: 8 }}>
+          <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Karigar / Goldsmith / Vendor Master</Text>} style={{ borderRadius: 12 }}>
             <VendorSection />
           </Card>
         </TabPane>
@@ -447,14 +467,14 @@ export default function MasterHub() {
         <TabPane tab={<span><ShopOutlined /> Shop Setup</span>} key="shop">
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
-              <Card title="Branch Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Branch Master</Text>} style={{ borderRadius: 12 }}>
                 <BranchSection />
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Floor & Counter Master" size="small" style={{ borderRadius: 8 }}>
-                <Alert message="Go to Floor Management → Floors & Counters to manage floors and counters for each branch." type="info" showIcon />
-                <Button style={{ marginTop: 8 }} onClick={() => window.location.href = '/floors'}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Floor & Counter Master</Text>} style={{ borderRadius: 12 }}>
+                <Alert message="Go to Floor Management → Floors & Counters to manage floors and counters for each branch." type="info" showIcon style={{ borderRadius: 8 }} />
+                <Button size="large" style={{ marginTop: 12 }} onClick={() => window.location.href = '/floors'}>
                   Open Floor Management →
                 </Button>
               </Card>
@@ -468,13 +488,15 @@ export default function MasterHub() {
         <TabPane tab={<span><DollarOutlined /> Billing Masters</span>} key="billing">
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={14}>
-              <Card title="Payment Modes" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Payment Modes</Text>} style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
                 <Alert
                   message="These are the payment modes available at POS checkout. By default: Cash, UPI, Card, NEFT, RTGS, IMPS, Cheque, Bank Transfer."
-                  type="info" showIcon style={{ marginBottom: 12, fontSize: 12 }}
+                  type="info" showIcon style={{ margin: 16, marginBottom: 0 }}
                 />
                 <Table
-            scroll={{ x: "max-content" }} size="small" pagination={false}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" pagination={false}
+            style={{ marginTop: 16 }}
                   dataSource={[
                     { mode: 'Cash', type: 'Immediate', ledger: 'Cash Book', active: true },
                     { mode: 'UPI (PhonePe / GPay / Paytm)', type: 'Immediate', ledger: 'Bank Book', active: true },
@@ -498,7 +520,7 @@ export default function MasterHub() {
               </Card>
             </Col>
             <Col xs={24} lg={10}>
-              <Card title="Tax Type / HSN Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Tax Type / HSN Master</Text>} style={{ borderRadius: 12 }}>
                 {/* Was a hardcoded, non-editable sample table before —
                     tbl_hsn_master and its GET/POST routes (compliance.js)
                     already existed and worked, just never reachable from
@@ -524,7 +546,7 @@ export default function MasterHub() {
         <TabPane tab={<span><SettingOutlined /> Operations Masters</span>} key="operations">
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
-              <Card title="Repair Category" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Repair Category</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Repair Category" hint="Categorizes repair job cards (Polishing, Sizing, Stone Setting, ...) with an optional default charge."
                   queryKey="repair-category-master" fetchFn={simpleMastersApi.getRepairCategories}
@@ -540,7 +562,7 @@ export default function MasterHub() {
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Size / Length Master" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Size / Length Master</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Size" hint="Standardized sizes for Ring, Chain, Bangle, Bracelet — used for size-wise stock and order entry."
                   queryKey="size-master" fetchFn={simpleMastersApi.getSizes}
@@ -557,7 +579,7 @@ export default function MasterHub() {
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Item Weight Range" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Item Weight Range</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Weight Range" hint="Buckets stock by weight band (e.g. 0–5g, 5–10g) for reports and quick filtering."
                   queryKey="item-weight-range-master" fetchFn={simpleMastersApi.getItemWeightRanges}
@@ -573,7 +595,7 @@ export default function MasterHub() {
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Cost Centre" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Cost Centre</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Cost Centre" hint="Tags expenses/production costs to a branch/department for cost-centre-wise reporting."
                   queryKey="cost-centre-master" fetchFn={simpleMastersApi.getCostCentres}
@@ -589,7 +611,7 @@ export default function MasterHub() {
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Purchase Rate Type" size="small" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Purchase Rate Type</Text>} style={{ borderRadius: 12 }}>
                 <MasterSection
                   title="Purchase Rate Type" hint="Labels the rate basis used on a purchase entry (Market Rate, Fixed Rate, Negotiated, ...)."
                   queryKey="purchase-rate-type-master" fetchFn={simpleMastersApi.getPurchaseRateTypes}
@@ -604,8 +626,8 @@ export default function MasterHub() {
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Design-wise Reorder Level" size="small" style={{ borderRadius: 8 }}>
-                <Alert message="Sets a per-design reorder threshold for this shop — separate from each item's own Min Stock Level. Designs with no override shown here use a default of 5." type="info" showIcon style={{ marginBottom: 8, fontSize: 12 }} />
+              <Card className="dash-panel-enter erp-card-elevated" title={<Text strong style={{ fontSize: 15 }}>Design-wise Reorder Level</Text>} style={{ borderRadius: 12 }}>
+                <Alert message="Sets a per-design reorder threshold for this shop — separate from each item's own Min Stock Level. Designs with no override shown here use a default of 5." type="info" showIcon style={{ marginBottom: 12, borderRadius: 8 }} />
                 <DesignReorderLevelSection />
               </Card>
             </Col>
@@ -640,7 +662,8 @@ function DesignReorderLevelSection() {
   return (
     <>
       <Table
-        scroll={{ x: 'max-content' }} size="small" dataSource={data || []} rowKey="Design_ID" loading={isLoading}
+        bordered
+        scroll={{ x: 'max-content' }} size="middle" dataSource={data || []} rowKey="Design_ID" loading={isLoading}
         pagination={{ pageSize: 8, size: 'small' }}
         columns={[
           { title: 'Design Code', dataIndex: 'Design_Code' },
@@ -671,7 +694,8 @@ function DiamondReadOnly({ queryKey, fetchFn, cols, rowKey }) {
   const { data, isLoading } = useQuery({ queryKey: [queryKey], queryFn: () => fetchFn().then(r => r.data.data) });
   return (
     <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={data || []} rowKey={rowKey} loading={isLoading}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={data || []} rowKey={rowKey} loading={isLoading}
       columns={cols.map(c => ({ title: c.replace(/_/g,' '), dataIndex: c }))}
       pagination={false}
     />
@@ -706,14 +730,15 @@ function VendorSection() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-        <Button type="primary" size="small" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }} onClick={() => setOpen(true)}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+        <Button type="primary" size="large" icon={<PlusOutlined />}
+          style={{ background: '#3FC6E8', borderColor: '#3FC6E8', fontWeight: 600 }} onClick={() => setOpen(true)}>
           Add Karigar / Supplier
         </Button>
       </div>
       <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={vendors || []} rowKey="Vendor_ID" loading={isLoading}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={vendors || []} rowKey="Vendor_ID" loading={isLoading}
         columns={columns} pagination={{ pageSize: 10 }} />
       <Modal title="Add Karigar / Supplier / Goldsmith" open={open}
         onCancel={() => { setOpen(false); form.resetFields(); }} footer={null}>
@@ -736,7 +761,7 @@ function VendorSection() {
           <Form.Item name="Bank_Account_No" label="Bank Account"><Input placeholder="For karigar payment transfer" /></Form.Item>
           <Form.Item name="IFSC_Code" label="IFSC Code"><Input /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save</Button>
         </Form>
       </Modal>
     </div>
@@ -751,15 +776,16 @@ function BranchSection() {
   });
   return (
     <div>
-      <Alert message="Branches are created by Super Admin. Contact Super Admin to add new branches." type="info" showIcon style={{ marginBottom: 8 }} />
+      <Alert message="Branches are created by Super Admin. Contact Super Admin to add new branches." type="info" showIcon style={{ marginBottom: 12, borderRadius: 8 }} />
       <Table
-            scroll={{ x: "max-content" }} size="small" dataSource={branches || []} rowKey="Branch_ID" loading={isLoading}
+            bordered
+            scroll={{ x: "max-content" }} size="middle" dataSource={branches || []} rowKey="Branch_ID" loading={isLoading}
         pagination={false}
         columns={[
           { title: 'Branch ID', dataIndex: 'Branch_ID', render: v => <Text code>{v}</Text> },
           { title: 'Branch Name', dataIndex: 'Branch_Name', render: v => <Text strong>{v}</Text> },
           { title: 'City', dataIndex: 'City' },
-          { title: 'Head Office', dataIndex: 'Is_Head_Office', render: v => v ? <Tag color="gold">HO</Tag> : '' },
+          { title: 'Head Office', dataIndex: 'Is_Head_Office', render: v => v ? <Tag color="purple">HO</Tag> : '' },
           { title: 'Status', dataIndex: 'Is_Active', render: v => <Tag color={v?'green':'red'}>{v?'Active':'Inactive'}</Tag> },
         ]}
       />

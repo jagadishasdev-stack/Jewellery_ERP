@@ -4,13 +4,14 @@
 import React, { useState, useRef } from 'react';
 import {
   Row, Col, Card, Typography, Button, Space, Tag, Tabs, Table,
-  Input, InputNumber, Statistic, Select, message, Progress, Modal, Form, Empty,
+  Input, InputNumber, Select, message, Modal, Form, Empty,
 } from 'antd';
 import { DownloadOutlined, SearchOutlined, TeamOutlined, DollarOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { customersApi, salesApi, reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -79,14 +80,14 @@ export default function CustomerReportsPage() {
     { title: 'Particulars', dataIndex: 'particulars' },
     { title: 'Debit', dataIndex: 'debit', render: v => parseFloat(v||0)>0 ? <Text style={{color:'#ff4d4f',fontWeight:600}}>{formatCurrency(v)}</Text> : '-' },
     { title: 'Credit', dataIndex: 'credit', render: v => parseFloat(v||0)>0 ? <Text style={{color:'#52c41a',fontWeight:600}}>{formatCurrency(v)}</Text> : '-' },
-    { title: 'Balance', dataIndex: 'balance', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v||0)}</Text> },
+    { title: 'Balance', dataIndex: 'balance', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v||0)}</Text> },
   ];
 
   const historyCols = [
     { title: 'Invoice No', dataIndex: 'Invoice_Number', render: v => <Text code style={{fontSize:11}}>{v}</Text> },
     { title: 'Date', dataIndex: 'Sale_Date', render: v => dayjs(v).format('DD-MMM-YYYY') },
     { title: 'Items', dataIndex: 'item_count', width: 70 },
-    { title: 'Amount', dataIndex: 'Net_Payable_Amount', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+    { title: 'Amount', dataIndex: 'Net_Payable_Amount', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
     { title: 'Mode', dataIndex: 'Payment_Mode', render: v => <Tag color="blue">{v}</Tag> },
     { title: 'Status', dataIndex: 'Payment_Status', render: v => <Tag color={v==='Paid'?'green':v==='Partial'?'orange':'red'}>{v}</Tag> },
   ];
@@ -151,7 +152,7 @@ export default function CustomerReportsPage() {
   ];
 
   const CustomerSelect = () => (
-    <Card size="small" style={{borderRadius:8,marginBottom:14}}>
+    <Card size="small" className="erp-card-elevated" style={{borderRadius:10,marginBottom:14,border:'1px solid var(--ink-300, #d1d5db)'}}>
       <Row gutter={12} align="middle">
         <Col xs={24} md={10}>
           <Input prefix={<SearchOutlined />} placeholder="Search customer by name or mobile"
@@ -169,7 +170,7 @@ export default function CustomerReportsPage() {
           return cust ? (
             <Col xs={24} md={4}>
               <Space direction="vertical" size={0}>
-                <Tag color="gold">Loyalty: {cust.Loyalty_Points||0} pts</Tag>
+                <Tag color="purple">Loyalty: {cust.Loyalty_Points||0} pts</Tag>
                 <Tag color="blue">Purchases: {cust.Total_Purchase_Count||0}</Tag>
               </Space>
             </Col>
@@ -186,35 +187,25 @@ export default function CustomerReportsPage() {
         <>
           <CustomerSelect />
           {!selectedCustomer ? (
-            <Card style={{borderRadius:8,textAlign:'center',padding:40}}>
+            <Card className="erp-card-elevated" style={{borderRadius:10,textAlign:'center',padding:40,border:'1px solid var(--ink-300, #d1d5db)'}}>
               <TeamOutlined style={{fontSize:48,color:'#d9d9d9'}} />
               <p style={{color:'#888',marginTop:12}}>Select a customer above to view their ledger</p>
             </Card>
           ) : (
             <>
               {ledgerData?.summary && (
-                <Row gutter={[10,10]} style={{marginBottom:14}}>
-                  {[
-                    {title:'Total Purchases',value:parseFloat(ledgerData.summary.total_purchases||0),color:'#B8860B',fmt:formatCurrency},
-                    {title:'Total Paid',value:parseFloat(ledgerData.summary.total_paid||0),color:'#52c41a',fmt:formatCurrency},
-                    {title:'Outstanding',value:parseFloat(ledgerData.summary.outstanding||0),color:'#ff4d4f',fmt:formatCurrency},
-                    {title:'Loyalty Points',value:parseInt(ledgerData.summary.loyalty_points||0),color:'#722ed1'},
-                  ].map((c,i)=>(
-                    <Col xs={12} md={6} key={i}>
-                      <Card bodyStyle={{padding:'10px 12px'}} style={{borderRadius:8,border:'none',boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${c.color}`}}>
-                        <Statistic title={<Text style={{fontSize:11,color:'#888'}}>{c.title}</Text>}
-                          value={c.value} formatter={c.fmt?v=>c.fmt(v):undefined}
-                          valueStyle={{color:c.color,fontSize:16,fontWeight:700}} />
-                      </Card>
-                    </Col>
-                  ))}
+                <Row gutter={[16,16]} style={{marginBottom:16}}>
+                  <KPICard title="Total Purchases" value={parseFloat(ledgerData.summary.total_purchases||0)} formatter={formatCurrency} color="#3FC6E8" span={{xs:12,sm:12,md:6}} animDelay={0} />
+                  <KPICard title="Total Paid" value={parseFloat(ledgerData.summary.total_paid||0)} formatter={formatCurrency} color="#52c41a" span={{xs:12,sm:12,md:6}} animDelay={40} />
+                  <KPICard title="Outstanding" value={parseFloat(ledgerData.summary.outstanding||0)} formatter={formatCurrency} color="#ff4d4f" span={{xs:12,sm:12,md:6}} animDelay={80} />
+                  <KPICard title="Loyalty Points" value={parseInt(ledgerData.summary.loyalty_points||0)} color="#722ed1" span={{xs:12,sm:12,md:6}} animDelay={120} />
                 </Row>
               )}
-              <Card title="Customer Ledger" bodyStyle={{padding:0}} style={{borderRadius:8}}
+              <Card title="Customer Ledger" bodyStyle={{padding:0}} className="dash-panel-enter erp-card-elevated" style={{borderRadius:10}}
                 extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(ledgerData?.transactions||[],'customer_ledger')}>CSV</Button>}>
                 <Table
-            scroll={{ x: "max-content" }} columns={ledgerCols} dataSource={ledgerData?.transactions||[]} rowKey={(r,i)=>i}
-                  size="small" loading={ledgerLoading} pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={ledgerCols} dataSource={ledgerData?.transactions||[]} rowKey={(r,i)=>i}
+                  size="middle" loading={ledgerLoading} pagination={{pageSize:20}} />
               </Card>
             </>
           )}
@@ -226,11 +217,11 @@ export default function CustomerReportsPage() {
       children: (
         <>
           <CustomerSelect />
-          <Card title="Purchase History" bodyStyle={{padding:0}} style={{borderRadius:8}}
+          <Card title="Purchase History" bodyStyle={{padding:0}} className="dash-panel-enter erp-card-elevated" style={{borderRadius:10}}
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(historyData||[],'purchase_history')}>CSV</Button>}>
             <Table
-            scroll={{ x: "max-content" }} columns={historyCols} dataSource={historyData||[]} rowKey="Sale_ID"
-              size="small" loading={histLoading} pagination={{pageSize:20}} />
+            bordered scroll={{ x: "max-content" }} columns={historyCols} dataSource={historyData||[]} rowKey="Sale_ID"
+              size="middle" loading={histLoading} pagination={{pageSize:20}} />
           </Card>
         </>
       ),
@@ -238,11 +229,11 @@ export default function CustomerReportsPage() {
     {
       key: 'outstanding', label: <span>⚠️ Outstanding</span>,
       children: (
-        <Card title="Customer Outstanding Balances" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card title="Customer Outstanding Balances" bodyStyle={{padding:0}} className="dash-panel-enter erp-card-elevated" style={{borderRadius:10}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(outstandingData||[],'customer_outstanding')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} columns={outstandingCols} dataSource={outstandingData||[]} rowKey="Customer_ID"
-            size="small" loading={outLoading} pagination={{pageSize:20}}
+            bordered scroll={{ x: "max-content" }} columns={outstandingCols} dataSource={outstandingData||[]} rowKey="Customer_ID"
+            size="middle" loading={outLoading} pagination={{pageSize:20}}
             expandable={{ expandedRowRender: (record) => <OutstandingInvoicesRow record={record} /> }} />
         </Card>
       ),
@@ -253,10 +244,10 @@ export default function CustomerReportsPage() {
       // so a 5-day-old balance and a 200-day-old one don't look the same.
       key: 'ageing', label: <span>📅 Days Customer Db/Cr (Ageing)</span>,
       children: (
-        <Card title="Customer Ageing (Days Outstanding)" bodyStyle={{padding:0}} style={{borderRadius:8}}
+        <Card title="Customer Ageing (Days Outstanding)" bodyStyle={{padding:0}} className="dash-panel-enter erp-card-elevated" style={{borderRadius:10}}
           extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(ageingData||[],'customer_ageing')}>CSV</Button>}>
           <Table
-            scroll={{ x: "max-content" }} rowKey="Customer_ID" size="small" loading={ageingLoading} pagination={{pageSize:20}}
+            bordered scroll={{ x: "max-content" }} rowKey="Customer_ID" size="middle" loading={ageingLoading} pagination={{pageSize:20}}
             dataSource={ageingData||[]}
             columns={[
               { title: 'Customer', dataIndex: 'Customer_Name', render: v => <Text strong>{v}</Text> },
@@ -265,7 +256,7 @@ export default function CustomerReportsPage() {
               { title: '31-60 Days', dataIndex: 'bucket_31_60', render: v => parseFloat(v) > 0 ? <Text style={{color:'#fa8c16'}}>{formatCurrency(v)}</Text> : '-' },
               { title: '61-90 Days', dataIndex: 'bucket_61_90', render: v => parseFloat(v) > 0 ? <Text style={{color:'#ff7a45'}}>{formatCurrency(v)}</Text> : '-' },
               { title: '90+ Days', dataIndex: 'bucket_90_plus', render: v => parseFloat(v) > 0 ? <Text strong style={{color:'#ff4d4f'}}>{formatCurrency(v)}</Text> : '-' },
-              { title: 'Total Outstanding', dataIndex: 'total_outstanding', render: v => <Text strong style={{color:'#B8860B'}}>{formatCurrency(v)}</Text> },
+              { title: 'Total Outstanding', dataIndex: 'total_outstanding', render: v => <Text strong style={{color:'#3FC6E8'}}>{formatCurrency(v)}</Text> },
               { title: 'Oldest (Days)', dataIndex: 'oldest_days' },
             ]}
           />
@@ -276,11 +267,29 @@ export default function CustomerReportsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{margin:0}}><TeamOutlined style={{color:'#722ed1',marginRight:8}} />Customer Reports</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TeamOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Customer Reports</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Ledger, purchase history, outstanding balances, and ageing — per customer</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" items={tabItems} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large" items={tabItems} />
       </div>
 
       <Modal

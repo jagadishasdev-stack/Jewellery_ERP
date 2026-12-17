@@ -33,6 +33,11 @@ const PAYMENT_LEDGER = {
   // for at all when earned (a plain integer column, no journal entry), so
   // redeeming them is booked as a straight expense at redemption time.
   'Loyalty Redemption':   { account: 'Loyalty Points Redemption Expense Account', group: 'Expenses', sub: 'Indirect Expense' },
+  // Gold Savings App (GSA) redemption applied as a payment line by
+  // routes/goldSavingsIntegration.js — the customer prepaid into their GSA
+  // scheme, so clearing it here is a liability drawdown, same modeling as
+  // 'Scheme'/'Scheme Adjustment' above (not an expense or a bank receipt).
+  'Gold Savings Redemption': { account: 'Gold Savings App Redemption Account', group: 'Liabilities', sub: 'Advance' },
 };
 
 const FALLBACK_BANK_LEDGER = { account: 'Bank Account (Unassigned — pre-dates per-bank ledgers)', group: 'Assets', sub: 'Bank' };

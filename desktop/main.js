@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -19,25 +19,53 @@ const serverEntry = isPackaged
 const clientDistDir = isPackaged
   ? path.join(process.resourcesPath, 'client-dist')
   : path.join(__dirname, '../client/dist');
+const localShopSetupPath = isPackaged
+  ? path.join(process.resourcesPath, 'server', 'src', 'utils', 'localShopSetup.js')
+  : path.join(__dirname, '../server/src/utils/localShopSetup.js');
+// Mobile app APKs only — NOT the desktop installers themselves (bundling
+// those into the desktop app would make it contain a copy of itself).
+const downloadsDir = isPackaged
+  ? path.join(process.resourcesPath, 'downloads')
+  : path.join(__dirname, '../server/downloads');
 
 // ─── Per-machine config lives outside the (read-only, once installed) app dir ─
 const userDataDir = app.getPath('userData');
 const envPath = path.join(userDataDir, '.env');
 const uploadsDir = path.join(userDataDir, 'uploads');
 
+// A fresh install has no .env yet — that's exactly the signal used below
+// to show the Shop Setup window first, instead of silently writing a
+// template pointed at a database that was never actually created (the old
+// behavior, which just assumed a manually pre-created "JewelleryERP" DB —
+// see resources/env.template's own comment). Setup writes the real .env
+// itself, via writeFinalEnv below, once a local database has genuinely
+// been created for this shop.
+function needsFirstRunSetup() {
+  return !fs.existsSync(envPath);
+}
+
+// Called by the 'provision-local-shop' IPC handler once setupLocalShop()
+// has actually created this shop's own database — fills in the template
+// with its real connection details instead of the placeholder values.
+function writeFinalEnv({ dbHost, dbPort, dbName, dbUser, dbPassword }) {
+  const templatePath = isPackaged
+    ? path.join(process.resourcesPath, 'env.template')
+    : path.join(__dirname, 'resources/env.template');
+  fs.mkdirSync(userDataDir, { recursive: true });
+  let contents = fs.readFileSync(templatePath, 'utf8');
+  contents = contents
+    .replace(/JWT_SECRET=.*/, `JWT_SECRET=${crypto.randomBytes(48).toString('hex')}`)
+    .replace(/JWT_REFRESH_SECRET=.*/, `JWT_REFRESH_SECRET=${crypto.randomBytes(48).toString('hex')}`)
+    .replace(/^DB_HOST=.*/m, `DB_HOST=${dbHost}`)
+    .replace(/^DB_PORT=.*/m, `DB_PORT=${dbPort}`)
+    .replace(/^DB_NAME=.*/m, `DB_NAME=${dbName}`)
+    .replace(/^DB_USER=.*/m, `DB_USER=${dbUser}`)
+    .replace(/^DB_PASSWORD=.*/m, `DB_PASSWORD=${dbPassword}`);
+  fs.writeFileSync(envPath, contents);
+  if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
 function ensureUserConfig() {
-  if (!fs.existsSync(envPath)) {
-    const templatePath = isPackaged
-      ? path.join(process.resourcesPath, 'env.template')
-      : path.join(__dirname, 'resources/env.template');
-    fs.mkdirSync(userDataDir, { recursive: true });
-    let contents = fs.readFileSync(templatePath, 'utf8');
-    // Give this install its own random JWT secrets instead of the shared placeholder.
-    contents = contents
-      .replace(/JWT_SECRET=.*/, `JWT_SECRET=${crypto.randomBytes(48).toString('hex')}`)
-      .replace(/JWT_REFRESH_SECRET=.*/, `JWT_REFRESH_SECRET=${crypto.randomBytes(48).toString('hex')}`);
-    fs.writeFileSync(envPath, contents);
-  }
   if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
@@ -73,6 +101,7 @@ function startServer() {
       PORT: port,
       UPLOADS_DIR: uploadsDir,
       CLIENT_DIST_DIR: clientDistDir,
+      DOWNLOADS_DIR: downloadsDir,
     },
     stdio: 'pipe',
   });
@@ -116,9 +145,69 @@ function createWindow(port) {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-Menu.setApplicationMenu(null);
+// ─── First-run Shop Setup window ─────────────────────────────────────────────
+let setupWindow = null;
 
-app.whenReady().then(async () => {
+function openSetupWindow() {
+  setupWindow = new BrowserWindow({
+    width: 640, height: 820, resizable: false,
+    title: 'Jewellery ERP — Shop Setup',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload-setup.js'),
+    },
+  });
+  setupWindow.setMenuBarVisibility(false);
+  const setupHtmlPath = isPackaged
+    ? path.join(process.resourcesPath, 'setup.html')
+    : path.join(__dirname, 'resources/setup.html');
+  setupWindow.loadFile(setupHtmlPath);
+  setupWindow.on('closed', () => { setupWindow = null; });
+}
+
+// The actual provisioning work — creates this shop's own local Postgres
+// database (see server/src/utils/localShopSetup.js), writes the real
+// .env pointed at it, then hands off to the normal server+window startup
+// exactly as an already-set-up install would do.
+ipcMain.handle('provision-local-shop', async (_event, formData) => {
+  try {
+    ensureUserConfig();
+    // eslint-disable-next-line global-require, import/no-dynamic-require
+    const { setupLocalShop } = require(localShopSetupPath);
+    const result = await setupLocalShop({
+      connection: {
+        host: formData.dbHost || 'localhost',
+        port: parseInt(formData.dbPort) || 5432,
+        user: formData.dbUser,
+        password: formData.dbPassword,
+      },
+      tenantId: formData.tenantId,
+      companyName: formData.companyName,
+      brandCode: formData.brandCode,
+      city: formData.city,
+      adminUsername: formData.adminUsername,
+      adminPassword: formData.adminPassword,
+    });
+
+    writeFinalEnv({
+      dbHost: result.connection.host, dbPort: result.connection.port,
+      dbName: result.connection.database, dbUser: result.connection.user,
+      dbPassword: result.connection.password,
+    });
+
+    if (setupWindow) { setupWindow.close(); setupWindow = null; }
+    await bootMainApp();
+
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// ─── Normal startup (server + main window) ──────────────────────────────────
+async function bootMainApp() {
   const { port } = startServer();
   try {
     await waitForServer(port);
@@ -136,6 +225,16 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(port);
   });
+}
+
+Menu.setApplicationMenu(null);
+
+app.whenReady().then(async () => {
+  if (needsFirstRunSetup()) {
+    openSetupWindow();
+  } else {
+    await bootMainApp();
+  }
 });
 
 app.on('window-all-closed', () => app.quit());

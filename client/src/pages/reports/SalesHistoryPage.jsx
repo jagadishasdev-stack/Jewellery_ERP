@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -118,11 +119,33 @@ export default function SalesHistoryPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Reports & Analytics</Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BarChartOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Reports & Analytics</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Sales, inventory, karigar, GST and counter performance reports</Text>
+          </div>
+        </Space>
+      </div>
+
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 20, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
         <div ref={dateRangeRef}>
         <Space>
           <RangePicker
+            size="large"
             value={dateRange}
             onChange={(d) => d && setDateRange(d)}
             format="DD-MMM-YYYY"
@@ -133,67 +156,60 @@ export default function SalesHistoryPage() {
               'Last Month': [dayjs().subtract(1, 'month').startOf('month'), dayjs().subtract(1, 'month').endOf('month')],
             }}
           />
-          <Button icon={<PrinterOutlined />} onClick={() => window.print()}>Print</Button>
+          <Button size="large" icon={<PrinterOutlined />} onClick={() => window.print()}>Print</Button>
         </Space>
         </div>
-      </div>
+      </Card>
 
       <div ref={tabsRef}>
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card">
+      <Tabs activeKey={activeTab} onChange={setActiveTab} type="card" size="large">
 
         {/* ─── Sales Report ─────────────────────────────────── */}
         <TabPane tab={<span><BarChartOutlined /> Sales</span>} key="sales">
           {/* Summary Cards */}
-          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             {[
-              { title: 'Total Bills', value: parseInt(s.total_bills || 0), color: '#B8860B' },
+              { title: 'Total Bills', value: parseInt(s.total_bills || 0), color: '#3FC6E8' },
               { title: 'Total Revenue', value: parseFloat(s.total_revenue || 0), formatter: formatCurrency, color: '#52c41a' },
               { title: 'Collected', value: parseFloat(s.total_collected || 0), formatter: formatCurrency, color: '#1890ff' },
               { title: 'Pending', value: parseFloat(s.total_pending || 0), formatter: formatCurrency, color: '#fa8c16' },
               { title: 'GST Collected', value: parseFloat(s.total_gst || 0), formatter: formatCurrency, color: '#722ed1' },
               { title: 'Discounts Given', value: parseFloat(s.total_discount || 0), formatter: formatCurrency, color: '#ff4d4f' },
             ].map((c, i) => (
-              <Col xs={12} md={8} lg={4} key={i}>
-                <Card bodyStyle={{ padding: '16px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-                  <Statistic
-                    title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                    value={c.value}
-                    formatter={c.formatter ? (v) => c.formatter(v) : undefined}
-                    valueStyle={{ color: c.color, fontSize: 18, fontWeight: 700 }}
-                  />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.formatter} color={c.color}
+                span={{ xs: 12, md: 8, lg: 4 }} animDelay={i * 40} />
             ))}
           </Row>
 
           <Row gutter={[16, 16]}>
             <Col xs={24} md={14}>
               <Card
+                className="dash-panel-enter erp-card-elevated"
                 title="Daily Sales Breakdown"
                 extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(salesReport?.dailyBreakdown, 'daily_sales')}>Export CSV</Button>}
-                style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}
+                style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
               >
                 <Table
-            scroll={{ x: "max-content" }} columns={dailyCols} dataSource={salesReport?.dailyBreakdown || []} rowKey="date"
-                  pagination={false} size="small" loading={salesLoading} />
+            bordered scroll={{ x: "max-content" }} columns={dailyCols} dataSource={salesReport?.dailyBreakdown || []} rowKey="date"
+                  pagination={false} size="middle" loading={salesLoading} />
               </Card>
             </Col>
             <Col xs={24} md={10}>
-              <Card title="By Payment Mode" style={{ borderRadius: 8, marginBottom: 16 }} bodyStyle={{ padding: 0 }}>
+              <Card className="erp-card-elevated" title="By Payment Mode" style={{ borderRadius: 12, marginBottom: 16, border: '1px solid var(--ink-300, #d1d5db)' }} bodyStyle={{ padding: 0 }}>
                 <Table
-            scroll={{ x: "max-content" }} columns={paymentModeCols} dataSource={salesReport?.byPaymentMode || []}
-                  rowKey="Payment_Mode" pagination={false} size="small" loading={salesLoading} />
+            bordered scroll={{ x: "max-content" }} columns={paymentModeCols} dataSource={salesReport?.byPaymentMode || []}
+                  rowKey="Payment_Mode" pagination={false} size="middle" loading={salesLoading} />
               </Card>
-              <Card title="By Sale Type" style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}>
+              <Card className="erp-card-elevated" title="By Sale Type" style={{ borderRadius: 12, border: '1px solid var(--ink-300, #d1d5db)' }} bodyStyle={{ padding: 0 }}>
                 <Table
-            scroll={{ x: "max-content" }}
+            bordered scroll={{ x: "max-content" }}
                   columns={[
                     { title: 'Type', dataIndex: 'Sale_Type', render: (v) => <Tag color={v === 'Retail' ? 'green' : 'blue'}>{v}</Tag> },
                     { title: 'Count', dataIndex: 'count' },
                     { title: 'Amount', dataIndex: 'amount', render: (v) => formatCurrency(v) },
                   ]}
                   dataSource={salesReport?.bySaleType || []}
-                  rowKey="Sale_Type" pagination={false} size="small" loading={salesLoading}
+                  rowKey="Sale_Type" pagination={false} size="middle" loading={salesLoading}
                 />
               </Card>
             </Col>
@@ -202,46 +218,40 @@ export default function SalesHistoryPage() {
 
         {/* ─── Inventory Report ─────────────────────────────── */}
         <TabPane tab={<span><GoldOutlined /> Inventory</span>} key="inventory">
-          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             {[
-              { title: 'Total Pieces', value: parseInt(inventoryReport?.overall?.total_pieces || 0), color: '#B8860B' },
+              { title: 'Total Pieces', value: parseInt(inventoryReport?.overall?.total_pieces || 0), color: '#3FC6E8' },
               { title: 'Total Weight', value: parseFloat(inventoryReport?.overall?.total_weight || 0).toFixed(3) + 'g', color: '#1890ff' },
               { title: 'Total MRP', value: parseFloat(inventoryReport?.overall?.total_mrp || 0), formatter: formatCurrency, color: '#52c41a' },
               { title: 'Cost Value', value: parseFloat(inventoryReport?.overall?.total_cost || 0), formatter: formatCurrency, color: '#722ed1' },
             ].map((c, i) => (
-              <Col xs={12} md={6} key={i}>
-                <Card bodyStyle={{ padding: '16px 14px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-                  <Statistic
-                    title={<Text style={{ fontSize: 11, color: '#888' }}>{c.title}</Text>}
-                    value={typeof c.value === 'string' ? c.value : c.value}
-                    formatter={c.formatter ? (v) => c.formatter(v) : undefined}
-                    valueStyle={{ color: c.color, fontSize: 18, fontWeight: 700 }}
-                  />
-                </Card>
-              </Col>
+              <KPICard key={i} title={c.title} value={c.value} formatter={c.formatter} color={c.color}
+                span={{ xs: 12, md: 6 }} animDelay={i * 40} />
             ))}
           </Row>
           <Card
+            className="dash-panel-enter erp-card-elevated"
             title="Stock by Item Type"
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(inventoryReport?.byType, 'inventory')}>Export CSV</Button>}
-            style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}
+            style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
           >
             <Table
-            scroll={{ x: "max-content" }} columns={inventoryCols} dataSource={inventoryReport?.byType || []}
-              rowKey="Type_Code" size="small" loading={inventoryLoading} pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={inventoryCols} dataSource={inventoryReport?.byType || []}
+              rowKey="Type_Code" size="middle" loading={inventoryLoading} pagination={false} />
           </Card>
         </TabPane>
 
         {/* ─── Karigar Report ───────────────────────────────── */}
         <TabPane tab={<span><TeamOutlined /> Karigar</span>} key="karigar">
           <Card
+            className="dash-panel-enter erp-card-elevated"
             title="Karigar Work Summary"
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={() => exportCSV(karigarReport, 'karigar_summary')}>Export CSV</Button>}
-            style={{ borderRadius: 8 }} bodyStyle={{ padding: 0 }}
+            style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}
           >
             <Table
-            scroll={{ x: "max-content" }} columns={karigarCols} dataSource={karigarReport || []}
-              rowKey={(r, i) => i} size="small" loading={karigarLoading} pagination={false} />
+            bordered scroll={{ x: "max-content" }} columns={karigarCols} dataSource={karigarReport || []}
+              rowKey={(r, i) => i} size="middle" loading={karigarLoading} pagination={false} />
           </Card>
         </TabPane>
 
@@ -249,7 +259,7 @@ export default function SalesHistoryPage() {
         <TabPane tab={<span><FileTextOutlined /> GST</span>} key="gst">
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
-              <Card title="GST Summary" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title="GST Summary" style={{ borderRadius: 12 }}>
                 {gstReport && (
                   <Space direction="vertical" style={{ width: '100%' }} size={10}>
                     {[
@@ -277,7 +287,7 @@ export default function SalesHistoryPage() {
               </Card>
             </Col>
             <Col xs={24} md={12}>
-              <Card title="B2B / B2C Split (GSTR-1)" style={{ borderRadius: 8, marginBottom: 16 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title="B2B / B2C Split (GSTR-1)" style={{ borderRadius: 12, marginBottom: 16 }}>
                 {gstReport && (
                   <Space direction="vertical" style={{ width: '100%' }} size={10}>
                     {[
@@ -297,7 +307,7 @@ export default function SalesHistoryPage() {
               </Card>
             </Col>
             <Col xs={24} md={12}>
-              <Card title="GST Filing Notes" style={{ borderRadius: 8 }}>
+              <Card className="dash-panel-enter erp-card-elevated" title="GST Filing Notes" style={{ borderRadius: 12 }}>
                 <ul style={{ paddingLeft: 16, lineHeight: 2, color: '#555', fontSize: 13 }}>
                   <li>Jewellery HSN Code: <strong>7113</strong></li>
                   <li>Applicable GST Rate: <strong>3%</strong> (CGST 1.5% + SGST 1.5%)</li>
@@ -316,21 +326,22 @@ export default function SalesHistoryPage() {
             {(counterReport?.counterStats || []).map((c, i) => (
               <Col xs={24} md={12} lg={8} key={i}>
                 <Card
-                  style={{ borderRadius: 10, border: '2px solid #B8860B20', boxShadow: '0 2px 8px rgba(0,0,0,0.07)' }}
+                  className="dash-panel-enter erp-card-elevated"
+                  style={{ borderRadius: 12, border: '2px solid #3FC6E820', boxShadow: '0 2px 8px rgba(0,0,0,0.07)' }}
                   bodyStyle={{ padding: 20 }}
                   title={
                     <Space>
-                      <ShopOutlined style={{ color: '#B8860B' }} />
-                      <Text strong style={{ color: '#B8860B' }}>{c.counter}</Text>
+                      <ShopOutlined style={{ color: '#3FC6E8' }} />
+                      <Text strong style={{ color: '#3FC6E8' }}>{c.counter}</Text>
                     </Space>
                   }
-                  extra={<Tag color="gold">{c.operator}</Tag>}
+                  extra={<Tag color="purple">{c.operator}</Tag>}
                 >
                   <Row gutter={[12, 12]}>
                     {[
                       { label: 'Bills', value: parseInt(c.total_bills || 0), color: '#1890ff' },
                       { label: 'Revenue', value: parseFloat(c.total_revenue || 0), formatter: formatCurrency, color: '#52c41a' },
-                      { label: 'Collected', value: parseFloat(c.total_collected || 0), formatter: formatCurrency, color: '#B8860B' },
+                      { label: 'Collected', value: parseFloat(c.total_collected || 0), formatter: formatCurrency, color: '#3FC6E8' },
                       { label: 'GST', value: parseFloat(c.total_gst || 0), formatter: formatCurrency, color: '#722ed1' },
                     ].map((s, j) => (
                       <Col xs={12} key={j}>
@@ -354,7 +365,7 @@ export default function SalesHistoryPage() {
             ))}
             {(!counterReport?.counterStats?.length) && (
               <Col xs={24}>
-                <Card style={{ borderRadius: 8, textAlign: 'center' }}>
+                <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, textAlign: 'center' }}>
                   <Text type="secondary">No counter sales data for this period. Open POS windows and assign counters to start tracking.</Text>
                 </Card>
               </Col>
@@ -363,7 +374,7 @@ export default function SalesHistoryPage() {
 
           {/* Grand total across all counters */}
           {(counterReport?.counterStats?.length || 0) > 0 && (
-            <Card title="All Counters Combined" style={{ borderRadius: 8 }}>
+            <Card className="dash-panel-enter erp-card-elevated" title="All Counters Combined" style={{ borderRadius: 12 }}>
               <Row gutter={[16, 0]}>
                 {[
                   { label: 'Total Bills', value: (counterReport?.counterStats || []).reduce((s, r) => s + parseInt(r.total_bills || 0), 0) },
@@ -375,7 +386,7 @@ export default function SalesHistoryPage() {
                       title={s.label}
                       value={s.value}
                       formatter={s.formatter ? (v) => s.formatter(v) : undefined}
-                      valueStyle={{ color: '#B8860B', fontWeight: 700 }}
+                      valueStyle={{ color: '#3FC6E8', fontWeight: 700 }}
                     />
                   </Col>
                 ))}

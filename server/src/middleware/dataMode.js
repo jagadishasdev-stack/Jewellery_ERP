@@ -5,14 +5,15 @@
  * Injects req.dataMode (1, 2, or 3) into every request.
  * All route handlers read req.dataMode and filter queries accordingly.
  *
- * Modes:
- *   1 = Dummy / Practice
- *   2 = Unofficial ERP  (Ctrl+F5 screen)
- *   3 = Official ERP    (default, normal screen)
+ * Modes (user-facing names — see contexts/DataModeContext.jsx; these
+ * internal numeric values/identifiers are unchanged):
+ *   1 = Practice Mode
+ *   2 = Full Inventory  (Ctrl+F5 screen)
+ *   3 = Sales Floor     (default, normal screen)
  */
 const setDataMode = (req, res, next) => {
   const raw = parseInt(req.headers['x-data-mode'], 10);
-  // Only allow 1, 2, 3 — default to 3 (official)
+  // Only allow 1, 2, 3 — default to 3 (Sales Floor)
   req.dataMode = [1, 2, 3].includes(raw) ? raw : 3;
   next();
 };

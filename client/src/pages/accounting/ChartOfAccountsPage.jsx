@@ -11,7 +11,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Table, Button, Modal, Form, Input, InputNumber, Select, Tag, Space,
-  Typography, message, Popconfirm, Collapse,
+  Typography, message, Popconfirm, Collapse, Card,
 } from 'antd';
 import { PlusOutlined, BookOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -66,7 +66,7 @@ export default function ChartOfAccountsPage() {
     },
     { title: 'Sub Group', dataIndex: 'Account_Sub_Group', render: (v) => v ? <Tag>{v}</Tag> : '-' },
     { title: 'Opening Balance', dataIndex: 'Opening_Balance', render: (v, r) => v > 0 ? `${formatCurrency(v)} ${r.Opening_Balance_Type}` : '-' },
-    { title: 'Type', dataIndex: 'Is_System', render: (v) => v ? <Tag color="gold">System</Tag> : <Tag color="default">Manual</Tag> },
+    { title: 'Type', dataIndex: 'Is_System', render: (v) => v ? <Tag color="purple">System</Tag> : <Tag color="default">Manual</Tag> },
     {
       title: 'Actions', width: 100,
       render: (_, r) => !r.Is_System && (
@@ -87,27 +87,47 @@ export default function ChartOfAccountsPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><BookOutlined style={{ color: '#1890ff' }} />Chart of Accounts</Space></Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BookOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Chart of Accounts</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every ledger your books use, grouped by Assets / Liabilities / Capital / Income / Expenses</Text>
+          </div>
+        </Space>
+        <Button size="large" icon={<PlusOutlined />} onClick={() => setOpen(true)} style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}>
           New Ledger Account
         </Button>
       </div>
 
       <div ref={tableRef}>
-        <Collapse
-          defaultActiveKey={GROUPS}
-          items={grouped.map(({ group, rows }) => ({
-            key: group,
-            label: <Space><Tag color={GROUP_COLOR[group]}>{group}</Tag><Text type="secondary">{rows.length} account{rows.length !== 1 ? 's' : ''}</Text></Space>,
-            children: (
-              <Table
-                size="small" columns={columns} dataSource={rows} loading={isLoading}
-                rowKey="Account_ID" pagination={false} scroll={{ x: 'max-content' }}
-              />
-            ),
-          }))}
-        />
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 8 }}>
+          <Collapse
+            defaultActiveKey={GROUPS}
+            items={grouped.map(({ group, rows }) => ({
+              key: group,
+              label: <Space><Tag color={GROUP_COLOR[group]}>{group}</Tag><Text type="secondary">{rows.length} account{rows.length !== 1 ? 's' : ''}</Text></Space>,
+              children: (
+                <Table
+                  bordered size="middle" columns={columns} dataSource={rows} loading={isLoading}
+                  rowKey="Account_ID" pagination={false} scroll={{ x: 'max-content' }}
+                />
+              ),
+            }))}
+          />
+        </Card>
       </div>
 
       <Modal title="New Ledger Account" open={open} onCancel={() => setOpen(false)} footer={null} destroyOnClose>
@@ -129,7 +149,7 @@ export default function ChartOfAccountsPage() {
               <Select options={[{ value: 'Dr', label: 'Dr' }, { value: 'Cr', label: 'Cr' }]} />
             </Form.Item>
           </Space.Compact>
-          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+          <Button type="primary" htmlType="submit" block loading={createMutation.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Create
           </Button>
         </Form>

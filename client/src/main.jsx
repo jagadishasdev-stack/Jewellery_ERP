@@ -10,9 +10,16 @@ import { DataModeProvider } from './contexts/DataModeContext';
 import { BranchProvider } from './contexts/BranchContext';
 import { ShortcutProvider } from './contexts/ShortcutContext';
 import { useUiThemeStore } from './store/uiThemeStore';
+import { useBwThemeStore } from './store/bwThemeStore';
 import './index.css';
 
 dayjs.extend(relativeTime);
+
+// The Black & White filter lives on the <html> node itself (see
+// bwThemeStore), so a hard reload needs it re-applied from the saved
+// preference before anything renders — a plain module-level call, not a
+// React effect, so there's no first-paint flash of the normal-color theme.
+useBwThemeStore.getState().init();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,16 +33,17 @@ const queryClient = new QueryClient({
 // so antd's own components (which read tokens at render time, not CSS vars)
 // pick up the admin's font/color choice too.
 const buildErpTheme = (theme) => {
-  const primary = theme?.Primary_Color || '#B8860B';
+  const primary = theme?.Primary_Color || '#3FC6E8';
   const fontFamily = theme?.Font_Family
     ? `'${theme.Font_Family}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`
     : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
   const fontWeightStrong = theme?.Font_Weight ? Math.min(800, theme.Font_Weight + 100) : 600;
+  const fontColor = theme?.Font_Color || '#1a1a2e';
   return {
   token: {
     colorPrimary:        primary,
     colorLink:           primary,
-    colorLinkHover:      '#D4A017',
+    colorLinkHover:      '#6FD4EE',
     fontFamily,
     fontSize:            14,
     fontSizeSM:          12,
@@ -50,7 +58,7 @@ const buildErpTheme = (theme) => {
     colorBgContainer:    '#ffffff',
     colorBorder:         '#E8E8E8',
     colorBorderSecondary:'#F0F0F0',
-    colorText:           '#1a1a2e',
+    colorText:           fontColor,
     colorTextSecondary:  '#666666',
     colorTextTertiary:   '#999999',
     controlHeight:       36,
@@ -65,19 +73,43 @@ const buildErpTheme = (theme) => {
   },
   components: {
     Layout: {
-      siderBg:  '#1A1A1A',
+      siderBg:  '#0D2630',
       headerBg: '#ffffff',
       bodyBg:   '#F4F5F7',
     },
     Menu: {
-      darkItemBg:            '#1A1A1A',
-      darkSubMenuItemBg:     '#222222',
-      darkItemSelectedBg:    primary,
-      darkItemSelectedColor: '#ffffff',
-      darkItemHoverBg:       '#2A2A2A',
-      darkItemHoverColor:    '#FFD700',
-      darkItemColor:         '#CCCCCC',
-      itemBorderRadius:       6,
+      // Transparent so the Sider's own solid --gold surface (index.css)
+      // shows through instead of a flat block — a submenu's own slightly-
+      // darker panel still reads as "nested" against it via
+      // darkSubMenuItemBg below. The sidebar surface is now the bright
+      // brand color itself, so every text/tint token here is tuned for a
+      // LIGHT background (dark ink, dark overlays) rather than the
+      // white-on-near-black scheme a dark panel would use.
+      darkItemBg:              'transparent',
+      darkSubMenuItemBg:       'rgba(0,0,0,0.10)',
+      // A solid white pill for the active row — reads clearly against the
+      // brand-colored surface without needing a second hue.
+      darkItemSelectedBg:      'rgba(255,255,255,0.9)',
+      darkItemSelectedColor:   '#0D2630',
+      darkItemHoverBg:         'rgba(255,255,255,0.22)',
+      darkItemHoverColor:      '#0D2630',
+      darkItemColor:           '#0D2630',
+      darkGroupTitleColor:     'rgba(13,38,48,0.65)',
+      // The horizontal header-layout menu bar (MainLayout.jsx) is now the
+      // same --gold cyan as the bar itself — AntD's own default for this
+      // (`horizontalItemSelectedBg: colorPrimary`) would make the selected
+      // item's highlight vanish into an identical-color bar, so it gets
+      // the same white-pill treatment as the sidebar's selected row.
+      horizontalItemSelectedBg:    'rgba(255,255,255,0.9)',
+      horizontalItemSelectedColor: '#0D2630',
+      horizontalItemHoverColor:    '#0D2630',
+      itemBorderRadius:        10,
+      subMenuItemBorderRadius: 8,
+      itemHeight:              42,
+      itemMarginBlock:         3,
+      itemMarginInline:        10,
+      iconSize:                15,
+      collapsedIconSize:       17,
     },
     Card: {
       borderRadiusLG: 10,
@@ -89,7 +121,11 @@ const buildErpTheme = (theme) => {
       headerBg:      '#FAFAFA',
       headerColor:   '#555555',
       fontSize:       13,
-      rowHoverBg:    '#FFF8E7',
+      rowHoverBg:    '#E6FAFD',
+      // Default border (colorBorderSecondary, #F0F0F0) was too faint once
+      // `bordered` tables started being used for a clearer data grid —
+      // darkened so row/column lines actually read as a grid.
+      borderColor:   '#d1d5db',
     },
     Modal:      { borderRadiusLG: 12 },
     Drawer:     { borderRadiusLG: 12 },

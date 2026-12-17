@@ -3,11 +3,14 @@ import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Input, InputNumber, Select, DatePicker, Row, Col, Steps, message, Badge,
 } from 'antd';
-import { PlusOutlined, ToolOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { PlusOutlined, ToolOutlined, CheckCircleOutlined, PrinterOutlined, ClockCircleOutlined, GoldOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { repairApi, karigarApi, customersApi, simpleMastersApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
+import { printRepairJobCardReceipt, printRepairDeliveryReceipt } from '../../utils/thermalReceipt';
+import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import { useActionShortcuts } from '../../hooks/useActionShortcuts';
 import { useF2Lookup } from '../../hooks/useF2Lookup';
 import dayjs from 'dayjs';
@@ -26,12 +29,26 @@ export default function RepairPage() {
   const [form] = Form.useForm();
   const [deliverForm] = Form.useForm();
   const qc = useQueryClient();
+  const { user } = useAuthStore();
+  const tenant = { Company_Name: user?.companyName, GST_No: user?.gstNo, Phone: user?.phone, Address: user?.address, City: user?.city, Logo_URL: user?.logoUrl };
 
   // ── original-sale/karigar lookup (which karigar made this item?) ────────────
   const [invoiceInput, setInvoiceInput] = useState('');
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [selectedOrnamentId, setSelectedOrnamentId] = useState(null);
+
+  // Fills the form's item fields from one looked-up sale line — called once
+  // immediately when a single-item sale resolves, and again whenever staff
+  // switches the item on a multi-item sale.
+  const applyItemToForm = (item) => {
+    if (!item) return;
+    form.setFieldsValue({
+      Item_Description: [item.Article_Number, item.Type_Name].filter(Boolean).join(' — '),
+      Item_Weight: item.Gross_Weight ? parseFloat(item.Gross_Weight) : undefined,
+      Purity: item.Purity_Code || undefined,
+    });
+  };
 
   const runInvoiceLookup = async () => {
     if (!invoiceInput.trim()) return;
@@ -40,13 +57,29 @@ export default function RepairPage() {
     setSelectedOrnamentId(null);
     try {
       const res = await repairApi.lookupByInvoice(invoiceInput.trim());
-      setLookupResult(res.data.data);
-      if (res.data.data.items.length === 1) setSelectedOrnamentId(res.data.data.items[0].Ornament_ID);
+      const data = res.data.data;
+      setLookupResult(data);
+      // Customer details and the sold item's weight/purity are already on
+      // the original sale — no reason to make staff re-type them.
+      form.setFieldsValue({
+        Customer_ID: data.Customer_ID || undefined,
+        Customer_Name: data.Customer_Name || undefined,
+        Customer_Mobile: data.Customer_Mobile || undefined,
+      });
+      if (data.items.length === 1) {
+        setSelectedOrnamentId(data.items[0].Ornament_ID);
+        applyItemToForm(data.items[0]);
+      }
     } catch (err) {
       message.error(err.response?.data?.message || 'Invoice not found.');
     } finally {
       setLookupLoading(false);
     }
+  };
+
+  const onPickOrnament = (ornamentId) => {
+    setSelectedOrnamentId(ornamentId);
+    applyItemToForm((lookupResult?.items || []).find(i => i.Ornament_ID === ornamentId));
   };
 
   // ── Walkthrough tour refs ───────────────────────────────────────────────────
@@ -79,9 +112,19 @@ export default function RepairPage() {
   const createMutation = useMutation({
     mutationFn: (data) => repairApi.create(data),
     onSuccess: (res) => {
-      message.success(`Job Card ${res.data.data.Job_Card_Number} created!`);
+      const repair = res.data.data;
+      message.success(`Job Card ${repair.Job_Card_Number} created!`);
       qc.invalidateQueries(['repairs']);
       setCreateModal(false);
+      // The customer takes this slip away as proof of what was dropped off,
+      // the estimate, and any advance — printed the moment the job card
+      // exists, same as a POS bill prints right after a sale is saved.
+      const karigarName = (karigars || []).find(k => k.Vendor_ID === repair.Assigned_Karigar_ID)?.Vendor_Name;
+      printRepairJobCardReceipt(repair, tenant, karigarName).then((printResult) => {
+        if (!printResult?.success) {
+          message.warning(`Job Card ${repair.Job_Card_Number} saved, but the receipt failed to print — check the printer.`);
+        }
+      });
       form.resetFields();
       setInvoiceInput(''); setLookupResult(null); setSelectedOrnamentId(null);
     },
@@ -100,7 +143,18 @@ export default function RepairPage() {
   // actually collects the real amount + payment mode before delivering.
   const deliverMutation = useMutation({
     mutationFn: ({ id, data }) => repairApi.deliver(id, data),
-    onSuccess: () => { message.success('Item delivered to customer!'); qc.invalidateQueries(['repairs']); setDetailModal(null); setDeliverModal(null); deliverForm.resetFields(); },
+    onSuccess: (res, { data: submitted }) => {
+      message.success('Item delivered to customer!');
+      qc.invalidateQueries(['repairs']);
+      // Final settlement receipt — handed over as the item itself is
+      // handed over, so the customer has paperwork for what they paid.
+      printRepairDeliveryReceipt(res.data.data, tenant, {
+        collected: parseFloat(submitted.Final_Cost || 0), paymentMode: submitted.Payment_Mode,
+      }).then((printResult) => {
+        if (!printResult?.success) message.warning('Delivered, but the receipt failed to print — check the printer.');
+      });
+      setDetailModal(null); setDeliverModal(null); deliverForm.resetFields();
+    },
     onError: (err) => message.error(err.response?.data?.message || 'Failed to deliver.'),
   });
 
@@ -117,6 +171,7 @@ export default function RepairPage() {
 
   const pendingCount = (repairs || []).filter(r => ['Received', 'In-Progress'].includes(r.Status)).length;
   const readyCount = (repairs || []).filter(r => r.Status === 'Ready').length;
+  const totalCharges = (repairs || []).reduce((s, r) => s + parseFloat(r.Total_Charge || 0), 0);
 
   const columns = [
     { title: 'Job Card', dataIndex: 'Job_Card_Number', render: v => <Text code style={{ fontSize: 11 }}>{v}</Text> },
@@ -127,7 +182,7 @@ export default function RepairPage() {
     {
       title: 'Original Maker', dataIndex: 'Original_Karigar_Name',
       render: (v, r) => v
-        ? <Tag color="gold">{v}</Tag>
+        ? <Tag color="purple">{v}</Tag>
         : (r.Original_Invoice_Number ? <Text type="secondary" style={{ fontSize: 11 }}>Not on record</Text> : '-'),
     },
     { title: 'Expected', dataIndex: 'Expected_Delivery', render: v => v ? dayjs(v).format('DD-MMM') : '-' },
@@ -142,6 +197,11 @@ export default function RepairPage() {
       render: (_, r) => (
         <Space>
           <Button size="small" onClick={() => setDetailModal(r)}>Manage</Button>
+          <Button size="small" icon={<PrinterOutlined />}
+            onClick={() => printRepairJobCardReceipt(r, tenant, r.Karigar_Name).then((res) => {
+              if (!res?.success) message.warning('Receipt failed to print — check the printer.');
+            })}
+            title="Reprint intake receipt" />
           {r.Status === 'Ready' && (
             <Button size="small" type="primary" icon={<CheckCircleOutlined />}
               style={{ background: '#52c41a', borderColor: '#52c41a' }}
@@ -156,33 +216,54 @@ export default function RepairPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>
-          <Space>
-            <ToolOutlined style={{ color: '#B8860B' }} />Repair Orders
-            {pendingCount > 0 && <Badge count={pendingCount} style={{ background: '#fa8c16' }} />}
-            {readyCount > 0 && <Badge count={readyCount} style={{ background: '#52c41a' }} />}
-          </Space>
-        </Title>
-        <Space>
-          <div ref={filterRef}>
-          <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 160 }} allowClear placeholder="Filter by status">
-            {['Received','In-Progress','Ready','Delivered','Cancelled'].map(s => <Option key={s} value={s}>{s}</Option>)}
-          </Select>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <ToolOutlined />
           </div>
-          <Button ref={newBtnRef} type="primary" icon={<PlusOutlined />}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}
-            onClick={() => setCreateModal(true)}>
-            New Repair
-          </Button>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Repair Orders</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Job cards from intake to delivery — status, karigar assignment, and charges</Text>
+          </div>
         </Space>
+        <Button ref={newBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
+          onClick={() => setCreateModal(true)}>
+          New Repair
+        </Button>
       </div>
 
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Pending / In-Progress" value={pendingCount} icon={<ClockCircleOutlined />} color="#fa8c16" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Ready for Pickup" value={readyCount} icon={<CheckCircleOutlined />} color="#52c41a" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={40} />
+        <KPICard title="Total Jobs" value={(repairs || []).length} icon={<ToolOutlined />} color="#3FC6E8" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={80} />
+        <KPICard title="Total Charges" value={totalCharges} formatter={formatCurrency} icon={<GoldOutlined />} color="#722ed1" span={{ xs: 12, sm: 8, md: 6, lg: 6, xl: 6 }} animDelay={120} />
+      </Row>
+
+      <Card className="dash-panel-enter erp-card-elevated" style={{ marginBottom: 16, borderRadius: 12 }} bodyStyle={{ padding: '14px 16px' }}>
+        <div ref={filterRef}>
+        <Select value={filterStatus} onChange={setFilterStatus} size="large" style={{ width: 200 }} allowClear placeholder="Filter by status">
+          {['Received','In-Progress','Ready','Delivered','Cancelled'].map(s => <Option key={s} value={s}>{s}</Option>)}
+        </Select>
+        </div>
+      </Card>
+
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }} columns={columns} dataSource={repairs || []} loading={isLoading}
-          rowKey="Repair_ID" size="small" pagination={{ pageSize: 20 }} />
+          rowKey="Repair_ID" size="middle" pagination={{ pageSize: 20 }} />
       </Card>
       </div>
 
@@ -216,7 +297,7 @@ export default function RepairPage() {
               </Text>
               {lookupResult.items.length > 1 ? (
                 <Select style={{ width: '100%', marginTop: 8 }} placeholder="Which item is this repair for?"
-                  value={selectedOrnamentId} onChange={setSelectedOrnamentId}>
+                  value={selectedOrnamentId} onChange={onPickOrnament}>
                   {lookupResult.items.map(i => (
                     <Option key={i.Ornament_ID} value={i.Ornament_ID}>
                       {i.Article_Number} — {i.Type_Name || 'Item'} — Made by {i.Karigar_Name || 'Unknown'}
@@ -227,12 +308,13 @@ export default function RepairPage() {
                 <div style={{ marginTop: 4 }}>
                   <Text strong>{lookupResult.items[0]?.Article_Number}</Text>
                   {' — Made by '}
-                  <Tag color="gold">{lookupResult.items[0]?.Karigar_Name || 'Unknown'}</Tag>
+                  <Tag color="purple">{lookupResult.items[0]?.Karigar_Name || 'Unknown'}</Tag>
                 </div>
               )}
             </Card>
           )}
 
+          <Form.Item name="Customer_ID" hidden><Input /></Form.Item>
           <Row gutter={16}>
             <Col xs={12}>
               <Form.Item name="Customer_Name" label="Customer Name"><Input /></Form.Item>
@@ -285,7 +367,7 @@ export default function RepairPage() {
           </Row>
           <Button type="primary" htmlType="submit" block size="large"
             loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>
             Create Job Card
           </Button>
         </Form>
@@ -314,26 +396,37 @@ export default function RepairPage() {
               <Input.TextArea rows={2} defaultValue={detailModal.Technician_Notes}
                 onChange={e => setDetailModal(prev => ({ ...prev, Technician_Notes: e.target.value }))} />
               <Row gutter={12}>
+                {/* Labour_Charge/Material_Charge/Advance_Paid arrive from the
+                    API as numeric-typed STRINGS (e.g. '0.00', since pg
+                    returns numeric columns as strings) — `(v||0)+(prev.X||0)`
+                    on an untouched field silently did STRING concatenation
+                    ('100'+'0.00' -> '1000.00'), which Postgres's numeric
+                    column then rejected with a 500 on save. parseFloat on
+                    every operand fixes it for real numeric addition. */}
                 <Col xs={8}><InputNumber placeholder="Labour ₹" style={{ width: '100%' }}
                   defaultValue={detailModal.Labour_Charge}
-                  onChange={v => setDetailModal(prev => ({ ...prev, Labour_Charge: v, Total_Charge: (v||0)+(prev.Material_Charge||0) }))} /></Col>
+                  onChange={v => setDetailModal(prev => ({ ...prev, Labour_Charge: v, Total_Charge: parseFloat(v||0) + parseFloat(prev.Material_Charge||0) }))} /></Col>
                 <Col xs={8}><InputNumber placeholder="Material ₹" style={{ width: '100%' }}
                   defaultValue={detailModal.Material_Charge}
-                  onChange={v => setDetailModal(prev => ({ ...prev, Material_Charge: v, Total_Charge: (prev.Labour_Charge||0)+(v||0) }))} /></Col>
+                  onChange={v => setDetailModal(prev => ({ ...prev, Material_Charge: v, Total_Charge: parseFloat(prev.Labour_Charge||0) + parseFloat(v||0) }))} /></Col>
                 <Col xs={8}><Select style={{ width: '100%' }} defaultValue={detailModal.Status}
                   onChange={v => setDetailModal(prev => ({ ...prev, Status: v }))}>
                   {['Received','In-Progress','Ready','Cancelled'].map(s => <Option key={s} value={s}>{s}</Option>)}
                 </Select></Col>
               </Row>
               <Button type="primary" block
-                style={{ background: '#B8860B', borderColor: '#B8860B' }}
+                style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}
                 loading={updateMutation.isPending}
-                onClick={() => updateMutation.mutate({ id: detailModal.Repair_ID, data: {
-                  Status: detailModal.Status, Technician_Notes: detailModal.Technician_Notes,
-                  Labour_Charge: detailModal.Labour_Charge, Material_Charge: detailModal.Material_Charge,
-                  Total_Charge: (detailModal.Labour_Charge||0) + (detailModal.Material_Charge||0),
-                  Balance_Due: Math.max(0, ((detailModal.Labour_Charge||0)+(detailModal.Material_Charge||0)) - (detailModal.Advance_Paid||0)),
-                }})}>
+                onClick={() => {
+                  const labour = parseFloat(detailModal.Labour_Charge || 0);
+                  const material = parseFloat(detailModal.Material_Charge || 0);
+                  const total = labour + material;
+                  updateMutation.mutate({ id: detailModal.Repair_ID, data: {
+                    Status: detailModal.Status, Technician_Notes: detailModal.Technician_Notes,
+                    Labour_Charge: labour, Material_Charge: material, Total_Charge: total,
+                    Balance_Due: Math.max(0, total - parseFloat(detailModal.Advance_Paid || 0)),
+                  }});
+                }}>
                 Update Status & Charges
               </Button>
               {detailModal.Status === 'Ready' && (

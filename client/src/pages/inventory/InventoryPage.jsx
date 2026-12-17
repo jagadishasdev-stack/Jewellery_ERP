@@ -1,11 +1,11 @@
 import React, { useState, useRef } from 'react';
 import {
   Table, Button, Input, Select, Space, Tag, Typography, Card,
-  Tooltip, Row, Col, Statistic,
+  Tooltip, Row, Col,
 } from 'antd';
 import {
   PlusOutlined, SearchOutlined, BarcodeOutlined,
-  EditOutlined, EyeOutlined,
+  EditOutlined, EyeOutlined, DatabaseOutlined, CheckCircleOutlined, StopOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { ornamentsApi, masterApi } from '../../api/modules';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import OrnamentDetailDrawer from './OrnamentDetailDrawer';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 import { METAL_TYPE_COLORS } from '../../utils/metalTypes';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
 
@@ -55,7 +56,7 @@ export default function InventoryPage() {
       width: 160,
       render: (v) => (
         <Space>
-          <BarcodeOutlined style={{ color: '#B8860B' }} />
+          <BarcodeOutlined style={{ color: '#3FC6E8' }} />
           <Text copyable style={{ fontSize: 12 }}>{v}</Text>
         </Space>
       ),
@@ -80,7 +81,7 @@ export default function InventoryPage() {
       title: 'Purity',
       dataIndex: 'Purity_Code',
       width: 80,
-      render: (v) => <Tag color="gold">{v || '-'}</Tag>,
+      render: (v) => <Tag color="purple">{v || '-'}</Tag>,
     },
     {
       title: 'Gross Wt',
@@ -98,7 +99,7 @@ export default function InventoryPage() {
       title: 'Total Price',
       dataIndex: 'Total_Price',
       width: 120,
-      render: (v) => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text>,
+      render: (v) => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text>,
     },
     {
       title: 'Status',
@@ -135,33 +136,43 @@ export default function InventoryPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Inventory / Stock</Title>
-        <Button ref={addBtnRef} type="primary" icon={<PlusOutlined />}
-          style={{ background: '#B8860B', borderColor: '#B8860B' }}
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <DatabaseOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Inventory / Stock</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Every piece of jewellery in stock, with weight, making charge and price</Text>
+          </div>
+        </Space>
+        <Button ref={addBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
           onClick={() => navigate('/inventory/add')}>
           Add Stock
         </Button>
       </div>
 
       {/* Summary Row */}
-      <Row ref={summaryRef} gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {[
-          { title: 'Total Items', value: inventoryData?.total || 0 },
-          { title: 'Available', value: (inventoryData?.items || []).filter((i) => i.Is_Stock_Available && !i.Is_Sold).length },
-          { title: 'Sold', value: (inventoryData?.items || []).filter((i) => i.Is_Sold).length },
-        ].map((s, i) => (
-          <Col xs={8} key={i}>
-            <Card size="small" bodyStyle={{ padding: '10px 16px' }} style={{ borderRadius: 8, border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
-              <Statistic title={s.title} value={s.value} valueStyle={{ fontSize: 20, color: '#B8860B' }} />
-            </Card>
-          </Col>
-        ))}
+      <Row ref={summaryRef} gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Items" value={inventoryData?.total || 0} icon={<DatabaseOutlined />} color="#3FC6E8" span={{ xs: 8, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+        <KPICard title="Available" value={(inventoryData?.items || []).filter((i) => i.Is_Stock_Available && !i.Is_Sold).length} icon={<CheckCircleOutlined />} color="#52c41a" span={{ xs: 8, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+        <KPICard title="Sold" value={(inventoryData?.items || []).filter((i) => i.Is_Sold).length} icon={<StopOutlined />} color="#ff4d4f" span={{ xs: 8, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
       </Row>
 
       {/* Filters */}
       <div ref={filtersRef}>
-      <Card style={{ borderRadius: 8, marginBottom: 12 }} bodyStyle={{ padding: 12 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12, marginBottom: 16 }} bodyStyle={{ padding: '14px 16px' }}>
         <Space wrap>
           <Input.Search
             placeholder="Search article, type, design..."
@@ -201,8 +212,9 @@ export default function InventoryPage() {
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
         <Table
+            bordered
             scroll={{ x: "max-content" }}
           columns={columns}
           dataSource={inventoryData?.items || []}
@@ -216,7 +228,7 @@ export default function InventoryPage() {
             showSizeChanger: false,
             showTotal: (total) => `Total ${total} items`,
           }}
-          size="small"
+          size="middle"
         />
       </Card>
       </div>

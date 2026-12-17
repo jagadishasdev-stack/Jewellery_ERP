@@ -43,11 +43,11 @@ export default function SalesBillDetail({ detail, statusColor = {} }) {
             <BarcodeOutlined /> {r.Article_Number}
             {r.HSN_Code && <> · HSN {r.HSN_Code}</>}
           </div>
-          {r.HUID_Number && <Tag color="gold" style={{ fontSize: 9, marginTop: 2 }}>HUID: {r.HUID_Number}</Tag>}
+          {r.HUID_Number && <Tag color="purple" style={{ fontSize: 9, marginTop: 2 }}>HUID: {r.HUID_Number}</Tag>}
         </div>
       ),
     },
-    { title: 'Purity', dataIndex: 'Purity_Code', width: 70, render: (v) => v ? <Tag color="gold" style={{ fontSize: 10 }}>{v}</Tag> : '-' },
+    { title: 'Purity', dataIndex: 'Purity_Code', width: 70, render: (v) => v ? <Tag color="purple" style={{ fontSize: 10 }}>{v}</Tag> : '-' },
     {
       title: 'Weight', width: 130,
       render: (_, r) => (
@@ -102,7 +102,7 @@ export default function SalesBillDetail({ detail, statusColor = {} }) {
       {/* ── Customer + Sale info ─────────────────────────────────────── */}
       <Row gutter={12} style={{ marginBottom: 16 }}>
         <Col xs={24} md={12}>
-          <div style={{ background: 'white', border: '1px solid var(--ink-100)', borderRadius: 'var(--radius-md)', padding: 14, height: '100%' }}>
+          <div style={{ background: 'white', border: '1px solid var(--ink-300, #d1d5db)', borderRadius: 'var(--radius-md)', padding: 14, height: '100%', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
             <div className="h4" style={{ marginBottom: 8 }}><UserOutlined style={{ color: 'var(--gold)', marginRight: 6 }} />Customer</div>
             <Row2 label="Name" value={sale.Customer_Name || 'Walk-in'} />
             {sale.Customer_Mobile && <Row2 label="Mobile" value={sale.Customer_Mobile} />}
@@ -111,7 +111,7 @@ export default function SalesBillDetail({ detail, statusColor = {} }) {
           </div>
         </Col>
         <Col xs={24} md={12}>
-          <div style={{ background: 'white', border: '1px solid var(--ink-100)', borderRadius: 'var(--radius-md)', padding: 14, height: '100%', marginTop: 12 }}>
+          <div style={{ background: 'white', border: '1px solid var(--ink-300, #d1d5db)', borderRadius: 'var(--radius-md)', padding: 14, height: '100%', marginTop: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
             <div className="h4" style={{ marginBottom: 8 }}><ShopOutlined style={{ color: 'var(--gold)', marginRight: 6 }} />Sale Info</div>
             <Row2 label="Counter" value={sale.Counter_Name || '-'} />
             <Row2 label="Billed By" value={sale.Operator_Name || '-'} />
@@ -132,6 +132,7 @@ export default function SalesBillDetail({ detail, statusColor = {} }) {
       <div className="h4" style={{ marginBottom: 8 }}><GoldOutlined style={{ color: 'var(--gold)', marginRight: 6 }} />Items ({items.length})</div>
       <Table
         className="erp-table"
+        bordered
         columns={itemColumns}
         dataSource={items}
         rowKey="Detail_ID"
@@ -184,7 +185,7 @@ export default function SalesBillDetail({ detail, statusColor = {} }) {
       {payments.length > 0 && (
         <>
           <div className="h4" style={{ margin: '20px 0 8px' }}><CreditCardOutlined style={{ color: 'var(--gold)', marginRight: 6 }} />Payments Received</div>
-          <Table className="erp-table" columns={paymentColumns} dataSource={payments} rowKey="Payment_ID" size="small" pagination={false} />
+          <Table className="erp-table" bordered columns={paymentColumns} dataSource={payments} rowKey="Payment_ID" size="small" pagination={false} />
         </>
       )}
 

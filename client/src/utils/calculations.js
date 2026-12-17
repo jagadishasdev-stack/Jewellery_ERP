@@ -44,6 +44,64 @@ export const calculateOrnamentPrice = ({
 };
 
 /**
+ * Resolves today's actual per-gram rate for a cart item's own metal/purity,
+ * instead of trusting whatever Current_Gold_Rate was stored on the ornament
+ * at stock-entry time (which could be weeks/months stale by the time it's
+ * actually billed). Prefers the day's directly-quoted rate for standard
+ * karats (22K/24K/18K/Silver/Platinum — the shop owner sets these by hand,
+ * so they're more authoritative than a derived number); any other karat
+ * (14K, 20K, ...) is scaled proportionally off 24K, the standard jeweller
+ * convention (24K treated as ~100% pure for this purpose).
+ */
+export const resolveLiveRatePerGram = (purityCode, purityPercentage, metalType, rates) => {
+  const code = (purityCode || '').toUpperCase();
+  const metal = (metalType || '').toLowerCase();
+  if (metal.includes('silver') || code.includes('SIL')) return parseFloat(rates?.rate_silver || 0);
+  if (metal.includes('platinum') || code.includes('PLAT')) return parseFloat(rates?.rate_platinum || 0);
+  if (code.includes('24')) return parseFloat(rates?.rate_24k || 0);
+  if (code.includes('22')) return parseFloat(rates?.rate_22k || 0);
+  if (code.includes('18')) return parseFloat(rates?.rate_18k || 0);
+  const pct = parseFloat(purityPercentage || 0);
+  const base24k = parseFloat(rates?.rate_24k || 0);
+  return pct > 0 && base24k > 0 ? Math.round(base24k * (pct / 100) * 100) / 100 : base24k;
+};
+
+/**
+ * Recomputes a cart item's full pricing (gold value, making, wastage,
+ * discount, taxable value, GST, total) from calculateOrnamentPrice, using
+ * either the item's own current fields or any overrides passed in (the POS
+ * edit-item drawer uses this to live-preview a making-charge/discount/rate
+ * change before saving). Weight/purity/type fields are left untouched —
+ * those describe the physical tagged piece, not something billing edits.
+ */
+export const repriceOrnament = (item, overrides = {}) => {
+  const net = Math.max(0, parseFloat(item.Net_Gold_Weight || item.Gross_Weight || 0) - parseFloat(item.Stone_Weight || 0));
+  const goldRate             = overrides.goldRate             ?? parseFloat(item.Current_Gold_Rate || 0);
+  const makingChargePerGram  = overrides.makingChargePerGram  ?? parseFloat(item.Base_Making_Charge_Per_Gram || 0);
+  const wastagePercent       = overrides.wastagePercent       ?? parseFloat(item.Wastage_Percentage || 3);
+  const discountPercent      = overrides.discountPercent      ?? parseFloat(item.Discount_Percentage || 0);
+  const stoneValue = parseFloat(item.Stone_Value_Estimate || 0);
+
+  const calc = calculateOrnamentPrice({
+    netGoldWeight: net, goldRate, makingChargePerGram, wastagePercent, discountPercent, gstPercent: 3, stoneValue,
+  });
+
+  return {
+    ...item,
+    Current_Gold_Rate: goldRate,
+    Base_Making_Charge_Per_Gram: makingChargePerGram,
+    Wastage_Percentage: wastagePercent,
+    Discount_Percentage: discountPercent,
+    Final_Making_Charge_Total: parseFloat(calc.makingChargeTotal),
+    Wastage_Amount: parseFloat(calc.wastageAmount),
+    Discount_Amount: parseFloat(calc.discountAmount),
+    Taxable_Value: parseFloat(calc.taxableValue),
+    GST_Amount: parseFloat(calc.gstAmount),
+    Total_Price: parseFloat(calc.totalPrice),
+  };
+};
+
+/**
  * Format currency in Indian style: ₹1,23,456.78
  */
 export const formatCurrency = (value) => {

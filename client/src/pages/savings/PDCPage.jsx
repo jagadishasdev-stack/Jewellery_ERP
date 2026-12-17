@@ -3,7 +3,7 @@ import {
   Table, Button, Card, Typography, Tag, Space, Modal, Form,
   Input, InputNumber, Select, DatePicker, Row, Col, message,
 } from 'antd';
-import { PlusOutlined, EditOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, BankOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { savingsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
@@ -59,7 +59,7 @@ export default function PDCPage() {
     { title: 'Member', render: (_, r) => <div><Text strong>{r.Member_Name}</Text><br /><Text style={{ fontSize: 10 }}>{r.Member_Number}</Text></div> },
     { title: 'Mobile', dataIndex: 'Mobile', width: 110 },
     { title: 'Bank', dataIndex: 'Bank_Name' },
-    { title: 'Amount', dataIndex: 'Amount', render: v => <Text strong style={{ color: '#B8860B' }}>{formatCurrency(v)}</Text> },
+    { title: 'Amount', dataIndex: 'Amount', render: v => <Text strong style={{ color: '#3FC6E8' }}>{formatCurrency(v)}</Text> },
     { title: 'Cheque Date', dataIndex: 'Cheque_Date', render: v => dayjs(v).format('DD-MMM-YYYY') },
     { title: 'Deposit Date', dataIndex: 'Deposit_Date', render: v => v ? dayjs(v).format('DD-MMM-YYYY') : '-' },
     { title: 'Bounce Charge', dataIndex: 'Bounce_Charge', render: v => v > 0 ? <Text type="danger">₹{v}</Text> : '-' },
@@ -76,18 +76,36 @@ export default function PDCPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}>Post-Dated Cheques (PDC)</Title>
-        <Space>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <BankOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Post-Dated Cheques</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Track every PDC from deposit to cleared or bounced</Text>
+          </div>
+        </Space>
+        <Space wrap>
           <div ref={filterRef}>
-          <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 140 }} allowClear placeholder="All Status">
+          <Select value={filterStatus} onChange={setFilterStatus} size="large" style={{ width: 160 }} allowClear placeholder="All Status">
             {['Pending','Deposited','Cleared','Bounced','Cancelled','Re-Presented'].map(s => (
               <Option key={s} value={s}>{s}</Option>
             ))}
           </Select>
           </div>
-          <Button ref={addBtnRef} type="primary" icon={<PlusOutlined />}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}
+          <Button ref={addBtnRef} size="large" icon={<PlusOutlined />}
+            style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
             onClick={() => setAddModal(true)}>
             Add PDC
           </Button>
@@ -95,9 +113,9 @@ export default function PDCPage() {
       </div>
 
       <div ref={tableRef}>
-      <Card style={{ borderRadius: 8, border: 'none' }} bodyStyle={{ padding: 0 }}>
-        <Table columns={columns} dataSource={pdcList || []} loading={isLoading}
-          rowKey="PDC_ID" size="small" pagination={{ pageSize: 30 }} scroll={{ x: 900 }} />
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+        <Table bordered columns={columns} dataSource={pdcList || []} loading={isLoading}
+          rowKey="PDC_ID" size="middle" pagination={{ pageSize: 30 }} scroll={{ x: 900 }} />
       </Card>
       </div>
 
@@ -122,7 +140,7 @@ export default function PDCPage() {
           </Row>
           <Form.Item name="Remarks" label="Remarks"><Input.TextArea rows={2} /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={createMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save PDC</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save PDC</Button>
         </Form>
       </Modal>
 
@@ -145,7 +163,7 @@ export default function PDCPage() {
           </Form.Item>
           <Form.Item name="remarks" label="Remarks"><Input.TextArea rows={2} /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={statusMutation.isPending}
-            style={{ background: '#B8860B', borderColor: '#B8860B' }}>Update Status</Button>
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Update Status</Button>
         </Form>
       </Modal>
 

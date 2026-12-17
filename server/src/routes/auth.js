@@ -24,9 +24,20 @@ router.post(
     const errors = validationResult(req);
     if (!errors.isEmpty()) return sendValidationError(res, errors.array());
 
-    const { username, password, tenantId } = req.body;
+    const { username, password } = req.body;
+    let { tenantId } = req.body;
 
     try {
+      // Short numeric Login_Code (e.g. "1" for SA_MASTER) — resolve to the
+      // real Tenant_ID before anything else touches it. A plain numeric
+      // string can never collide with a real Tenant_ID (always alpha-led,
+      // e.g. "SA_MASTER"), so this check is unambiguous.
+      if (/^\d+$/.test(tenantId.trim())) {
+        const byCode = await db('tbl_tenant_master').where({ Login_Code: parseInt(tenantId.trim(), 10) }).first('Tenant_ID');
+        if (!byCode) return sendError(res, 401, 'Invalid username or password.');
+        tenantId = byCode.Tenant_ID;
+      }
+
       let tenantConn;
       try {
         tenantConn = await getTenantDb(tenantId);
@@ -66,7 +77,8 @@ router.post(
       // Check tenant license (always on the control-plane connection)
       const tenant = await db('tbl_tenant_master')
         .where({ Tenant_ID: tenantId })
-        .select('Is_Active', 'License_Expiry_Date', 'Company_Name', 'GST_No')
+        .select('Is_Active', 'License_Expiry_Date', 'Company_Name', 'GST_No',
+          'Address_Line1', 'Address_Line2', 'City', 'Phone', 'Logo_URL')
         .first();
 
       if (!tenant) return sendError(res, 403, 'Tenant not found.');
@@ -170,6 +182,15 @@ router.post(
           // nothing ever fetched or passed the tenant's own GSTIN in for
           // it to use, so the line never actually appeared on a receipt.
           gstNo: tenant.GST_No || null,
+          // Same gap, wider: every receipt builder in thermalReceipt.js
+          // (repair, sales return, purchase return, order cancellation —
+          // not just the main Sales Bill) already reads tenant?.Address/
+          // ?.Phone/?.Logo_URL, but none of it ever reached a printed
+          // receipt since the login response never carried it either.
+          address: [tenant.Address_Line1, tenant.Address_Line2].filter(Boolean).join(', ') || null,
+          city: tenant.City || null,
+          phone: tenant.Phone || null,
+          logoUrl: tenant.Logo_URL || null,
         },
       }, 'Login successful');
     } catch (err) {

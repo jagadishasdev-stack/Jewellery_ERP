@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { permissionsApi, hrApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 const { Option } = Select;
 
 function useStaff() {
@@ -47,21 +47,23 @@ function OverridesTab() {
       </Select>
       {userId && (
         <>
-          <Button type="primary" style={{ background: '#B8860B', borderColor: '#B8860B', marginBottom: 12 }} onClick={() => setModalOpen(true)}>
+          <Button type="primary" size="large" style={{ background: '#3FC6E8', borderColor: '#3FC6E8', marginBottom: 16, fontWeight: 600 }} onClick={() => setModalOpen(true)}>
             Add Module Override
           </Button>
-          <Table
-            size="small" dataSource={overrides || []} rowKey="Override_ID" pagination={false}
-            columns={[
-              { title: 'Module', dataIndex: 'Module_Key' },
-              { title: 'View', dataIndex: 'Can_View', render: (v) => v ? '✅' : '—' },
-              { title: 'Add', dataIndex: 'Can_Add', render: (v) => v ? '✅' : '—' },
-              { title: 'Edit', dataIndex: 'Can_Edit', render: (v) => v ? '✅' : '—' },
-              { title: 'Delete', dataIndex: 'Can_Delete', render: (v) => v ? '✅' : '—' },
-              { title: 'Approve', dataIndex: 'Can_Approve', render: (v) => v ? '✅' : '—' },
-              { title: 'Actions', render: (_, r) => <Button size="small" danger onClick={() => remove.mutate(r.Override_ID)}>Remove</Button> },
-            ]}
-          />
+          <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+            <Table
+              bordered size="middle" dataSource={overrides || []} rowKey="Override_ID" pagination={false}
+              columns={[
+                { title: 'Module', dataIndex: 'Module_Key' },
+                { title: 'View', dataIndex: 'Can_View', render: (v) => v ? '✅' : '—' },
+                { title: 'Add', dataIndex: 'Can_Add', render: (v) => v ? '✅' : '—' },
+                { title: 'Edit', dataIndex: 'Can_Edit', render: (v) => v ? '✅' : '—' },
+                { title: 'Delete', dataIndex: 'Can_Delete', render: (v) => v ? '✅' : '—' },
+                { title: 'Approve', dataIndex: 'Can_Approve', render: (v) => v ? '✅' : '—' },
+                { title: 'Actions', render: (_, r) => <Button size="small" danger onClick={() => remove.mutate(r.Override_ID)}>Remove</Button> },
+              ]}
+            />
+          </Card>
         </>
       )}
       <Modal title="Module Permission Override" open={modalOpen} onCancel={() => setModalOpen(false)} footer={null} destroyOnClose>
@@ -74,7 +76,7 @@ function OverridesTab() {
               <Form.Item key={f} name={f} label={f.replace('Can_', '')} valuePropName="checked" initialValue={false}><Switch /></Form.Item>
             ))}
           </Space>
-          <Button type="primary" htmlType="submit" block style={{ background: '#B8860B', borderColor: '#B8860B' }}>Save</Button>
+          <Button type="primary" htmlType="submit" block style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save</Button>
         </Form>
       </Modal>
     </div>
@@ -99,15 +101,17 @@ function BinAccessTab() {
         {(staff || []).map((s) => <Option key={s.User_ID} value={s.User_ID}>{s.Full_Name}</Option>)}
       </Select>
       {userId && (
-        <Table
-          size="small" dataSource={access || []} rowKey="Access_ID" pagination={false}
-          columns={[
-            { title: 'Tray', dataIndex: 'Tray_Name', render: (v) => v || '-' },
-            { title: 'Hidden Location', dataIndex: 'Location_Name', render: (v) => v || '-' },
-            { title: 'Access Level', dataIndex: 'Access_Level' },
-            { title: 'Actions', render: (_, r) => <Button size="small" danger onClick={() => remove.mutate(r.Access_ID)}>Revoke</Button> },
-          ]}
-        />
+        <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
+          <Table
+            bordered size="middle" dataSource={access || []} rowKey="Access_ID" pagination={false}
+            columns={[
+              { title: 'Tray', dataIndex: 'Tray_Name', render: (v) => v || '-' },
+              { title: 'Hidden Location', dataIndex: 'Location_Name', render: (v) => v || '-' },
+              { title: 'Access Level', dataIndex: 'Access_Level' },
+              { title: 'Actions', render: (_, r) => <Button size="small" danger onClick={() => remove.mutate(r.Access_ID)}>Revoke</Button> },
+            ]}
+          />
+        </Card>
       )}
       <Card style={{ marginTop: 12 }} size="small">
         <Typography.Text type="secondary">
@@ -128,11 +132,29 @@ export default function PermissionsPage() {
   ];
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <Title level={4} style={{ margin: 0 }}><Space><SafetyCertificateOutlined style={{ color: '#B8860B' }} />User Permission Overrides</Space></Title>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <SafetyCertificateOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>User Permission Overrides</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Grant a specific staff member extra access to a module or bin/tray beyond their normal role</Text>
+          </div>
+        </Space>
       </div>
       <div ref={tabsRef}>
-      <Tabs items={[
+      <Tabs size="large" items={[
         { key: 'overrides', label: 'Module Overrides', children: <OverridesTab /> },
         { key: 'bin-access', label: 'Bin/Tray Access', children: <BinAccessTab /> },
       ]} />

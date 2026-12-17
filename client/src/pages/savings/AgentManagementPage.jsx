@@ -7,7 +7,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Table, Button, Modal, Form, Input, Select, InputNumber,
-  Space, Tag, Tooltip, Statistic, Card, Row, Col,
+  Space, Tag, Tooltip, Card, Row, Col,
   Drawer, Descriptions, Typography, message, Popconfirm,
   Badge, Alert,
 } from 'antd';
@@ -20,6 +20,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { agentsApi, tenantApi } from '../../api/modules';
 import PageTour from '../../components/PageTour';
+import KPICard from '../../components/KPICard';
 
 const { Title, Text } = Typography;
 
@@ -211,14 +212,31 @@ export default function AgentManagementPage() {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page-wrapper">
       {/* Page header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <Title level={4} style={{ margin: 0 }}>
-          <TeamOutlined style={{ marginRight: 8 }} />
-          Agent Management
-        </Title>
-        <Button ref={addBtnRef} type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <TeamOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Agent Management</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>Onboard and manage field collection agents — they log in via mobile OTP, no password</Text>
+          </div>
+        </Space>
+        <Button ref={addBtnRef} size="large" icon={<PlusOutlined />}
+          style={{ background: 'rgba(255,255,255,0.95)', border: 'none', fontWeight: 600 }}
+          onClick={openCreate}>
           Add Agent
         </Button>
       </div>
@@ -227,72 +245,65 @@ export default function AgentManagementPage() {
         type="info"
         showIcon
         message="Agents log in to the Savings App using their mobile number + OTP. No password required."
-        style={{ marginBottom: 16 }}
+        style={{ marginBottom: 20, borderRadius: 8 }}
         closable
       />
 
       {/* Summary cards */}
       <div ref={summaryRef}>
-      <Row gutter={16} style={{ marginBottom: 20 }}>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="Total Agents" value={total} prefix={<TeamOutlined />} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="Active" value={activeCount} valueStyle={{ color: '#52c41a' }} prefix={<CheckCircleOutlined />} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="Inactive" value={inactiveCount} valueStyle={{ color: '#999' }} prefix={<ExclamationCircleOutlined />} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card size="small">
-            <Statistic title="Branches" value={branches.length} prefix={<UserOutlined />} />
-          </Card>
-        </Col>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Total Agents" value={total} color="#3FC6E8" icon={<TeamOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={0} />
+        <KPICard title="Active" value={activeCount} color="#52c41a" icon={<CheckCircleOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={40} />
+        <KPICard title="Inactive" value={inactiveCount} color="#999" icon={<ExclamationCircleOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={80} />
+        <KPICard title="Branches" value={branches.length} color="#722ed1" icon={<UserOutlined />}
+          span={{ xs: 12, sm: 6, md: 6, lg: 6, xl: 6 }} animDelay={120} />
       </Row>
       </div>
 
       {/* Filters */}
-      <Space style={{ marginBottom: 12 }} wrap>
+      <Space style={{ marginBottom: 16 }} wrap>
         <Input
           placeholder="Search name / mobile / code"
           prefix={<SearchOutlined />}
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{ width: 260 }}
+          size="large"
           allowClear
         />
         <Select
           value={statusFilter}
           onChange={setStatusFilter}
-          style={{ width: 130 }}
+          style={{ width: 150 }}
+          size="large"
           options={[
             { value: '', label: 'All Status' },
             { value: 'Active', label: 'Active' },
             { value: 'Inactive', label: 'Inactive' },
           ]}
         />
-        <Button icon={<ReloadOutlined />} onClick={() => qc.invalidateQueries(['agents'])}>
+        <Button size="large" icon={<ReloadOutlined />} onClick={() => qc.invalidateQueries(['agents'])}>
           Refresh
         </Button>
       </Space>
 
       {/* Agents table */}
       <div ref={tableRef}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
       <Table
+        bordered
         columns={columns}
         dataSource={agents}
         rowKey="Agent_ID"
         loading={isLoading}
-        size="small"
+        size="middle"
         scroll={{ x: 900 }}
         pagination={{ pageSize: 20, showSizeChanger: false, showTotal: (t) => `${t} agents` }}
       />
+      </Card>
       </div>
 
       {/* ── Create / Edit Modal ────────────────────────────────────────────── */}
@@ -391,46 +402,29 @@ export default function AgentManagementPage() {
         {reportAgent && (
           <>
             {/* Summary */}
-            <Row gutter={16} style={{ marginBottom: 16 }}>
-              <Col span={8}>
-                <Card size="small">
-                  <Statistic
-                    title="Total Collected"
-                    value={reportData?.summary?.totalAmount || 0}
-                    prefix="₹"
-                    precision={2}
-                    valueStyle={{ color: '#52c41a' }}
-                  />
-                </Card>
-              </Col>
-              <Col span={8}>
-                <Card size="small">
-                  <Statistic
-                    title="Transactions"
-                    value={reportData?.summary?.totalCount || 0}
-                  />
-                </Card>
-              </Col>
-              <Col span={8}>
-                <Card size="small">
-                  <Statistic
-                    title="Branch"
-                    value={branches.find(b => b.Branch_ID === reportAgent.Branch_ID)?.Branch_Name || '—'}
-                  />
-                </Card>
-              </Col>
+            <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+              <KPICard title="Total Collected" value={reportData?.summary?.totalAmount || 0}
+                formatter={(v) => `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                color="#52c41a" icon={<BarChartOutlined />} span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={0} />
+              <KPICard title="Transactions" value={reportData?.summary?.totalCount || 0}
+                color="#3FC6E8" icon={<BarChartOutlined />} span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={40} />
+              <KPICard title="Branch" value={branches.find(b => b.Branch_ID === reportAgent.Branch_ID)?.Branch_Name || '—'}
+                color="#722ed1" icon={<TeamOutlined />} span={{ xs: 24, sm: 8, md: 8, lg: 8, xl: 8 }} animDelay={80} />
             </Row>
 
             {/* Transactions table */}
+            <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }}>
             <Table
+              bordered
               columns={reportColumns}
               dataSource={reportData?.items || []}
               rowKey="Txn_ID"
               loading={reportLoading}
-              size="small"
+              size="middle"
               scroll={{ x: 700 }}
               pagination={{ pageSize: 15, showSizeChanger: false }}
             />
+            </Card>
           </>
         )}
       </Drawer>

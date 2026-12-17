@@ -7,13 +7,14 @@
  * the log already has, it doesn't simulate activity that hasn't happened.
  */
 import React from 'react';
-import { Card, Row, Col, Statistic, Table, Typography, Tag, Alert } from 'antd';
+import { Card, Row, Table, Typography, Tag, Alert, Space } from 'antd';
 import { CloudSyncOutlined, CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { syncApi } from '../../api/modules';
+import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 export default function SyncStatusPage() {
   const { data, isLoading } = useQuery({
@@ -30,40 +31,44 @@ export default function SyncStatusPage() {
 
   return (
     <div className="page-wrapper">
-      <div className="page-header">
-        <div>
-          <div className="page-header-title">Sync Status</div>
-          <div className="page-header-sub">What's come in from local devices, and what failed</div>
-        </div>
+      <div style={{
+        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        borderRadius: 14, padding: '20px 28px', marginBottom: 20,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        flexWrap: 'wrap', gap: 16,
+        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+      }}>
+        <Space size={14} align="center">
+          <div style={{
+            width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+            background: 'rgba(255,255,255,0.22)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff',
+          }}>
+            <CloudSyncOutlined />
+          </div>
+          <div>
+            <Title level={3} style={{ margin: 0, color: '#fff', fontWeight: 800 }}>Sync Status</Title>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>What's come in from local devices, and what failed</Text>
+          </div>
+        </Space>
       </div>
 
       <Alert
-        type="info" showIcon style={{ marginBottom: 16 }}
+        type="info" showIcon style={{ marginBottom: 16, borderRadius: 10 }}
         message="No local device is uploading yet"
         description="This dashboard reflects whatever the sync log actually has — the cloud side of sync is real and tested, but no local device/desktop client pushes to it yet. It will fill in the moment one does, with no changes needed here."
       />
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={8}>
-          <Card className="erp-card">
-            <Statistic title="Records Synced" value={totalSynced} prefix={<CheckCircleOutlined style={{ color: '#52c41a' }} />} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card className="erp-card">
-            <Statistic title="Failed" value={totalFailed} valueStyle={{ color: totalFailed > 0 ? '#ff4d4f' : undefined }} prefix={<CloseCircleOutlined style={{ color: '#ff4d4f' }} />} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card className="erp-card">
-            <Statistic title="Queue Pending" value={queuePending} prefix={<ClockCircleOutlined style={{ color: '#faad14' }} />} />
-          </Card>
-        </Col>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <KPICard title="Records Synced" value={totalSynced} icon={<CheckCircleOutlined />} color="#52c41a" span={{ xs: 24, sm: 8 }} animDelay={0} />
+        <KPICard title="Failed" value={totalFailed} icon={<CloseCircleOutlined />} color={totalFailed > 0 ? '#ff4d4f' : '#8c8c8c'} span={{ xs: 24, sm: 8 }} animDelay={40} />
+        <KPICard title="Queue Pending" value={queuePending} icon={<ClockCircleOutlined />} color="#faad14" span={{ xs: 24, sm: 8 }} animDelay={80} />
       </Row>
 
-      <Card className="erp-card" title={<span><CloudSyncOutlined style={{ color: '#B8860B' }} /> Recent Failures</span>}>
+      <Card className="dash-panel-enter erp-card-elevated" style={{ borderRadius: 12 }} bodyStyle={{ padding: 0 }} title={<span><CloudSyncOutlined style={{ color: '#3FC6E8' }} /> Recent Failures</span>}>
         <Table
-          size="small"
+          bordered
+          size="middle"
           loading={isLoading}
           dataSource={data?.recentFailures || []}
           rowKey="Log_ID"

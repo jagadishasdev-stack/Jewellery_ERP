@@ -15,7 +15,7 @@ const generateCustomerCode = async (tenantId, mode) => {
 
 // ─── GET /api/customers ───────────────────────────────────────────────────────
 router.get('/', authenticate, async (req, res) => {
-  const { search, isWholesale, page = 1, limit = 50 } = req.query;
+  const { search, isWholesale, dept, page = 1, limit = 50 } = req.query;
   try {
     let qb = db('tbl_customer_master')
       .where({ Tenant_ID: req.user.tenantId, Is_Active: true, Data_Mode: modeVal(req) });
@@ -28,6 +28,15 @@ router.get('/', authenticate, async (req, res) => {
       });
     }
     if (isWholesale !== undefined) qb = qb.where('Is_Wholesale', isWholesale === 'true');
+    // dept is a comma-joined list of department names (old PHP backend's
+    // get_DeptwiseCustomer) — matches a customer whose Departments jsonb
+    // array contains ANY of the requested departments.
+    if (dept) {
+      const depts = dept.split(',').map((d) => d.trim()).filter(Boolean);
+      if (depts.length > 0) {
+        qb = qb.whereRaw('"Departments" @> ANY (?::jsonb[])', [depts.map((d) => JSON.stringify([d]))]);
+      }
+    }
 
     const [{ count }] = await qb.clone().count('Customer_ID as count');
     const offset = (parseInt(page) - 1) * parseInt(limit);
@@ -99,6 +108,12 @@ router.post('/', authenticate, [
 
     const [customer] = await db('tbl_customer_master').insert({
       ...req.body,
+      // Dealer/sub-store fields (Store_Name, Group_Code, Group_Name,
+      // Departments, Default_Stone_Percentage — see migration
+      // 20261103000000_add_dealer_pricing_and_stock_sessions.js) pass through
+      // via the spread above; Departments needs explicit JSON encoding for
+      // the jsonb column since pg won't coerce a raw JS array itself.
+      ...(req.body.Departments !== undefined ? { Departments: JSON.stringify(req.body.Departments) } : {}),
       Tenant_ID: tenantId,
       // Multi-Branch Management — "Primary Branch" (spec §18). Deliberately
       // NOT used to hard-filter the customer list below: a customer can
@@ -123,7 +138,11 @@ router.put('/:id', authenticate, async (req, res) => {
   try {
     const [updated] = await db('tbl_customer_master')
       .where({ Customer_ID: req.params.id, Tenant_ID: req.user.tenantId })
-      .update({ ...req.body, Modified_Date: new Date() })
+      .update({
+        ...req.body,
+        ...(req.body.Departments !== undefined ? { Departments: JSON.stringify(req.body.Departments) } : {}),
+        Modified_Date: new Date(),
+      })
       .returning('*');
     if (!updated) return sendError(res, 404, 'Customer not found.');
     return sendSuccess(res, updated, 'Customer updated.');

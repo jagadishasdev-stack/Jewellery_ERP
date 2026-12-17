@@ -350,7 +350,7 @@ exports.seed = async function (knex) {
       Document_Type: 'SALES',
       Template_Name: `${tenant.Company_Name} — Sales Invoice`,
       Is_Active: true, Is_Default: true,
-      Paper_Size: 'A4', Primary_Color: '#B8860B',
+      Paper_Size: 'A4', Primary_Color: '#3FC6E8',
       Header_Text: JSON.stringify({ line1: tenant.Company_Name, line2: `${tenant.City} | Since 2010` }),
       Footer_Text: JSON.stringify({ terms: 'Goods once sold cannot be returned. 100% BIS Hallmarked Gold. E.& O.E.' }),
       Show_GST_Breakdown: true, Show_Hallmark_Number: true,
@@ -362,7 +362,7 @@ exports.seed = async function (knex) {
       Tenant_ID: tenantId,
       Header_Message: `Welcome to ${tenant.Company_Name}`,
       Footer_Message: '100% BIS Hallmarked Gold | Trusted Since 2010',
-      Background_Color: '#1A1A1A', Accent_Color: '#FFD700',
+      Background_Color: '#0D2630', Accent_Color: '#8CDDF1',
       Show_Gold_Rate_Live: true, Show_Cost_Price: false,
       Created_By: 'seed',
     });
