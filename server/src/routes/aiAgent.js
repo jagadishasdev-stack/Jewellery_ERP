@@ -1,8 +1,19 @@
 const router = require('express').Router();
 const Anthropic = require('@anthropic-ai/sdk');
 const axios = require('axios');
+const controlDb = require('../db/knex');
 const { sendSuccess, sendError } = require('../utils/response');
 const { authenticate } = require('../middleware/auth');
+const { isModuleEnabledForTenant } = require('../utils/moduleAccess');
+
+// Super Admin's own Anthropic key, set via the Platform Settings page
+// (routes/platformSettings.js) and stored in tbl_platform_settings —
+// checked first so it works without touching Render env vars at all; an
+// ANTHROPIC_API_KEY env var still works as a fallback for local dev.
+async function getAnthropicApiKey() {
+  const row = await controlDb('tbl_platform_settings').where('Setting_Key', 'ANTHROPIC_API_KEY').first();
+  return row?.Setting_Value || process.env.ANTHROPIC_API_KEY;
+}
 
 // Internal loopback base — the agent's tools call the server's OWN real
 // routes (sales.js /create, productCatalog.js /search, customers.js
@@ -130,9 +141,16 @@ async function runTool(name, input, req) {
 router.post('/chat', authenticate, async (req, res) => {
   const { message, conversationHistory = [] } = req.body;
   if (!message || typeof message !== 'string') return sendError(res, 400, 'message is required.');
-  if (!process.env.ANTHROPIC_API_KEY) return sendError(res, 500, 'AI agent is not configured (missing ANTHROPIC_API_KEY).');
 
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  // Enforced here too, not just by the client hiding the widget — a tenant
+  // without this module on could otherwise still hit the route directly.
+  const moduleOn = await isModuleEnabledForTenant(req.user.tenantId, 'ai_billing_agent').catch(() => false);
+  if (!moduleOn) return sendError(res, 403, 'The AI billing agent is not enabled for your account. Ask your Super Admin to turn it on.');
+
+  const apiKey = await getAnthropicApiKey();
+  if (!apiKey) return sendError(res, 500, 'AI agent is not configured (no Anthropic API key set).');
+
+  const anthropic = new Anthropic({ apiKey });
   const messages = [...conversationHistory, { role: 'user', content: message }];
   let action = null;
 

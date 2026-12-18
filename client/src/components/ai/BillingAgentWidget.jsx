@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { FloatButton, Drawer, Input, Button, Avatar, Spin } from 'antd';
 import { RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuthStore } from '../../store/authStore';
+import { useModules } from '../../hooks/useModules';
 import { aiAgentApi } from '../../api/modules';
 import { printThermalReceipt } from '../../utils/thermalReceipt';
 
@@ -10,7 +11,11 @@ import { printThermalReceipt } from '../../utils/thermalReceipt';
  * MainLayout so it's reachable from any page. Only shown to staff who
  * actually have sales permission (matches buildMenuItems' own gate for
  * the Billing/POS menu — no point offering a billing agent to someone
- * whose /sales/create calls would just 403).
+ * whose /sales/create calls would just 403) AND whose tenant has the
+ * 'ai_billing_agent' module switched on (Super Admin → Tenant Manage →
+ * Modules) — this is a shared-cost feature, opt-in per tenant, not free
+ * by default. The server enforces the same module check independently
+ * (routes/aiAgent.js), so hiding it here is a UX nicety, not the real gate.
  *
  * "Fully automatic, no confirmation" (the user's explicit choice): when
  * the server reports a SALE_CREATED action, this prints immediately via
@@ -19,6 +24,7 @@ import { printThermalReceipt } from '../../utils/thermalReceipt';
  */
 const BillingAgentWidget = () => {
   const { user } = useAuthStore();
+  const { isEnabled } = useModules();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -32,7 +38,7 @@ const BillingAgentWidget = () => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, sending]);
 
-  if (!user?.permissions?.sales) return null;
+  if (!user?.permissions?.sales || !isEnabled('ai_billing_agent')) return null;
 
   const tenantInfo = { Company_Name: user?.companyName, GST_No: user?.gstNo, Phone: user?.phone, Address: user?.address, City: user?.city, Logo_URL: user?.logoUrl };
 

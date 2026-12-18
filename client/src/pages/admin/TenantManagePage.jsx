@@ -46,7 +46,7 @@ const BUSINESS_TYPES = [
 const MODULE_GROUPS = {
   Core:          ['dashboard','masters','settings'],
   Inventory:     ['inventory','stock_transfer','barcode'],
-  Sales:         ['retail_sales','wholesale_sales','estimate','order_booking','sales_return'],
+  Sales:         ['retail_sales','wholesale_sales','estimate','order_booking','sales_return','ai_billing_agent'],
   Purchase:      ['purchase','old_gold'],
   Manufacturing: ['goldsmith','manufacturing','job_work','repair'],
   CRM:           ['customers','dealers'],

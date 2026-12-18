@@ -526,6 +526,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
       adminChildren.push({ key: '/admin/sa-dashboard', label: '🏢 Master Dashboard' });
       adminChildren.push({ key: '/admin/tenants',      label: 'Tenants' });
       adminChildren.push({ key: '/admin/device-licenses', label: '📱 Image App Devices' });
+      adminChildren.push({ key: '/admin/ai-agent-settings', label: '🤖 AI Agent Settings' });
     }
     if (permissions.tenant_management) {
       adminChildren.push({ key: '/admin/users',   label: '👤 Users' });

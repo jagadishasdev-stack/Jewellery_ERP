@@ -931,3 +931,10 @@ export const downloadsApi = {
 export const aiAgentApi = {
   chat: (message, conversationHistory) => api.post('/ai-agent/chat', { message, conversationHistory }),
 };
+
+// ─── Platform Settings (server/src/routes/platformSettings.js) — Super Admin ──
+export const platformSettingsApi = {
+  getAnthropicKey: () => api.get('/platform-settings/anthropic-key'),
+  setAnthropicKey: (apiKey) => api.put('/platform-settings/anthropic-key', { apiKey }),
+  removeAnthropicKey: () => api.delete('/platform-settings/anthropic-key'),
+};
