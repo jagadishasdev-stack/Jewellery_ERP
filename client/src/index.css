@@ -164,6 +164,17 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 .ant-drawer-body .ant-menu-item-selected {
   font-weight: 700 !important;
 }
+/* A submenu's own title (e.g. "Savings Club") faded to near-invisible
+   once expanded — AntD's dark inline Menu de-emphasizes an OPEN submenu's
+   own title to draw focus to its children, which reads fine for a subtle
+   dim but was washing all the way out against this dark gradient surface.
+   Force it back to full opacity/the same bright ink every other row uses. */
+.ant-layout-sider .ant-menu-submenu-open > .ant-menu-submenu-title,
+.ant-drawer-body .ant-menu-submenu-open > .ant-menu-submenu-title {
+  opacity: 1 !important;
+  color: rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
 .ant-layout-sider .ant-menu-item-group-title {
   font-weight: 700 !important;
   letter-spacing: 0.5px;
