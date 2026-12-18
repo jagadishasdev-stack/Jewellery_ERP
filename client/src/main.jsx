@@ -94,8 +94,12 @@ const buildErpTheme = (theme) => {
       darkItemSelectedColor:   '#10173a',
       darkItemHoverBg:         'rgba(255,255,255,0.12)',
       darkItemHoverColor:      '#ffffff',
-      darkItemColor:           'rgba(255,255,255,0.82)',
-      darkGroupTitleColor:     'rgba(255,255,255,0.5)',
+      // Bumped from 0.82/0.5 — against the dark submenu overlay
+      // (darkSubMenuItemBg) non-selected items read as faint/illegible
+      // rather than "subtly dimmed"; a billing sidebar needs every item
+      // readable at a glance, not just the active one.
+      darkItemColor:           'rgba(255,255,255,0.95)',
+      darkGroupTitleColor:     'rgba(255,255,255,0.65)',
       // The horizontal header-layout menu bar (MainLayout.jsx) now sits on
       // the same dark navy surface as the header — AntD's own default for
       // this (`horizontalItemSelectedBg: colorPrimary`) would make the

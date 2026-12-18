@@ -70,13 +70,15 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   const helpTop = !isAdminUser || !!menuPlacement.helpTop;
   const pawnbrokingTop = !isAdminUser || !!menuPlacement.pawnbrokingTop;
 
-  // Dashboard/Downloads stay top-level for regular staff (their landing
-  // page/install links, with no Admin dropdown to find them in otherwise)
-  // but move into Admin for admin users, who already have dashboard-type
-  // pages nested there — same "declutter the top level for admins only"
-  // pattern as helpTop/pawnbrokingTop above.
+  // Dashboard always stays the very first, top-level item for every user
+  // — it's the landing page, buried at the bottom inside Admin (needing a
+  // scroll + expand) was a real usability regression for admins. Downloads
+  // stays top-level only for regular staff (their install links, with no
+  // Admin dropdown to find them in otherwise); for admins it moves into
+  // Admin, same "declutter the top level for admins only" pattern as
+  // helpTop/pawnbrokingTop below.
   const items = [
-    ...(!isAdminUser ? [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' }] : []),
+    { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
     ...(!isAdminUser ? [{ key: '/downloads', icon: <DesktopOutlined />, label: '📥 Downloads' }] : []),
     ...(helpTop ? [{ key: '/help', icon: <QuestionCircleOutlined />, label: '❓ Help / How to Use' }] : []),
   ];
@@ -507,8 +509,9 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
 
   let adminGroup = null;
   if (permissions.global_master || permissions.tenant_management) {
+    // Dashboard is never duplicated here — it's always the top-level item
+    // built above, for every user including admins.
     const adminChildren = [
-      { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
       { key: '/downloads', icon: <DesktopOutlined />, label: '📥 Downloads' },
     ];
     if (!helpTop) adminChildren.push({ key: '/help', icon: <QuestionCircleOutlined />, label: '❓ Help / How to Use' });
