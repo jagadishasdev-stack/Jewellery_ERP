@@ -444,6 +444,14 @@ router.get('/tenant-info/:tenantId', async (req, res) => {
 router.get('/check-member/:tenantId/:mobile', async (req, res) => {
   const { tenantId, mobile } = req.params;
   try {
+    // getTenantDb() throws a plain Error for an unknown Tenant_ID rather
+    // than returning null — fine for routes that already validated the
+    // tenant first (like /send-otp below), but this public, pre-auth
+    // route never did, so any mistyped/invalid tenantId fell all the way
+    // through to the generic 500 below instead of a clean "not found."
+    const tenant = await db('tbl_tenant_master').where({ Tenant_ID: tenantId, Is_Active: true }).first();
+    if (!tenant) return sendError(res, 404, 'Tenant not found.');
+
     const tenantDbConn = await getTenantDb(tenantId);
     const member = await runWithTenantDb(tenantDbConn, () => tenantDb('tbl_scheme_members')
       .where({ Tenant_ID: tenantId, Mobile: mobile, Status: 'Active' })

@@ -63,6 +63,13 @@ router.post('/create', authenticate, async (req, res) => {
 
 // ─── GET /api/family/mine — groups I belong to (owner or contributor) ─────────
 router.get('/mine', authenticate, async (req, res) => {
+  // This route is customer-portal-only (see file header) — req.user.mobile
+  // only exists on a mobileAuth.js-issued JWT, never a staff login token.
+  // Without this guard, a staff token's missing `mobile` reached the query
+  // below as `undefined`, which knex refuses to bind at all ("Undefined
+  // binding(s) detected... [Mobile]"), crashing the whole route with a
+  // confusing 500 instead of a clean "this isn't for you."
+  if (!req.user.mobile) return sendError(res, 403, 'Customer portal access only.');
   try {
     const groups = await db('tbl_family_members as fm')
       .join('tbl_family_groups as g', 'g.Group_ID', 'fm.Group_ID')
@@ -76,6 +83,8 @@ router.get('/mine', authenticate, async (req, res) => {
 
 // ─── GET /api/family/:groupId — members + each one's contribution total ───────
 router.get('/:groupId', authenticate, async (req, res) => {
+  // Same customer-portal-only guard as GET /mine above.
+  if (!req.user.mobile) return sendError(res, 403, 'Customer portal access only.');
   try {
     const membership = await db('tbl_family_members')
       .where({ Group_ID: req.params.groupId, Tenant_ID: req.user.tenantId, Mobile: req.user.mobile, Status: 'Active' })
@@ -114,6 +123,9 @@ router.get('/:groupId', authenticate, async (req, res) => {
 router.post('/join', authenticate, async (req, res) => {
   const { inviteCode } = req.body;
   if (!inviteCode?.trim()) return sendError(res, 400, 'inviteCode is required.');
+  // Same customer-portal-only guard as the GET routes above — without it,
+  // a staff token's missing `mobile` crashes the query below the same way.
+  if (!req.user.mobile) return sendError(res, 403, 'Customer portal access only.');
 
   try {
     const group = await db('tbl_family_groups').where({ Invite_Code: inviteCode.trim().toUpperCase(), Tenant_ID: req.user.tenantId, Status: 'Active' }).first();
@@ -147,6 +159,7 @@ router.post('/:groupId/contribute', authenticate, async (req, res) => {
   const tenantId = req.user.tenantId;
   const parsedAmount = parseFloat(amount);
   if (!parsedAmount || parsedAmount <= 0) return sendError(res, 400, 'A positive amount is required.');
+  if (!req.user.mobile) return sendError(res, 403, 'Customer portal access only.');
 
   try {
     const membership = await db('tbl_family_members')

@@ -1321,12 +1321,18 @@ router.get('/accounting-journal', authenticate, requireValidBranch, async (req, 
   try {
     const tenantId = req.user.tenantId;
     const dm = modeVal(req);
-    let qb = withBranch(db('tbl_accounting_journal').where('Tenant_ID', tenantId).where('Data_Mode', dm), req).orderBy('Entry_Date', 'desc').orderBy('Journal_ID', 'desc');
+    // orderBy only applied to the final list query, not the shared `qb` —
+    // a clone that still carries an ORDER BY fails count() outright
+    // (Postgres: "column ... must appear in the GROUP BY clause or be
+    // used in an aggregate function"), same reasoning productCatalog.js's
+    // /search already follows for its own clone-then-count.
+    let qb = withBranch(db('tbl_accounting_journal').where('Tenant_ID', tenantId).where('Data_Mode', dm), req);
     if (fromDate)    qb = qb.whereRaw(`"Entry_Date" >= ?`, [fromDate]);
     if (toDate)      qb = qb.whereRaw(`"Entry_Date" <= ?`, [toDate]);
     if (sourceType)  qb = qb.where('Source_Type', sourceType);
     const [{ count }] = await qb.clone().count('Journal_ID as count');
-    const journals = await qb.limit(parseInt(limit)).offset((parseInt(page)-1)*parseInt(limit));
+    const journals = await qb.clone().orderBy('Entry_Date', 'desc').orderBy('Journal_ID', 'desc')
+      .limit(parseInt(limit)).offset((parseInt(page)-1)*parseInt(limit));
     const journalIds = journals.map(j => j.Journal_ID);
     const entries = journalIds.length > 0 ? await db('tbl_accounting_entries').where('Data_Mode', dm).whereIn('Journal_ID', journalIds).orderBy('Entry_Type','desc') : [];
     const em = {};
