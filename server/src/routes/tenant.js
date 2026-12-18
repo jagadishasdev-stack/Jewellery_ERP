@@ -655,7 +655,7 @@ router.get('/ui-theme', authenticate, async (req, res) => {
   try {
     const theme = await db('tbl_tenant_ui_theme').where({ Tenant_ID: req.user.tenantId }).first();
     return sendSuccess(res, theme || {
-      Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#3FC6E8', Text_Case: 'none',
+      Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#1B2452', Text_Case: 'none',
       Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e',
       Menu_Help_Top: false, Menu_Pawnbroking_Top: false,
     });
@@ -686,7 +686,7 @@ router.put('/ui-theme', authenticate, requirePermission('tenant_management'), [
     const payload = {
       Font_Family: Font_Family || 'Inter',
       Font_Weight: Font_Weight || 400,
-      Primary_Color: Primary_Color || '#3FC6E8',
+      Primary_Color: Primary_Color || '#1B2452',
       Text_Case: Text_Case || 'none',
       Logo_URL: Logo_URL || null,
       Logo_Size: Logo_Size || 100,

@@ -21,7 +21,7 @@ import PageTour from '../../components/PageTour';
 
 const { Title, Text } = Typography;
 
-const DEFAULTS = { Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#3FC6E8', Text_Case: 'none', Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e' };
+const DEFAULTS = { Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#1B2452', Text_Case: 'none', Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e' };
 
 export default function ThemeSettingsPage() {
   const qc = useQueryClient();
@@ -102,11 +102,11 @@ export default function ThemeSettingsPage() {
   return (
     <div className="page-wrapper">
       <div style={{
-        background: 'linear-gradient(135deg, #3FC6E8, #3FC6E8cc)',
+        background: 'var(--app-dark-grad)',
         borderRadius: 14, padding: '20px 28px', marginBottom: 20,
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         flexWrap: 'wrap', gap: 16,
-        boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+        boxShadow: '0 6px 24px rgba(10,15,35,0.45)',
       }}>
         <Space size={14} align="center">
           <div style={{

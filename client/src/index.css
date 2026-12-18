@@ -10,6 +10,13 @@
   --gold-pale:    #E6FAFD;
   --dark:         #0D2630;
   --dark-2:       #163B49;
+  /* New sidebar/header surface — a deep navy base with two soft glows
+     (indigo-violet lower-left, blue lower-right), used wherever the UI
+     needs a dark "chrome" surface instead of the bright --gold one. */
+  --app-dark-grad:
+    radial-gradient(ellipse 140% 100% at 18% 95%, rgba(90, 70, 170, 0.32) 0%, transparent 45%),
+    radial-gradient(ellipse 120% 90% at 92% 100%, rgba(45, 80, 170, 0.38) 0%, transparent 50%),
+    linear-gradient(165deg, #090d1e 0%, #10173a 50%, #1b2452 100%);
   --sidebar-w:    240px;
   --sidebar-w-sm: 80px;
   --header-h:     60px;
@@ -64,7 +71,7 @@
 }
 
 /* ── Base ────────────────────────────────────────────────────────────────────── */
-html { font-size: 14px; scroll-behavior: smooth; }
+html { font-size: 15px; scroll-behavior: smooth; }
 body {
   font-family: var(--app-font-family);
   font-weight: var(--app-font-weight);
@@ -87,13 +94,12 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 
 /* ── Sidebar ─────────────────────────────────────────────────────────────────
-   Solid brand-color surface (the exact --gold token) rather than a dark
-   panel — the Menu's own component tokens (main.jsx) sit on top of this
-   with `darkItemBg: transparent`, so this shows through every row. Text/
-   icon tokens there are tuned for a light/bright surface (dark ink, not
-   the white-on-black scheme a dark sidebar would use). ──────────────────── */
+   Deep navy "glow" surface (--app-dark-grad) — the Menu's own component
+   tokens (main.jsx) sit on top of this with `darkItemBg: transparent`, so
+   this shows through every row. Text/icon tokens there are tuned for a
+   dark surface (light ink, white-on-navy) to match. ──────────────────── */
 .ant-layout-sider {
-  background: linear-gradient(180deg, var(--gold) 0%, var(--gold) 100%) !important;
+  background: var(--app-dark-grad) !important;
 }
 /* AntD's Layout.Sider inlines its own dark background directly onto the
    nested Menu DOM node for a dark-themed Sider, which wins over the
@@ -118,7 +124,7 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 
 .erp-logo-bar {
   height: var(--header-h);
-  background: linear-gradient(135deg, var(--gold), var(--gold-light));
+  background: var(--app-dark-grad);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -151,12 +157,12 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 .ant-drawer-body .ant-menu-item,
 .ant-drawer-body .ant-menu-submenu-title {
   transition: background 0.16s ease, color 0.16s ease !important;
-  font-weight: 500 !important;
-  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  font-size: 14.5px !important;
 }
 .ant-layout-sider .ant-menu-item-selected,
 .ant-drawer-body .ant-menu-item-selected {
-  font-weight: 600 !important;
+  font-weight: 700 !important;
 }
 .ant-layout-sider .ant-menu-item-group-title {
   font-weight: 700 !important;
@@ -247,6 +253,16 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   position: sticky !important;
   top: 0 !important;
   z-index: 150 !important;
+}
+
+/* Header bar in its new dark-glow state (MainLayout's `isDarkHeader`) —
+   overrides the icon-only controls that come from other components
+   (NotificationBell, BranchSelector) and were tuned for a white bar,
+   without having to touch those files directly. !important beats their
+   inline `style={{ color: '#666' }}` etc. */
+.erp-header-dark .anticon-bell,
+.erp-header-dark .anticon-apartment {
+  color: rgba(255, 255, 255, 0.82) !important;
 }
 
 /* ── Page structure ──────────────────────────────────────────────────────────── */

@@ -798,7 +798,7 @@ function SidebarContent({ collapsed, onNavigate, currentPath, menuItems }) {
           // were permanently expanded at once. 'admin-group' is the one
           // group NOT folded into Transaction, so it keeps its old behavior.
           defaultOpenKeys={collapsed ? [] : ['admin-group']}
-          style={{ background: '#0D2630', borderRight: 0, paddingTop: 8 }}
+          style={{ background: 'var(--app-dark-grad)', borderRight: 0, paddingTop: 8 }}
           items={menuItems}
           onClick={({ key }) => { if (!key.includes('-group') && !key.includes('-div')) onNavigate(key); }}
           inlineCollapsed={collapsed}
@@ -960,8 +960,12 @@ export default function MainLayout() {
 
 
   // ── Header dynamic style for data mode ──────────────────────────────────────
-  const headerBg    = isOfficial ? '#ffffff' : modeConfig.headerBg;
-  const headerBorder = isOfficial ? '1px solid #f0f0f0' : `2px solid ${modeConfig.borderColor}`;
+  const headerBg    = isOfficial ? 'var(--app-dark-grad)' : modeConfig.headerBg;
+  const headerBorder = isOfficial ? '1px solid rgba(255,255,255,0.08)' : `2px solid ${modeConfig.borderColor}`;
+  // Official (the new dark header) and Dummy/Practice (already a dark navy,
+  // modeConfig.headerBg: '#0b1e3f') both need light icon/text — only
+  // Unofficial/Full-Inventory keeps its light warning-colored header.
+  const isDarkHeader = isOfficial || isDummy;
 
   // ── Sidebar width ─────────────────────────────────────────────────────────────
   const siderWidth    = 240;
@@ -982,7 +986,7 @@ export default function MainLayout() {
           width={siderWidth}
           collapsedWidth={collapsedWidth}
           style={{
-            background: '#0D2630',
+            background: 'var(--app-dark-grad)',
             position: 'fixed',
             height: '100vh',
             left: 0, top: 0,
@@ -1012,7 +1016,7 @@ export default function MainLayout() {
           styles={{
             body: {
               padding: 0, overflowY: 'auto',
-              background: '#3FC6E8',
+              background: 'var(--app-dark-grad)',
             },
             header: { display: 'none' }, wrapper: { boxShadow: '4px 0 20px rgba(0,0,0,0.3)' },
           }}
@@ -1054,7 +1058,7 @@ export default function MainLayout() {
         )}
 
         {/* Header */}
-        <Header style={{
+        <Header className={isDarkHeader ? 'erp-header-dark' : undefined} style={{
           background:    headerBg,
           borderBottom:  headerBorder,
           padding:       '0 16px',
@@ -1081,12 +1085,12 @@ export default function MainLayout() {
                   : (siderCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />)
                 }
                 onClick={() => isMobile ? setMobileDrawerOpen(v => !v) : setSiderCollapsed(v => !v)}
-                style={{ fontSize: 18, color: '#555', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ fontSize: 18, color: isDarkHeader ? 'rgba(255,255,255,0.85)' : '#555', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               />
             )}
             {/* Company name on desktop */}
             {!isMobile && (
-              <Text style={{ fontSize: 13, color: '#888', fontWeight: 500 }}>
+              <Text style={{ fontSize: 13, color: isDarkHeader ? 'rgba(255,255,255,0.65)' : '#888', fontWeight: 500 }}>
                 {user?.companyName}
               </Text>
             )}
@@ -1101,7 +1105,7 @@ export default function MainLayout() {
                 type="text"
                 icon={<SearchOutlined />}
                 onClick={() => setSearchOpen(true)}
-                style={{ fontSize: 16, color: '#555', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ fontSize: 16, color: isDarkHeader ? 'rgba(255,255,255,0.85)' : '#555', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               />
             </Tooltip>
 
@@ -1130,7 +1134,7 @@ export default function MainLayout() {
                   {(user?.fullName || user?.username || 'U').charAt(0).toUpperCase()}
                 </Avatar>
                 {!isMobile && (
-                  <Text style={{ fontSize: 13, fontWeight: 500, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Text style={{ fontSize: 13, fontWeight: 500, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: isDarkHeader ? 'rgba(255,255,255,0.92)' : undefined }}>
                     {user?.fullName || user?.username}
                   </Text>
                 )}
@@ -1144,14 +1148,14 @@ export default function MainLayout() {
              collapses overflow items into a "More" (…) submenu on its own —
              no extra work needed for the large item count here. ──────────── */}
         {isHeaderLayout && (
-          <div style={{ background: '#3FC6E8', position: 'sticky', top: 60, zIndex: 140, boxShadow: '0 1px 4px rgba(0,0,0,.1)' }}>
+          <div style={{ background: 'var(--app-dark-grad)', position: 'sticky', top: 60, zIndex: 140, boxShadow: '0 1px 4px rgba(0,0,0,.1)' }}>
             <Menu
               theme="dark"
               mode="horizontal"
               selectedKeys={[currentFullPath]}
               items={menuItems}
               onClick={({ key }) => { if (!key.includes('-group') && !key.includes('-div')) handleNavigate(key); }}
-              style={{ background: '#3FC6E8', borderBottom: 0 }}
+              style={{ background: 'transparent', borderBottom: 0 }}
             />
           </div>
         )}

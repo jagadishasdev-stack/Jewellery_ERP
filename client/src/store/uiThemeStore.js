@@ -69,7 +69,7 @@ const lightenColor = (hex, amount = 0.2) => {
 export const applyThemeToDocument = (theme) => {
   if (!theme) return;
   const root = document.documentElement;
-  const primary = theme.Primary_Color || '#3FC6E8';
+  const primary = theme.Primary_Color || '#1B2452';
   root.style.setProperty('--gold', primary);
   root.style.setProperty('--gold-light', lightenColor(primary, 0.18));
   root.style.setProperty('--app-font-family', `'${theme.Font_Family || 'Inter'}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`);

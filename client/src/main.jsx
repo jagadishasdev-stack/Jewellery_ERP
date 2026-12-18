@@ -33,7 +33,9 @@ const queryClient = new QueryClient({
 // so antd's own components (which read tokens at render time, not CSS vars)
 // pick up the admin's font/color choice too.
 const buildErpTheme = (theme) => {
-  const primary = theme?.Primary_Color || '#3FC6E8';
+  // Standard brand color is the sidebar's own navy tone — admins can still
+  // override it anytime from Theme Settings (tbl_tenant_ui_theme).
+  const primary = theme?.Primary_Color || '#1B2452';
   const fontFamily = theme?.Font_Family
     ? `'${theme.Font_Family}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`
     : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
@@ -45,9 +47,9 @@ const buildErpTheme = (theme) => {
     colorLink:           primary,
     colorLinkHover:      '#6FD4EE',
     fontFamily,
-    fontSize:            14,
-    fontSizeSM:          12,
-    fontSizeLG:          16,
+    fontSize:            15,
+    fontSizeSM:          13,
+    fontSizeLG:          17,
     fontWeightStrong,
     borderRadius:        8,
     borderRadiusLG:      10,
@@ -78,38 +80,37 @@ const buildErpTheme = (theme) => {
       bodyBg:   '#F4F5F7',
     },
     Menu: {
-      // Transparent so the Sider's own solid --gold surface (index.css)
+      // Transparent so the Sider's own --app-dark-grad surface (index.css)
       // shows through instead of a flat block — a submenu's own slightly-
       // darker panel still reads as "nested" against it via
-      // darkSubMenuItemBg below. The sidebar surface is now the bright
-      // brand color itself, so every text/tint token here is tuned for a
-      // LIGHT background (dark ink, dark overlays) rather than the
-      // white-on-near-black scheme a dark panel would use.
+      // darkSubMenuItemBg below. The sidebar surface is a deep navy glow,
+      // so every text/tint token here is tuned for a DARK background
+      // (light ink, light overlays).
       darkItemBg:              'transparent',
-      darkSubMenuItemBg:       'rgba(0,0,0,0.10)',
+      darkSubMenuItemBg:       'rgba(0,0,0,0.18)',
       // A solid white pill for the active row — reads clearly against the
-      // brand-colored surface without needing a second hue.
-      darkItemSelectedBg:      'rgba(255,255,255,0.9)',
-      darkItemSelectedColor:   '#0D2630',
-      darkItemHoverBg:         'rgba(255,255,255,0.22)',
-      darkItemHoverColor:      '#0D2630',
-      darkItemColor:           '#0D2630',
-      darkGroupTitleColor:     'rgba(13,38,48,0.65)',
-      // The horizontal header-layout menu bar (MainLayout.jsx) is now the
-      // same --gold cyan as the bar itself — AntD's own default for this
-      // (`horizontalItemSelectedBg: colorPrimary`) would make the selected
-      // item's highlight vanish into an identical-color bar, so it gets
-      // the same white-pill treatment as the sidebar's selected row.
-      horizontalItemSelectedBg:    'rgba(255,255,255,0.9)',
-      horizontalItemSelectedColor: '#0D2630',
-      horizontalItemHoverColor:    '#0D2630',
+      // dark navy surface without needing a second hue.
+      darkItemSelectedBg:      'rgba(255,255,255,0.92)',
+      darkItemSelectedColor:   '#10173a',
+      darkItemHoverBg:         'rgba(255,255,255,0.12)',
+      darkItemHoverColor:      '#ffffff',
+      darkItemColor:           'rgba(255,255,255,0.82)',
+      darkGroupTitleColor:     'rgba(255,255,255,0.5)',
+      // The horizontal header-layout menu bar (MainLayout.jsx) now sits on
+      // the same dark navy surface as the header — AntD's own default for
+      // this (`horizontalItemSelectedBg: colorPrimary`) would make the
+      // selected item's highlight vanish into an identical-color bar, so
+      // it gets the same white-pill treatment as the sidebar's selected row.
+      horizontalItemSelectedBg:    'rgba(255,255,255,0.92)',
+      horizontalItemSelectedColor: '#10173a',
+      horizontalItemHoverColor:    '#ffffff',
       itemBorderRadius:        10,
       subMenuItemBorderRadius: 8,
-      itemHeight:              42,
+      itemHeight:              44,
       itemMarginBlock:         3,
       itemMarginInline:        10,
-      iconSize:                15,
-      collapsedIconSize:       17,
+      iconSize:                16,
+      collapsedIconSize:       18,
     },
     Card: {
       borderRadiusLG: 10,

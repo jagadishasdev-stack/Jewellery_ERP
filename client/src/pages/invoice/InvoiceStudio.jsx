@@ -1019,7 +1019,7 @@ export default function InvoiceStudio() {
           borderRadius: 14, padding: '20px 28px', marginBottom: 20,
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           flexWrap: 'wrap', gap: 16,
-          boxShadow: '0 6px 24px rgba(63,198,232,0.28)',
+          boxShadow: '0 6px 24px rgba(10,15,35,0.45)',
         }}>
           <Space size={14} align="center">
             <div style={{
