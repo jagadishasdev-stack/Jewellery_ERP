@@ -39,6 +39,7 @@ import { useUiThemeStore } from '../../store/uiThemeStore';
 import { useNavLayoutStore } from '../../store/navLayoutStore';
 import { useBwThemeStore } from '../../store/bwThemeStore';
 import SplashGate from '../SplashGate';
+import BillingAgentWidget from '../ai/BillingAgentWidget';
 
 const { Sider, Header, Content } = Layout;
 const { Text } = Typography;
@@ -1226,6 +1227,10 @@ export default function MainLayout() {
            Only ever shows right after a real login (authStore.justLoggedIn),
            never on a plain page refresh. Renders null otherwise. ──────────── */}
       <SplashGate />
+
+      {/* ── AI Billing Assistant — floating, every page, staff with sales
+           permission only (same gate buildMenuItems uses for Billing/POS). */}
+      <BillingAgentWidget />
 
       {/* ── "Log in as tenant" banner — always visible while impersonating,
            on every screen regardless of layout, so this never reads as a

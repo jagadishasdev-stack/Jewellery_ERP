@@ -89,6 +89,7 @@ const permissionsRoutes = require('./routes/permissions');
 const excelImportRoutes = require('./routes/excelImport');
 const syncRoutes = require('./routes/sync');
 const downloadsRoutes = require('./routes/downloads');
+const aiAgentRoutes = require('./routes/aiAgent');
 const { core: savingsAppCoreRoutes, razorpayV2: savingsAppRazorpayV2Routes } = require('./routes/savingsAppCore');
 
 const app = express();
@@ -270,6 +271,7 @@ app.use('/api/permissions', permissionsRoutes);
 app.use('/api/excel-import', excelImportRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/downloads', downloadsRoutes);
+app.use('/api/ai-agent', aiAgentRoutes);
 // Serve uploaded files as static assets
 app.use('/uploads', require('express').static(require('./utils/uploadsDir').getUploadsRoot()));
 // Serve companion app installers (desktop .dmg/.exe, mobile .apk) as static downloads

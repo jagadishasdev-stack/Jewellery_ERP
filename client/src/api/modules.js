@@ -926,3 +926,8 @@ export const syncApi = {
 export const downloadsApi = {
   list: () => api.get('/downloads'),
 };
+
+// ─── AI Billing Agent (server/src/routes/aiAgent.js) ──────────────────────────
+export const aiAgentApi = {
+  chat: (message, conversationHistory) => api.post('/ai-agent/chat', { message, conversationHistory }),
+};
