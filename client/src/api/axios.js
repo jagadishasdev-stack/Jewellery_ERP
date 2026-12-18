@@ -1,7 +1,14 @@
 import axios from 'axios';
 
+// Blank (dev server / Electron desktop, same-origin via Vite's proxy or the
+// Express server serving the built client itself) resolves relative to the
+// current origin, same as always. Set to the deployed backend's URL (e.g.
+// a Render URL) for a Vercel build, where the client and API are on
+// different domains.
+export const API_ORIGIN = import.meta.env.VITE_API_URL || '';
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: `${API_ORIGIN}/api`,
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });

@@ -37,21 +37,10 @@ const { auditLog } = require('../utils/auditLogger');
 const { applyStockVisibility, modeVal, excludeHiddenStockSales } = require('../utils/dataModeFilter');
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-const { getUploadsRoot } = require('../utils/uploadsDir');
+const objectStorage = require('../utils/objectStorage');
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => {
-      const dir = path.join(getUploadsRoot(), 'catalog');
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      cb(null, dir);
-    },
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname);
-      cb(null, `${req.user.tenantId}_${Date.now()}${ext}`);
-    },
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (/image\/(jpeg|png|webp|gif)/.test(file.mimetype)) cb(null, true);
@@ -179,7 +168,8 @@ router.post('/upload-image', authenticate, upload.single('image'), async (req, r
       return sendError(res, 404, 'Stock item not found. Cannot upload image for non-existent inventory item.');
     }
 
-    const imageUrl = `/uploads/catalog/${req.file.filename}`;
+    const catalogFilename = `${req.user.tenantId}_${Date.now()}${path.extname(req.file.originalname)}`;
+    const imageUrl = await objectStorage.putPublic(`catalog/${catalogFilename}`, req.file.buffer, req.file.mimetype);
     const isPrimary = parseInt(sort_order) === 0 && !(await db('tbl_product_images')
       .where({ Tenant_ID: ornament.Tenant_ID })
       .modify(qb => {

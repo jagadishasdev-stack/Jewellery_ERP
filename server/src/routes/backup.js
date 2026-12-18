@@ -10,14 +10,13 @@
  * every tenant-scoped table at once, unlike routine day-to-day actions.
  */
 const router = require('express').Router();
-const fs = require('fs');
 const { body, validationResult } = require('express-validator');
 const db = require('../db/tenantDb').tenantDb;
 const controlDb = require('../db/knex');
 const { sendSuccess, sendError, sendValidationError } = require('../utils/response');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { runBackupForTenant } = require('../services/backupService');
-const { getTenantBackupDir } = require('../utils/backupDir');
+const objectStorage = require('../utils/objectStorage');
 
 const ROW_CAP = 5000; // a hard cap per table, surfaced via `truncated`, not silent — only for the quick browser-download /export route below; the scheduled/manual disk backups below are deliberately uncapped
 
@@ -80,13 +79,14 @@ const ALLOWED_INTERVALS = [15, 30, 60, 120, 360, 1440]; // minutes: 15m, 30m, 1h
 router.get('/settings', authenticate, requirePermission('tenant_management'), async (req, res) => {
   try {
     const row = await controlDb('tbl_tenant_backup_settings').where({ Tenant_ID: req.user.tenantId }).first();
-    const backupDir = getTenantBackupDir(req.user.tenantId);
     return sendSuccess(res, {
       ...(row || {
         Tenant_ID: req.user.tenantId, Enabled: false, Interval_Minutes: 15, Retention_Count: 96,
         Last_Run_At: null, Last_Status: null, Last_Error: null,
       }),
-      Backup_Dir: backupDir,
+      Backup_Dir: objectStorage.R2_ENABLED
+        ? `${objectStorage.PRIVATE_BUCKET}/backups/${req.user.tenantId}`
+        : `backups/${req.user.tenantId}`,
     });
   } catch (err) {
     return sendError(res, 500, 'Failed to load backup settings.');
@@ -150,10 +150,10 @@ router.post('/run-now', authenticate, requirePermission('tenant_management'), as
 });
 
 // ─── GET /api/backup/download/:backupId/:format ─────────────────────────────
-// Streams a previously-written .sql or .json file back from disk — the
-// browser download these produce on demand (GET /export above) never
-// touches disk, but files written by the scheduler/run-now live only on
-// this server's filesystem until downloaded this way.
+// Streams a previously-written .sql or .json file back from the private R2
+// bucket (see services/backupService.js) — proxied through this
+// authenticated route rather than a redirect to a signed URL, so the R2
+// bucket itself never needs to be reachable directly or CORS-configured.
 router.get('/download/:backupId/:format', authenticate, requirePermission('tenant_management'), async (req, res) => {
   try {
     const { backupId, format } = req.params;
@@ -163,10 +163,18 @@ router.get('/download/:backupId/:format', authenticate, requirePermission('tenan
       .where({ Backup_ID: backupId, Tenant_ID: req.user.tenantId }).first();
     if (!row) return sendError(res, 404, 'Backup not found.');
 
-    const filePath = format === 'sql' ? row.Sql_File_Path : row.Json_File_Path;
-    if (!filePath || !fs.existsSync(filePath)) return sendError(res, 404, 'Backup file no longer exists on disk.');
+    const key = format === 'sql' ? row.Sql_File_Path : row.Json_File_Path;
+    if (!key) return sendError(res, 404, 'Backup file no longer exists.');
 
-    return res.download(filePath);
+    let buffer;
+    try {
+      buffer = await objectStorage.getObjectBuffer(objectStorage.PRIVATE_BUCKET, key);
+    } catch {
+      return sendError(res, 404, 'Backup file no longer exists.');
+    }
+    res.setHeader('Content-Disposition', `attachment; filename="${key.split('/').pop()}"`);
+    res.setHeader('Content-Type', format === 'sql' ? 'application/sql' : 'application/json');
+    return res.send(buffer);
   } catch (err) {
     return sendError(res, 500, 'Failed to download backup file.');
   }

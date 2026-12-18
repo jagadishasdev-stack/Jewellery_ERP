@@ -21,7 +21,6 @@
  */
 const router = require('express').Router();
 const multer = require('multer');
-const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../../db/knex'); // control-plane connection — same as superAdmin.js
@@ -38,6 +37,7 @@ const { getTenantDb } = require('../../db/tenantDbResolver');
 const { runWithTenantDb } = require('../../db/tenantDb');
 const { runMigration } = require('./migrationProcessor');
 const { buildReconciliation } = require('./migrationReconcile');
+const objectStorage = require('../../utils/objectStorage');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -139,7 +139,7 @@ router.post('/:id/files', authenticate, requireSuperAdmin, requireMigrationReaut
     const saved = [];
     for (const file of req.files) {
       const ext = file.originalname.toLowerCase().split('.').pop();
-      const storagePath = saveUploadedFile(req.params.id, file);
+      const storagePath = await saveUploadedFile(req.params.id, file);
       const [row] = await db('migration_files').insert({
         Migration_ID: req.params.id, File_Name: file.originalname, File_Type: ext,
         File_Size: file.size, Storage_Path: storagePath,
@@ -171,7 +171,7 @@ router.post('/:id/analyze', authenticate, requireSuperAdmin, requireMigrationRea
 
     const sheets = [];
     for (const fileRow of fileRows) {
-      const buffer = fs.readFileSync(fileRow.Storage_Path);
+      const buffer = await objectStorage.getObjectBuffer(objectStorage.PRIVATE_BUCKET, fileRow.Storage_Path);
       const parsed = parseUploadedFiles([{ originalname: fileRow.File_Name, buffer }]);
       for (const sheet of parsed) {
         const headers = sheet.rows.length ? Object.keys(sheet.rows[0]) : [];

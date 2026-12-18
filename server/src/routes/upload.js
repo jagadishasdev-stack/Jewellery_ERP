@@ -1,49 +1,34 @@
 /**
  * File Upload Route — logo, stamp, signature for Invoice Studio
- * Saves files to /server/uploads/ and returns URL
+ * Stored in Cloudflare R2 (see utils/objectStorage.js) — not local disk —
+ * so files survive Render's free-tier ephemeral filesystem.
  */
 const router = require('express').Router();
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
 const { sendSuccess, sendError } = require('../utils/response');
 const { authenticate } = require('../middleware/auth');
-const { getUploadsRoot } = require('../utils/uploadsDir');
+const objectStorage = require('../utils/objectStorage');
 
 // The single source of truth for which upload sub-folders exist — used to
-// create them below, to pick a safe destination for a new upload, AND to
-// validate `type` on delete (see the DELETE route further down).
+// pick a safe destination for a new upload AND to validate `type` on
+// delete (see the DELETE route further down).
 const UPLOAD_TYPES = ['logos', 'stamps', 'signatures', 'scheme-groups', 'approval-items'];
 
-// Ensure upload dirs exist
-UPLOAD_TYPES.forEach(d => {
-  const full = path.join(getUploadsRoot(), d);
-  if (!fs.existsSync(full)) fs.mkdirSync(full, { recursive: true });
-});
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const type = req.query.type || 'logos'; // logos | stamps | signatures | scheme-groups | approval-items
-    const folder = UPLOAD_TYPES.includes(type) ? type : 'logos';
-    cb(null, path.join(getUploadsRoot(), folder));
-  },
-  filename: (req, file, cb) => {
-    const tenantId = req.user?.tenantId || 'unknown';
-    const ext = path.extname(file.originalname).toLowerCase();
-    const name = `${tenantId}_${Date.now()}${ext}`;
-    cb(null, name);
-  },
-});
+const MIME_BY_EXT = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+  '.svg': 'image/svg+xml', '.gif': 'image/gif', '.webp': 'image/webp',
+};
 
 const fileFilter = (req, file, cb) => {
-  const allowed = ['.jpg','.jpeg','.png','.svg','.gif','.webp'];
+  const allowed = Object.keys(MIME_BY_EXT);
   const ext = path.extname(file.originalname).toLowerCase();
   if (allowed.includes(ext)) cb(null, true);
   else cb(new Error('Only image files allowed (JPG, PNG, SVG, GIF, WEBP)'), false);
 };
 
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   fileFilter,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
 });
@@ -63,36 +48,40 @@ router.post('/image', authenticate, (req, res, next) => {
     if (err) return sendError(res, 400, err.message || 'Upload failed.');
     next();
   });
-}, (req, res) => {
+}, async (req, res) => {
   if (!req.file) return sendError(res, 400, 'No file uploaded or invalid file type.');
 
-  const type = req.query.type || 'logos';
-  const url = `/uploads/${type}/${req.file.filename}`;
+  const type = UPLOAD_TYPES.includes(req.query.type) ? req.query.type : 'logos';
+  const tenantId = req.user?.tenantId || 'unknown';
+  const ext = path.extname(req.file.originalname).toLowerCase();
+  const filename = `${tenantId}_${Date.now()}${ext}`;
 
-  return sendSuccess(res, {
-    url,
-    filename: req.file.filename,
-    originalname: req.file.originalname,
-    size: req.file.size,
-    type,
-  }, 'File uploaded successfully.');
+  try {
+    const url = await objectStorage.putPublic(`${type}/${filename}`, req.file.buffer, MIME_BY_EXT[ext]);
+    return sendSuccess(res, {
+      url,
+      filename,
+      originalname: req.file.originalname,
+      size: req.file.size,
+      type,
+    }, 'File uploaded successfully.');
+  } catch (err) {
+    return sendError(res, 500, `Upload failed: ${err.message}`);
+  }
 });
 
 // ── DELETE /api/upload/image ───────────────────────────────────────────────────
-router.delete('/image', authenticate, (req, res) => {
+router.delete('/image', authenticate, async (req, res) => {
   const { filename, type = 'logos' } = req.body;
   if (!filename) return sendError(res, 400, 'Filename required.');
-  // `type` used to go straight into path.join() unchecked, unlike the
+  // `type` used to go straight into the object key unchecked, unlike the
   // upload destination above which whitelists it — a caller could pass
-  // type: '../../../../etc' (or any other traversal) and path.join would
-  // walk right out of the uploads directory, letting an authenticated user
-  // delete arbitrary files the Node process has permission to remove.
-  // path.basename(filename) alone doesn't help since `type` is a separate,
-  // unsanitized path segment.
+  // type: '../../../../etc' (or any other traversal) and walk the key
+  // outside the intended folder. path.basename(filename) alone doesn't
+  // help since `type` is a separate, unsanitized path segment.
   if (!UPLOAD_TYPES.includes(type)) return sendError(res, 400, 'Invalid type.');
-  const filePath = path.join(getUploadsRoot(), type, path.basename(filename));
   try {
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    await objectStorage.deleteObject(objectStorage.PUBLIC_BUCKET, `${type}/${path.basename(filename)}`);
     return sendSuccess(res, null, 'File deleted.');
   } catch { return sendError(res, 500, 'Failed to delete file.'); }
 });

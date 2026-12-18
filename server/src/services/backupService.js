@@ -17,11 +17,12 @@
  * data, and that needs its own careful, separately-reviewed effort.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const dayjs = require('dayjs');
 const controlDb = require('../db/knex');
 const { getTenantDb } = require('../db/tenantDbResolver');
-const { getTenantBackupDir } = require('../utils/backupDir');
+const objectStorage = require('../utils/objectStorage');
 
 const BATCH_SIZE = 500;
 
@@ -56,10 +57,14 @@ async function runBackupForTenant(tenantId, triggerType = 'scheduled') {
     const db = await getTenantDb(tenantId);
     const tables = await discoverTenantTables(db);
 
-    const tenantDir = getTenantBackupDir(tenantId);
+    // Written to a scratch tmp dir first, then uploaded to R2 (see below) —
+    // Render's free-tier filesystem is ephemeral, so nothing here is meant
+    // to survive on local disk past this function returning.
     const stamp = dayjs(startedAt).format('YYYY-MM-DD_HH-mm-ss');
-    const sqlPath = path.join(tenantDir, `backup-${stamp}.sql`);
-    const jsonPath = path.join(tenantDir, `backup-${stamp}.json`);
+    const sqlPath = path.join(os.tmpdir(), `backup-${tenantId}-${stamp}.sql`);
+    const jsonPath = path.join(os.tmpdir(), `backup-${tenantId}-${stamp}.json`);
+    const sqlKey = `backups/${tenantId}/backup-${stamp}.sql`;
+    const jsonKey = `backups/${tenantId}/backup-${stamp}.json`;
 
     const sqlStream = fs.createWriteStream(sqlPath, { mode: 0o600 });
     sqlStream.write(
@@ -107,9 +112,15 @@ async function runBackupForTenant(tenantId, triggerType = 'scheduled') {
     const sqlSize = fs.statSync(sqlPath).size;
     const jsonSize = fs.statSync(jsonPath).size;
 
+    await objectStorage.putPrivate(sqlKey, fs.readFileSync(sqlPath), 'application/sql');
+    await objectStorage.putPrivate(jsonKey, fs.readFileSync(jsonPath), 'application/json');
+    fs.unlinkSync(sqlPath);
+    fs.unlinkSync(jsonPath);
+
     await controlDb('tbl_backup_history').where({ Backup_ID: historyId }).update({
       Finished_At: new Date(), Status: 'success',
-      Sql_File_Path: sqlPath, Json_File_Path: jsonPath,
+      // These now hold R2 object keys (private bucket), not local paths.
+      Sql_File_Path: sqlKey, Json_File_Path: jsonKey,
       Sql_Size_Bytes: sqlSize, Json_Size_Bytes: jsonSize,
       Row_Count: totalRows, Table_Count: tables.length,
     });
@@ -152,9 +163,9 @@ async function pruneOldBackups(tenantId) {
     .orderBy('Started_At', 'desc')
     .offset(retain);
   for (const row of old) {
-    for (const p of [row.Sql_File_Path, row.Json_File_Path]) {
-      if (p && fs.existsSync(p)) {
-        try { fs.unlinkSync(p); } catch (_) { /* best-effort cleanup */ }
+    for (const key of [row.Sql_File_Path, row.Json_File_Path]) {
+      if (key) {
+        try { await objectStorage.deleteObject(objectStorage.PRIVATE_BUCKET, key); } catch (_) { /* best-effort cleanup */ }
       }
     }
     await controlDb('tbl_backup_history').where({ Backup_ID: row.Backup_ID }).del();

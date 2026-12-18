@@ -63,3 +63,6 @@ GoogleService-Info.plist
 # history stays exactly where it already lives.
 /Image_App/
 /savings_app/
+.vercel
+.env*
+!.env.example

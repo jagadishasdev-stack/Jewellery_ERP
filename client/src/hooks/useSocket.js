@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { useAuthStore } from '../store/authStore';
+import { API_ORIGIN } from '../api/axios';
 
 let socketInstance = null;
 
@@ -12,7 +13,7 @@ export const useSocket = () => {
     if (!user) return;
 
     if (!socketInstance) {
-      socketInstance = io('/display', {
+      socketInstance = io(`${API_ORIGIN}/display`, {
         transports: ['websocket'],
         reconnection: true,
         reconnectionDelay: 1000,

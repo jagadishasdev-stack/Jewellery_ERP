@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { formatCurrency, formatWeight } from '../../utils/calculations';
 import { displayApi, goldRateApi } from '../../api/modules';
+import { API_ORIGIN } from '../../api/axios';
 
 /**
  * Customer-facing display screen.
@@ -52,7 +53,7 @@ export default function CustomerDisplayPage() {
     document.addEventListener('keydown', block);
     document.addEventListener('contextmenu', block);
 
-    socketRef.current = io('/display', {
+    socketRef.current = io(`${API_ORIGIN}/display`, {
       transports: ['websocket'],
       reconnection: true,
       reconnectionDelay: 500,

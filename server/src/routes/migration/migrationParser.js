@@ -9,8 +9,8 @@
  */
 const XLSX = require('xlsx');
 const AdmZip = require('adm-zip');
-const fs = require('fs');
 const path = require('path');
+const objectStorage = require('../../utils/objectStorage');
 
 /**
  * Parses a single Excel/CSV buffer into { sheetName: rows[] } for every
@@ -75,20 +75,20 @@ function parseUploadedFiles(files) {
 }
 
 /**
- * Persists an uploaded file to disk under server/uploads/migrations/
- * {migrationId}/ — temporary storage, not permanent (doc §4's own
- * guidance) — cleaned up by a retention sweep once a migration reaches a
- * terminal state past a retention window (not built in this pass; the
- * storage path is recorded in migration_files for that future sweep to
- * use).
+ * Persists an uploaded file to the private R2 bucket under
+ * migrations/{migrationId}/ — temporary storage, not permanent (doc §4's
+ * own guidance) — cleaned up by a retention sweep once a migration reaches
+ * a terminal state past a retention window (not built in this pass; the
+ * storage key is recorded in migration_files for that future sweep to
+ * use). Never on local disk — Render's free tier has no persistent
+ * filesystem, and these files are only needed for the lifetime of one
+ * migration run anyway.
  */
-function saveUploadedFile(migrationId, file) {
-  const dir = path.join(__dirname, '..', '..', '..', 'uploads', 'migrations', migrationId);
-  fs.mkdirSync(dir, { recursive: true });
+async function saveUploadedFile(migrationId, file) {
   const safeName = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-  const fullPath = path.join(dir, safeName);
-  fs.writeFileSync(fullPath, file.buffer);
-  return fullPath;
+  const key = `migrations/${migrationId}/${safeName}`;
+  await objectStorage.putPrivate(key, file.buffer);
+  return key;
 }
 
 module.exports = { parseWorkbookAllSheets, extractZipEntries, parseUploadedFiles, saveUploadedFile };
