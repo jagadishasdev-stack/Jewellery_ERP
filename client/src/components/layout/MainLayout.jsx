@@ -69,9 +69,14 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   const helpTop = !isAdminUser || !!menuPlacement.helpTop;
   const pawnbrokingTop = !isAdminUser || !!menuPlacement.pawnbrokingTop;
 
+  // Dashboard/Downloads stay top-level for regular staff (their landing
+  // page/install links, with no Admin dropdown to find them in otherwise)
+  // but move into Admin for admin users, who already have dashboard-type
+  // pages nested there — same "declutter the top level for admins only"
+  // pattern as helpTop/pawnbrokingTop above.
   const items = [
-    { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-    { key: '/downloads', icon: <DesktopOutlined />, label: '📥 Downloads' },
+    ...(!isAdminUser ? [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' }] : []),
+    ...(!isAdminUser ? [{ key: '/downloads', icon: <DesktopOutlined />, label: '📥 Downloads' }] : []),
     ...(helpTop ? [{ key: '/help', icon: <QuestionCircleOutlined />, label: '❓ Help / How to Use' }] : []),
   ];
 
@@ -501,10 +506,13 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
 
   let adminGroup = null;
   if (permissions.global_master || permissions.tenant_management) {
-    const adminChildren = [];
+    const adminChildren = [
+      { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
+      { key: '/downloads', icon: <DesktopOutlined />, label: '📥 Downloads' },
+    ];
     if (!helpTop) adminChildren.push({ key: '/help', icon: <QuestionCircleOutlined />, label: '❓ Help / How to Use' });
     if (!pawnbrokingTop && isEnabled('pawnbroking')) adminChildren.push({ key: '/pawnbroking', icon: <BankOutlined />, label: 'Pawnbroking' });
-    if (!helpTop || (!pawnbrokingTop && isEnabled('pawnbroking'))) adminChildren.push({ key: 'admin-placement-div', type: 'divider' });
+    adminChildren.push({ key: 'admin-placement-div', type: 'divider' });
     if (permissions.global_master || permissions.tenant_management) {
       if (isEnabled('advanced_analytics_dashboard')) adminChildren.push({ key: '/admin/dashboard', label: '📊 Analytics Dashboard' });
       if (isEnabled('audit_logs')) adminChildren.push({ key: '/admin/audit', label: '🔐 Audit & Security' });
