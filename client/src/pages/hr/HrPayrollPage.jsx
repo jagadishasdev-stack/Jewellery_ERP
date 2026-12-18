@@ -87,7 +87,19 @@ function SalaryStructureTab() {
       </Select>
       {userId && (
         <Card style={{ maxWidth: 500 }}>
-          <Form layout="vertical" initialValues={structure} onFinish={(v) => save.mutate(v)} key={userId + (structure?.Structure_ID || '')}>
+          <Form
+            layout="vertical"
+            // structure.Effective_From comes back from the API as a raw
+            // 'YYYY-MM-DD' string (Postgres date columns are never parsed
+            // into a JS Date — see db/knex.js's type-parser comment) —
+            // AntD's DatePicker needs an actual dayjs instance, not a
+            // string, or it crashes calling .locale() on it. A Form's own
+            // initialValues also silently wins over a same-named
+            // Form.Item's initialValue, so this has to be fixed here, not
+            // by the (now-removed) initialValue on the field below.
+            initialValues={structure ? { ...structure, Effective_From: structure.Effective_From ? dayjs(structure.Effective_From) : dayjs() } : { Effective_From: dayjs() }}
+            onFinish={(v) => save.mutate(v)} key={userId + (structure?.Structure_ID || '')}
+          >
             <Row gutter={12}>
               <Col span={12}><Form.Item name="Basic" label="Basic (₹/mo)" rules={[{ required: true }]}><InputNumber style={{ width: '100%' }} min={0} /></Form.Item></Col>
               <Col span={12}><Form.Item name="HRA" label="HRA (₹/mo)"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item></Col>
@@ -95,7 +107,7 @@ function SalaryStructureTab() {
               <Col span={12}><Form.Item name="Other_Allowance" label="Other Allowance (₹/mo)"><InputNumber style={{ width: '100%' }} min={0} /></Form.Item></Col>
               <Col span={12}><Form.Item name="PF_Pct" label="PF %"><InputNumber style={{ width: '100%' }} min={0} step={0.1} /></Form.Item></Col>
               <Col span={12}><Form.Item name="ESI_Pct" label="ESI %"><InputNumber style={{ width: '100%' }} min={0} step={0.1} /></Form.Item></Col>
-              <Col span={24}><Form.Item name="Effective_From" label="Effective From" initialValue={dayjs()} rules={[{ required: true }]}><DatePicker style={{ width: '100%' }} /></Form.Item></Col>
+              <Col span={24}><Form.Item name="Effective_From" label="Effective From" rules={[{ required: true }]}><DatePicker style={{ width: '100%' }} /></Form.Item></Col>
             </Row>
             <Button type="primary" htmlType="submit" block loading={save.isPending} style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save</Button>
           </Form>
