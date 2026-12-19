@@ -95,6 +95,15 @@ import tool.
 | `scheme`, `scheme_details` | `tbl_saving_scheme_master`, `tbl_scheme_master`/`tbl_scheme_groups` | The new schema's savings-scheme module is already far more developed than legacy — treat legacy scheme data as a data *source* feeding the richer new structure, not a 1:1 column copy. |
 | `sas`, `sas_detail`, `subsas` | `tbl_scheme_members` / `tbl_scheme_transactions` | |
 | `denomination_collection*` | `tbl_scheme_transactions` (`Payment_Mode`/`Amount`) | |
+| `groups` | `tbl_scheme_groups` | **Resolved 2026-12-19** (see "Still unresolved" note below for how). `code`→`Group_Code`, `Scheme_id`→`Scheme_ID`, `description`→`Group_Name`, `AMOUNT`→`Monthly_Amount`, `no_of_members`→`Member_Limit`, `created_date`→`Start_Date`. Legacy has no `Tenant_ID`/`Group_ID` surrogate key — generate one, same as every other legacy table. |
+| `member`, `members` | `tbl_scheme_members` | **Resolved 2026-12-19.** `mgroup`+`member_no`→`Group_ID` (remap the legacy natural key, same pattern as `stock.tagno`), `name`→`Member_Name`, `mobile`→`Mobile`, `email`→`Email`, `address1`→`Address_Line1`, `panno`→`PAN_No`, `dob`→`DOB`, `scheme_amount`→`Installment_Amount`, `g_balance`→`Gold_Balance_Grams`, `m_introducer`→`Introducer_Member_ID`, `created_date`→`Joining_Date`. This was a gold-savings-scheme member record, not a separate loyalty-club concept — see resolution note. |
+| `member_ledger`, `member_ledger_del` | `tbl_scheme_transactions` | **`member_ledger` resolved 2026-12-19**: `voucher_no`→`Receipt_Number`, `voucher_date`→`Payment_Date`, `member_id`→`Member_ID`, `AMOUNT`→`Amount`, `pmode`→`Payment_Mode`, `branch`→`Branch_ID`, `remark`→`Notes`. Gap: legacy carries a per-receipt `gross_wt` (gold grams bought that installment) that `tbl_scheme_transactions` has no column for — `tbl_scheme_members.Gold_Balance_Grams` is only a running total, not per-transaction; decide at import time whether to add a column or accept the loss of per-receipt granularity. `member_ledger_del` **still unresolved** — no dump inspected this round contained it; likely a soft-deleted/voided-receipt audit copy (this legacy system's FoxPro/PowerBuilder convention elsewhere uses `_del` suffixes for exactly that), but don't assume — confirm with the business before the real import. |
+| `pdc` | `tbl_scheme_pdc` | **Resolved 2026-12-19, with a caveat.** Column-for-column it's a close match: `Pdc_member`→`Member_ID`, `pdc_bank`→`Bank_Name`, `pdc_chqno`→`Cheque_Number`, `pdc_chqamt`→`Amount`, `pdc_chqdate`→`Cheque_Date`, `pdc_status`→`Status`, `note`→`Remarks`. **But** the legacy table's name is misleading: at least one real install used it as a catch-all payment-reference table for every non-cash mode (UPI, NEFT, card, Razorpay), not literal post-dated cheques — `pdc_bank` was routinely left `0`/unknown there. `tbl_scheme_pdc`'s own columns (`Deposit_Date`, `Clearing_Date`, `Bounce_Charge`) are genuinely cheque-lifecycle-specific, so a non-cheque legacy `pdc` row importing cleanly into `tbl_scheme_pdc` doesn't mean it's actually being tracked as a cheque — check `amttype`/`pmode` on each legacy row before assuming this table's rows are all real PDCs. |
+
+### General Ledger / Accounting
+| Legacy | New | Notes |
+|---|---|---|
+| `ledger` | `tbl_accounting_journal` + `tbl_accounting_entries` | **Resolved 2026-12-19.** Legacy stores one row per voucher with *both* a debit and a credit account/amount side by side (`account`/`debit_amount`, `subaccount`/`credit_amount`); the new schema splits that into one `tbl_accounting_journal` header row (`voucherdate`→`Entry_Date`, `vouchernumber`→`Journal_Number`, `narration`→`Narration`) plus **two** `tbl_accounting_entries` rows per legacy row (`Entry_Type`='Dr' using `account`/`debit_amount`, `Entry_Type`='Cr' using `subaccount`/`credit_amount`) linked by `Journal_ID`. `groupkey` has no direct column — it was an account-group classification the legacy system used for reporting; fold into `Account_Type` or drop if the new chart of accounts doesn't need it. This is a general whole-shop ledger, not scheme-specific — don't confuse with the narrower `tbl_scheme_accounting_entries`, which legacy's single `ledger` table has no equivalent split for. |
 
 ### Pawnbroking, Insurance/AMC — new modules added this round
 | Legacy | New |
@@ -142,11 +151,32 @@ import tool.
 | `sec_modulelist` | *(no new table — already covered by the existing `tbl_erp_modules` registry)* |
 
 ### Still unresolved — needs your input, not yet built
-- `member`, `members`, `member_ledger`, `member_ledger_del` — unclear whether
-  this was a loyalty-club concept distinct from `tbl_scheme_members`, or an
-  older/duplicate version of the same thing. **Don't assume — confirm with
-  the business before the real import** which legacy table (`member` or
-  `scheme_members`-equivalent) actually held the live data.
+- `member_ledger_del` — see the mapping table above; no dump inspected so far
+  contains it, so its meaning is inferred (likely a soft-deleted/voided-receipt
+  audit copy), not confirmed. Confirm with the business before the real import.
+- `member`, `members`, `member_ledger`, `groups`, `pdc` and `ledger` were
+  **resolved 2026-12-19** — not against this tenant's own historical data
+  (Rajesh Jewellery Mart has not provided a legacy dump), but by inspecting a
+  real, independent example of the same legacy desktop software at a
+  different business, shared for exactly this purpose. It confirmed these are
+  the gold-savings-scheme tables (not a separate loyalty-club concept) and a
+  general accounting ledger — see the mapping rows above for the full
+  column-level detail and the one real caveat found (`pdc`'s real-world use
+  isn't limited to literal post-dated cheques at every install). Because this
+  evidence comes from a different business's database, not this tenant's own,
+  **treat the table/column-name mapping as reliable (it's the same
+  off-the-shelf legacy software), but do not treat any of its actual data,
+  row counts or business specifics as Rajesh Jewellery Mart's own** — that
+  still has to come from this tenant's real `njm` dump when the business
+  provides one.
+- Note for whoever runs the real ETL: the example inspected also contained
+  `app209_members`/`app209_receipts`/`app209_parts` — these are **not** part
+  of the legacy `njm` schema itself. They were staging tables created and
+  dropped by a one-off third-party import script at that install (see its own
+  rollback step), to hold a CSV export temporarily before writing into the
+  real `members`/`member_ledger`/`pdc` tables. Don't expect them in this
+  tenant's real dump, and don't treat them as a 436th/437th/438th legacy
+  table if something like them turns up again elsewhere.
 
 ## Explicitly NOT carried forward
 These legacy tables are dropped on import — they're either engine/tooling
@@ -160,7 +190,10 @@ desktop app's internals:
   `transcounter`, `rptsession`, `rptheader`, `master_delete`, `generate`,
   `findprod`, `finprod`, `lookup`, `info`, `error`, `app_db_error_log` —
   session/counter/report-scaffolding internals of the old FoxPro/PowerBuilder
-  desktop client, meaningless outside that application.
+  desktop client, meaningless outside that application. (`log_table`
+  independently confirmed 2026-12-19 against a real install of the same
+  legacy software — see the resolution note above — it held one row per
+  application event with no business data, consistent with this call.)
 - `sample_line`, `receptrar`, `recptarchana`, `ml_njm`, `dljcust`,
   `drawnumbers`, `va_master`, `vamc_auto` — no discernible business meaning
   from schema alone; **flag these for the business owner to review row
