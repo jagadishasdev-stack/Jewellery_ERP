@@ -22,8 +22,15 @@
  * sale regardless of visibility.
  *
  * No on-screen button — keyboard-only by design:
- *   Ctrl+F5  → toggle Full Inventory (back to Sales Floor if already elsewhere)
- *   Ctrl+F12 → toggle Practice       (back to Sales Floor if already elsewhere)
+ *   Ctrl+F5    / Ctrl+Alt+F → toggle Full Inventory (back to Sales Floor if already elsewhere)
+ *   Ctrl+F12   / Ctrl+Alt+P → toggle Practice       (back to Sales Floor if already elsewhere)
+ *
+ * The Ctrl+Alt+F/P combos exist because plain F5/F12 are swallowed by
+ * macOS itself (mapped to brightness/Mission Control etc.) unless the user
+ * holds `fn` too or has "Use F1, F2, etc. keys as standard function keys"
+ * turned on — Ctrl+F5/F12 still work as-is (e.g. inside the desktop app,
+ * which has no such interception), these are just a reliable alternative
+ * for a plain browser tab on a Mac.
  *
  * Switching modes triggers an immediate hard navigation to the Dashboard so
  * every query refetches cleanly under the new X-Data-Mode header — no stale
@@ -108,14 +115,14 @@ export const DataModeProvider = ({ children }) => {
     };
 
     const handleKeyDown = (e) => {
-      // Ctrl+F12 → toggle Practice (1) — checked first since it also holds Ctrl
-      if (e.ctrlKey && e.key === 'F12') {
+      // Ctrl+F12 or Ctrl+Alt+P → toggle Practice (1)
+      if ((e.ctrlKey && e.key === 'F12') || (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'p')) {
         e.preventDefault();
         switchAndReload(MODE.DUMMY);
         return;
       }
-      // Ctrl+F5 → toggle Unofficial (2)
-      if (e.ctrlKey && e.key === 'F5') {
+      // Ctrl+F5 or Ctrl+Alt+F → toggle Unofficial (2)
+      if ((e.ctrlKey && e.key === 'F5') || (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'f')) {
         e.preventDefault();
         switchAndReload(MODE.UNOFFICIAL);
       }
