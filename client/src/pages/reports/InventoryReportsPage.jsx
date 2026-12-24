@@ -6,9 +6,9 @@ import {
   Row, Col, Card, Typography, Button, Space, Tag, Tabs, Table, Select,
   Statistic, Progress, Alert, Badge,
 } from 'antd';
-import { DownloadOutlined, GoldOutlined, WarningOutlined, RiseOutlined, FallOutlined, SwapOutlined, ApartmentOutlined, AppstoreOutlined, InboxOutlined, EyeInvisibleOutlined, ShopOutlined, StarOutlined, TrophyOutlined } from '@ant-design/icons';
+import { DownloadOutlined, GoldOutlined, WarningOutlined, RiseOutlined, FallOutlined, SwapOutlined, ApartmentOutlined, AppstoreOutlined, InboxOutlined, EyeInvisibleOutlined, ShopOutlined, TrophyOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { reportsApi, floorsApi, ornamentsApi } from '../../api/modules';
+import { reportsApi, floorsApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import { message } from 'antd';
 import PageTour from '../../components/PageTour';
@@ -92,13 +92,6 @@ export default function InventoryReportsPage() {
   const { data: catalogHiddenReport, isLoading: catalogHiddenLoading } = useQuery({
     queryKey: ['inv-catalog-hidden'],
     queryFn: () => reportsApi.catalogHiddenStock().then(r => r.data.data),
-  });
-  // Special Stock Isolation — a display/operational classification, always
-  // visible regardless of Sales Floor/Full Inventory mode (unlike the Hidden
-  // Stock tab below, which is a genuinely different, mode-gated feature).
-  const { data: stockClassification, isLoading: stockClassificationLoading } = useQuery({
-    queryKey: ['inv-stock-classification'],
-    queryFn: () => ornamentsApi.classificationSummary().then(r => r.data.data),
   });
   // "Which design is good" — real sell-through/velocity per design.
   const { data: designPerf, isLoading: designPerfLoading } = useQuery({
@@ -404,46 +397,6 @@ export default function InventoryReportsPage() {
             extra={<Button size="small" icon={<DownloadOutlined />} onClick={()=>exportCSV(catalogHiddenReport?.items||[],'catalog_hidden_stock')}>CSV</Button>}>
             <Table
             bordered scroll={{ x: "max-content" }} columns={catalogHiddenCols} dataSource={catalogHiddenReport?.items||[]} rowKey="Ornament_ID" size="middle" loading={catalogHiddenLoading} pagination={{pageSize:20}} />
-          </Card>
-        </>
-      ),
-    },
-    {
-      key: 'stock-classification', label: <span><StarOutlined style={{color:'#3FC6E8'}} /> Special Stock</span>,
-      children: (
-        <>
-          <Alert
-            type="info" showIcon style={{marginBottom:12,borderRadius:8}}
-            message="Normal Stock + Special Stock = Total Physical Inventory — always, no exceptions"
-            description="Special Stock (in-house karigar production, special collections, reserved pieces) is a display classification only. Every sale, from either classification, bills through the exact same GST/accounting/reports — this reconciliation is here so the totals are always checkable, not just asserted."
-          />
-          <Row gutter={[16,16]} style={{marginBottom:20}}>
-            {[
-              {title:'Normal Stock',d:stockClassification?.normal,color:'#52c41a'},
-              {title:'Special Stock',d:stockClassification?.special,color:'#3FC6E8'},
-              {title:'Combined Physical Inventory',d:stockClassification?.combined,color:'#1890ff'},
-            ].map((c,i)=>(
-              <KPICard key={i} title={c.title} value={parseInt(c.d?.pieces||0)} suffix="pcs" color={c.color}
-                secondary={`${parseFloat(c.d?.weight||0).toFixed(3)}g · ${formatCurrency(c.d?.value||0)}`}
-                span={{ xs: 24, md: 8 }} animDelay={i*40} />
-            ))}
-          </Row>
-          <Card className="dash-panel-enter erp-card-elevated" title="By Metal" bodyStyle={{padding:0}} style={{borderRadius:12}} loading={stockClassificationLoading}>
-            <Table
-              bordered scroll={{ x: "max-content" }}
-              rowKey="metal"
-              pagination={false}
-              dataSource={Object.entries(stockClassification?.byMetal || {}).map(([metal, v]) => ({ metal, ...v }))}
-              columns={[
-                { title: 'Metal', dataIndex: 'metal', render: v => <Tag color={METAL_TYPE_COLORS[v]||'default'}>{v}</Tag> },
-                { title: 'Normal — Pieces', render: (_,r) => r.Normal?.pieces || 0 },
-                { title: 'Normal — Weight', render: (_,r) => `${(r.Normal?.weight||0).toFixed(3)}g` },
-                { title: 'Normal — Value', render: (_,r) => formatCurrency(r.Normal?.value||0) },
-                { title: 'Special — Pieces', render: (_,r) => r.Special?.pieces || 0 },
-                { title: 'Special — Weight', render: (_,r) => `${(r.Special?.weight||0).toFixed(3)}g` },
-                { title: 'Special — Value', render: (_,r) => formatCurrency(r.Special?.value||0) },
-              ]}
-            />
           </Card>
         </>
       ),
