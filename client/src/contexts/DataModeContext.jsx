@@ -32,6 +32,16 @@
  * which has no such interception), these are just a reliable alternative
  * for a plain browser tab on a Mac.
  *
+ * None of the above is guaranteed on every client machine — a browser
+ * extension (password manager, clipboard tool, etc.) can silently grab any
+ * Ctrl+<key> combo before the page ever sees it, with no way for page JS to
+ * detect or work around that. So there's also a THIRD, extension-proof way
+ * in: a plain URL/bookmark — "/dashboard?erp_mode=practice",
+ * "?erp_mode=full", or "?erp_mode=normal" — since a normal page navigation
+ * can never be intercepted the way a keypress can. Save one of these as a
+ * browser bookmark per machine and it always works, regardless of what
+ * extensions are installed.
+ *
  * Switching modes triggers an immediate hard navigation to the Dashboard so
  * every query refetches cleanly under the new X-Data-Mode header — no stale
  * state, and no risk of staying on a page that doesn't make sense in the
@@ -129,6 +139,36 @@ export const DataModeProvider = ({ children }) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // ── URL-based switch (bookmark-safe, extension-proof) ───────────────────────
+  // Keyboard shortcuts above can be silently swallowed by a browser extension
+  // (password managers, clipboard tools, etc. commonly grab Ctrl+<key> combos)
+  // on a given machine — no page JS can detect or work around that. A normal
+  // link/bookmark is a plain page navigation, not a keypress, so nothing can
+  // intercept it: ".../dashboard?erp_mode=practice" / "?erp_mode=full" /
+  // "?erp_mode=normal" always works, on every browser, with every extension.
+  // Still keyboard-only in spirit — no visible on-screen toggle — just reached
+  // via a saved bookmark/link instead of a key combo where that's unreliable.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const want = params.get('erp_mode');
+    if (!want) return;
+    const map = { practice: MODE.DUMMY, full: MODE.UNOFFICIAL, normal: MODE.OFFICIAL };
+    const target = map[want];
+    if (!target) return;
+    const current = parseInt(sessionStorage.getItem(STORAGE_KEY), 10) || MODE.OFFICIAL;
+    if (target !== current) {
+      sessionStorage.setItem(STORAGE_KEY, String(target));
+      window.location.href = '/dashboard';
+      return;
+    }
+    // Already in the requested mode — just strip the param so a later refresh
+    // of this same URL doesn't keep re-triggering the same work.
+    const url = new URL(window.location.href);
+    url.searchParams.delete('erp_mode');
+    window.history.replaceState({}, '', url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const switchMode = useCallback((mode) => {
