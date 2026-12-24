@@ -197,6 +197,17 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   font-weight: 600 !important;
   font-size: 14.5px !important;
 }
+/* Same root cause as the Sider's own submenu-open fix above, just unfixed
+   here since it's a separate selector root: "Transactions" fades to
+   near-invisible in the header bar once a page under it (e.g. Bank
+   Cheque) becomes the active route — AntD's dark Menu de-emphasizes an
+   OPEN submenu's own title. Only applies when it's not ALSO the flagged
+   selected item, which already gets the white-pill treatment via
+   horizontalItemSelectedBg/Color (main.jsx) and reads fine as-is. */
+.ant-menu-horizontal > .ant-menu-submenu-open:not(.ant-menu-submenu-selected) > .ant-menu-submenu-title {
+  opacity: 1 !important;
+  color: rgba(255, 255, 255, 0.95) !important;
+}
 /* The popup panel's own background — AntD's dark Menu theme derives this
    from `popupBg: darkItemBg` (see menu/style/index.js), so our
    `darkItemBg: transparent` (main.jsx, needed so the Sider's own --gold
