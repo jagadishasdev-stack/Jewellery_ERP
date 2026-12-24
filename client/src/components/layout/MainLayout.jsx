@@ -544,6 +544,11 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
       adminChildren.push({ key: '/admin/backup', label: '💾 Backup' });
       if (permissionOverridesItem) adminChildren.push(permissionOverridesItem);
     }
+    // Gadgets & Peripherals nests inside Admin for admins — same move as
+    // Dashboard/Downloads above. Non-admin staff still get it top-level
+    // (see the `!isAdminUser` guard below), since they have no Admin
+    // dropdown to find it in otherwise.
+    if (gadgetsGroup) adminChildren.push(gadgetsGroup);
     if (permissions.global_master) {
       adminChildren.push({ key: '/admin/modules', label: '📦 Module Management' });
       // Data Migration Center — bulk-imports a customer's old ERP data
@@ -609,7 +614,7 @@ const buildMenuItems = (permissions = {}, isEnabled = () => true, isUnofficial =
   if (reportsGroup) items.push(reportsGroup);
   items.push(utilityGroup);
   items.push(windowItem);
-  if (gadgetsGroup) items.push(gadgetsGroup);
+  if (gadgetsGroup && !isAdminUser) items.push(gadgetsGroup);
   if (businessSuiteGroup) items.push(businessSuiteGroup);
   if (adminGroup) items.push(adminGroup);
 
