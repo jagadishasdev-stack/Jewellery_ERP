@@ -36,6 +36,7 @@ import KPICard from '../../components/KPICard';
 import dayjs from 'dayjs';
 import { METAL_TYPE_COLORS } from '../../utils/metalTypes';
 import { useMetalTypes } from '../../hooks/useMetalTypes';
+import { useActionShortcuts } from '../../hooks/useActionShortcuts';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -66,6 +67,24 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
   const metalType = Form.useWatch('Metal_Type', form);
   const isDiamond = !!metalType && metalTypesWithPurity.length > 0 && !metalTypesWithPurity.includes(metalType);
   const filteredPurities = (purities || []).filter(p => !metalType || p.Metal_Type === metalType);
+
+  // Shows the Article Number this entry WILL get, right after Metal Type,
+  // before anything else is even filled in — staff used to only find out
+  // after saving. Tracked separately from the field's own value so the
+  // submit handler below can tell "left exactly as previewed" apart from
+  // "manually typed a custom number" — see that comment for why.
+  const [autoArticleNumber, setAutoArticleNumber] = useState(null);
+  const fetchNextArticleNumber = () =>
+    ornamentsApi.getNextArticleNumber().then((r) => {
+      const num = r.data.data.nextArticleNumber;
+      form.setFieldValue('Article_Number', num);
+      setAutoArticleNumber(num);
+    }).catch(() => {});
+  useEffect(() => {
+    if (open) fetchNextArticleNumber(); else setAutoArticleNumber(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useActionShortcuts({ onLookup: fetchNextArticleNumber, enabled: open });
 
   const saveMutation = useMutation({
     mutationFn: (data) => ornamentsApi.create(data),
@@ -135,6 +154,14 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
         Net_Gold_Weight: v.Net_Gold_Weight || (parseFloat(v.Gross_Weight||0) - parseFloat(v.Stone_Weight||0) - parseFloat(v.Total_Stone_Carat||0)),
         Purchase_Cost: v.Purchase_Cost || parseFloat(priceCalc?.totalPrice || 0) * 0.85,
         Created_By: user?.username,
+        // Left exactly as previewed (not manually overridden) — send blank
+        // instead of the literal previewed string, so the server's own
+        // generateArticleNumber() runs and actually advances the real
+        // counter. Submitting the preview's text verbatim would skip that
+        // call (the route only auto-generates when this is blank), leaving
+        // the counter stuck so the next preview repeats today's now-used
+        // number and collides with it as a duplicate on the next save.
+        Article_Number: v.Article_Number === autoArticleNumber ? undefined : v.Article_Number,
       })}
       onValuesChange={recalculate}>
         <Row gutter={16}>
@@ -143,11 +170,16 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
               {metalTypes.map(m => <Option key={m} value={m}>{m}</Option>)}
             </Select>
           </Form.Item></Col>
+          <Col xs={8}><Form.Item name="Article_Number" label="Stock No (F2 to refresh)">
+            <Input placeholder="Auto-generated if empty" />
+          </Form.Item></Col>
           <Col xs={8}><Form.Item name="Type_ID" label="Item Type" rules={[{required:true}]}>
             <Select showSearch optionFilterProp="children" placeholder="Ring, Chain...">
               {(itemTypes||[]).map(t => <Option key={t.Type_ID} value={t.Type_ID}>{t.Type_Name}</Option>)}
             </Select>
           </Form.Item></Col>
+        </Row>
+        <Row gutter={16}>
           <Col xs={8}><Form.Item name="Design_ID" label="Design">
             <Select showSearch optionFilterProp="children" allowClear placeholder="Design code">
               {(designs||[]).map(d => <Option key={d.Design_ID} value={d.Design_ID}>{d.Design_Code} — {d.Design_Name}</Option>)}
@@ -236,13 +268,10 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
         )}
 
         <Row gutter={16}>
-          <Col xs={8}><Form.Item name="Purchase_Cost" label="Purchase Cost (₹)" rules={[{required:true}]}>
+          <Col xs={12}><Form.Item name="Purchase_Cost" label="Purchase Cost (₹)" rules={[{required:true}]}>
             <InputNumber style={{width:'100%'}} min={0} formatter={v=>`₹ ${v}`} />
           </Form.Item></Col>
-          <Col xs={8}><Form.Item name="Article_Number" label="Article No (leave blank = auto)">
-            <Input placeholder="Auto-generated if empty" />
-          </Form.Item></Col>
-          <Col xs={8}><Form.Item name="Physical_Location" label="Location Note (optional)">
+          <Col xs={12}><Form.Item name="Physical_Location" label="Location Note (optional)">
             <Input placeholder="GF-CTR-A-R01" />
           </Form.Item></Col>
         </Row>

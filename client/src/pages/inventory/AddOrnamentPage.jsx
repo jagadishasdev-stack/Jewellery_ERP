@@ -168,12 +168,16 @@ export default function AddOrnamentPage() {
   }, [editId]);
 
   // Shows the Article Number the next piece WILL get, before it's even
-  // saved — staff used to only find out after clicking Save. A pure
-  // preview (see the route's own comment): never reserved, just the same
-  // generator the save endpoint itself falls back to.
+  // saved — staff used to only find out after clicking Save. Tracked
+  // separately from the field's own value (not just "is it non-empty")
+  // so onFinish below can tell a left-alone preview apart from a manually
+  // typed one — see that comment for why that distinction matters.
+  const [autoArticleNumber, setAutoArticleNumber] = useState(null);
   const fetchNextArticleNumber = () =>
     ornamentsApi.getNextArticleNumber().then((r) => {
-      form.setFieldValue('Article_Number', r.data.data.nextArticleNumber);
+      const num = r.data.data.nextArticleNumber;
+      form.setFieldValue('Article_Number', num);
+      setAutoArticleNumber(num);
     }).catch(() => {}); // non-critical — the field just stays blank/manual if this fails
   useEffect(() => {
     if (!editId) fetchNextArticleNumber();
@@ -241,6 +245,14 @@ export default function AddOrnamentPage() {
   const onFinish = (values) => {
     const data = {
       ...values,
+      // Left exactly as previewed (not manually overridden) — send blank
+      // instead of the literal previewed string, so the server's own
+      // generateArticleNumber() runs and actually advances the real
+      // counter. Submitting the preview's text verbatim would skip that
+      // call entirely (the route only auto-generates when this is blank),
+      // leaving the counter stuck so the next preview repeats today's
+      // now-used number and collides with it as a duplicate on save.
+      Article_Number: values.Article_Number === autoArticleNumber ? undefined : values.Article_Number,
       Final_Making_Charge_Total: priceCalc?.makingChargeTotal,
       Wastage_Amount: priceCalc?.wastageAmount,
       Wastage_Weight: priceCalc?.wastageWeight,
