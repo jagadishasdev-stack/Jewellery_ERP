@@ -4,7 +4,7 @@ import {
   Input, InputNumber, Select, DatePicker, Switch, Row, Col, message, Progress,
   Upload, Image,
 } from 'antd';
-import { PlusOutlined, EyeOutlined, UploadOutlined, PictureOutlined, FileTextOutlined, FileTextFilled, TeamOutlined } from '@ant-design/icons';
+import { PlusOutlined, EyeOutlined, UploadOutlined, PictureOutlined, FileTextOutlined, FileTextFilled, TeamOutlined, EditOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { savingsApi, uploadApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
@@ -36,8 +36,10 @@ export default function SchemeGroupsPage() {
   const [detailId, setDetailId] = useState(null);
   const [uploadingId, setUploadingId] = useState(null);
   const [termsGroup, setTermsGroup] = useState(null); // group row currently being edited in the T&C modal
+  const [limitGroup, setLimitGroup] = useState(null); // group row currently being edited in the Member Limit modal
   const [form] = Form.useForm();
   const [termsForm] = Form.useForm();
+  const [limitForm] = Form.useForm();
   const qc = useQueryClient();
 
   const { data: groups, isLoading } = useQuery({
@@ -101,6 +103,24 @@ export default function SchemeGroupsPage() {
   const openTermsModal = (record) => {
     setTermsGroup(record);
     termsForm.setFieldsValue({ Group_Terms_Text: record.Group_Terms_Text || '' });
+  };
+
+  // A group that filled up had no way to raise its own cap afterward —
+  // Member_Limit was only ever settable at Create Group time.
+  const limitMutation = useMutation({
+    mutationFn: ({ groupId, Member_Limit }) => savingsApi.updateGroup(groupId, { Member_Limit }),
+    onSuccess: () => {
+      message.success('Member limit updated!');
+      qc.invalidateQueries(['savings-groups']);
+      setLimitGroup(null);
+      limitForm.resetFields();
+    },
+    onError: (err) => message.error(err.response?.data?.message || 'Failed to update limit.'),
+  });
+
+  const openLimitModal = (record) => {
+    setLimitGroup(record);
+    limitForm.setFieldsValue({ Member_Limit: record.Member_Limit || 0 });
   };
 
   const beforeUploadImage = (file, groupId) => {
@@ -168,10 +188,12 @@ export default function SchemeGroupsPage() {
     { title: 'Members', render: (_, r) => {
       const pct = r.Member_Limit > 0 ? Math.round((r.Current_Members / r.Member_Limit) * 100) : 0;
       return (
-        <div>
+        <Space>
           <Text>{r.Current_Members}{r.Member_Limit > 0 ? `/${r.Member_Limit}` : ''}</Text>
-          {r.Member_Limit > 0 && <Progress percent={pct} size="small" strokeColor="#3FC6E8" style={{ width: 80, marginLeft: 8 }} />}
-        </div>
+          {r.Member_Limit > 0 && <Progress percent={pct} size="small" strokeColor="#3FC6E8" style={{ width: 80 }} />}
+          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openLimitModal(r)}
+            style={{ padding: 0, fontSize: 11, color: '#3FC6E8' }} title="Change member limit" />
+        </Space>
       );
     }},
     { title: 'Start', dataIndex: 'Start_Date', render: v => dayjs(v).format('DD-MMM-YYYY') },
@@ -296,6 +318,34 @@ export default function SchemeGroupsPage() {
           </Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={termsMutation.isPending}
             style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save Terms</Button>
+        </Form>
+      </Modal>
+
+      {/* Member Limit Modal — raise (or remove) a group's capacity any time */}
+      <Modal
+        title={`Member Limit${limitGroup ? ` — ${limitGroup.Group_Name}` : ''}`}
+        open={!!limitGroup}
+        onCancel={() => { setLimitGroup(null); limitForm.resetFields(); }}
+        footer={null}
+        width={420}
+      >
+        <Form
+          form={limitForm}
+          layout="vertical"
+          onFinish={v => limitMutation.mutate({ groupId: limitGroup.Group_ID, Member_Limit: v.Member_Limit })}
+        >
+          <Form.Item name="Member_Limit" label="Member Limit (0 = unlimited)" rules={[{ required: true }]}>
+            <InputNumber style={{ width: '100%' }} min={0} />
+          </Form.Item>
+          {limitGroup && (
+            <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+              Currently {limitGroup.Current_Members} member{limitGroup.Current_Members === 1 ? '' : 's'} enrolled.
+              {limitGroup.Member_Limit > 0 && limitGroup.Current_Members >= limitGroup.Member_Limit
+                ? ' This group is full — raise the limit to allow new enrollments.' : ''}
+            </Text>
+          )}
+          <Button type="primary" htmlType="submit" block size="large" loading={limitMutation.isPending}
+            style={{ background: '#3FC6E8', borderColor: '#3FC6E8' }}>Save Limit</Button>
         </Form>
       </Modal>
 

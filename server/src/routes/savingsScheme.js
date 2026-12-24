@@ -157,6 +157,11 @@ router.put('/groups/:id', authenticate, async (req, res) => {
     Group_Name, Group_Image_URL, Group_Terms_Text, Status, Bonus_Amount, App_Join_Allowed, Counter_Join_Allowed,
     // Kumudu Schema Audit additions.
     Min_Installment_Amount, Max_Installment_Amount, Is_Flexible_Installment, Payment_Due_Day,
+    // Member_Limit was only ever settable at Create Group time (0=unlimited,
+    // otherwise the enroll route above hard-rejects new members past it with
+    // "Group is full.") — a group that filled up had no way to raise its own
+    // cap afterward short of editing the database directly.
+    Member_Limit,
   } = req.body;
   const updates = {};
   if (Group_Name !== undefined) updates.Group_Name = Group_Name;
@@ -170,6 +175,7 @@ router.put('/groups/:id', authenticate, async (req, res) => {
   if (Max_Installment_Amount !== undefined) updates.Max_Installment_Amount = Max_Installment_Amount;
   if (Is_Flexible_Installment !== undefined) updates.Is_Flexible_Installment = Is_Flexible_Installment;
   if (Payment_Due_Day !== undefined) updates.Payment_Due_Day = Payment_Due_Day;
+  if (Member_Limit !== undefined) updates.Member_Limit = Member_Limit;
 
   try {
     const [group] = await db('tbl_scheme_groups')

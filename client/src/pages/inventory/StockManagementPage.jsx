@@ -58,7 +58,6 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
   const { data: designs } = useQuery({ queryKey: ['designs'], queryFn: () => masterApi.getDesigns().then(r => r.data.data) });
   const { data: collections } = useQuery({ queryKey: ['collections'], queryFn: () => masterExtApi.getCollections().then(r => r.data.data) });
   const { data: vendors } = useQuery({ queryKey: ['vendors-all'], queryFn: () => karigarApi.getVendors().then(r => r.data.data) });
-  const { data: makingCharges } = useQuery({ queryKey: ['making-charges'], queryFn: () => masterExtApi.getMakingCharges().then(r => r.data.data) });
 
   // See AddOrnamentPage.jsx for why metal type gates the Purity dropdown
   // and whether Purity/gold rate are required at all. Was hardcoded to
@@ -99,13 +98,33 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
     onError: (err) => message.error(err.response?.data?.message || 'Failed.'),
   });
 
+  // Making charge can be fixed three ways — a rate per gram, a percentage
+  // of the gold value, or one flat cash amount for the whole piece — but
+  // tbl_ornament_master only ever had one column for it,
+  // Base_Making_Charge_Per_Gram. Rather than a schema change, Percentage
+  // and Fixed are converted to their per-gram EQUIVALENT right before
+  // pricing/submit (Percentage: goldRate × pct/100, weight cancels out of
+  // the math entirely; Fixed: flat ÷ net gold weight), so the one column
+  // still stores a true per-gram rate and every existing report/edit
+  // screen that reads it keeps working unchanged.
+  const effectiveMakingChargePerGram = (v) => {
+    const mode = v.Making_Charge_Mode || 'Per Gram';
+    const raw = parseFloat(v.Base_Making_Charge_Per_Gram || 0);
+    if (mode === 'Percentage') return (parseFloat(v.Current_Gold_Rate || 0) * raw) / 100;
+    if (mode === 'Fixed') {
+      const netWt = parseFloat(v.Net_Gold_Weight || 0);
+      return netWt > 0 ? raw / netWt : 0;
+    }
+    return raw;
+  };
+
   const recalculate = () => {
     const v = form.getFieldsValue();
-    if (!v.Net_Gold_Weight || !v.Current_Gold_Rate || !v.Base_Making_Charge_Per_Gram) return;
+    if (!v.Net_Gold_Weight || !v.Current_Gold_Rate || v.Base_Making_Charge_Per_Gram == null) return;
     const result = calculateOrnamentPrice({
       netGoldWeight: v.Net_Gold_Weight,
       goldRate: v.Current_Gold_Rate,
-      makingChargePerGram: v.Base_Making_Charge_Per_Gram,
+      makingChargePerGram: effectiveMakingChargePerGram(v),
       wastagePercent: v.Wastage_Percentage || 3,
       discountPercent: v.Discount_Percentage || 0,
       gstPercent: 3,
@@ -119,13 +138,8 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
     });
   };
 
-  const onMakingChargeSelect = (mcId) => {
-    const mc = (makingCharges || []).find(m => m.MC_ID === mcId);
-    if (mc && mc.Charge_Type === 'Per Gram') {
-      form.setFieldValue('Base_Making_Charge_Per_Gram', mc.Charge_Value);
-      recalculate();
-    }
-  };
+  const makingChargeMode = Form.useWatch('Making_Charge_Mode', form) || 'Per Gram';
+  const makingChargeLabel = { 'Per Gram': 'Making (₹/g)', Percentage: 'Making (%)', Fixed: 'Making (₹ flat)' }[makingChargeMode];
 
   const titles = {
     Opening: '📦 Opening Stock Entry',
@@ -162,6 +176,12 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
         // the counter stuck so the next preview repeats today's now-used
         // number and collides with it as a duplicate on the next save.
         Article_Number: v.Article_Number === autoArticleNumber ? undefined : v.Article_Number,
+        // Making_Charge_Mode is a client-only control (see effectiveMakingChargePerGram
+        // above) — not a real tbl_ornament_master column, so it must never reach the
+        // insert below (which spreads req.body directly) or it 500s like Stock_Entry_Type
+        // used to. Base_Making_Charge_Per_Gram always carries the true per-gram rate.
+        Making_Charge_Mode: undefined,
+        Base_Making_Charge_Per_Gram: effectiveMakingChargePerGram(v),
       })}
       onValuesChange={recalculate}>
         <Row gutter={16}>
@@ -230,15 +250,17 @@ function StockEntryModal({ open, onClose, entryType, onSuccess }) {
           <Col xs={6}><Form.Item name="Current_Gold_Rate" label="Gold Rate (₹/g)" initialValue={isDiamond ? 0 : goldRate} rules={[{required: !isDiamond}]}>
             <InputNumber style={{width:'100%'}} min={0} />
           </Form.Item></Col>
-          <Col xs={5}><Form.Item name="MC_ID" label="Making Charge Type">
-            <Select allowClear onChange={onMakingChargeSelect} placeholder="Select">
-              {(makingCharges||[]).map(m => <Option key={m.MC_ID} value={m.MC_ID}>{m.MC_Name}</Option>)}
+          <Col xs={5}><Form.Item name="Making_Charge_Mode" label="Making Charge Type" initialValue="Per Gram">
+            <Select>
+              <Option value="Per Gram">Per Gram (₹/g)</Option>
+              <Option value="Percentage">Percentage of Gold Value (%)</Option>
+              <Option value="Fixed">Flat / Cash Amount (₹)</Option>
             </Select>
           </Form.Item></Col>
-          <Col xs={5}><Form.Item name="Base_Making_Charge_Per_Gram" label="Making ₹/g" rules={[{required:true}]}>
+          <Col xs={5}><Form.Item name="Base_Making_Charge_Per_Gram" label={makingChargeLabel} rules={[{required:true}]}>
             <InputNumber style={{width:'100%'}} min={0} />
           </Form.Item></Col>
-          <Col xs={4}><Form.Item name="Wastage_Percentage" label="Wastage %" initialValue={3}>
+          <Col xs={3}><Form.Item name="Wastage_Percentage" label="Wastage %" initialValue={3}>
             <InputNumber style={{width:'100%'}} min={0} max={20} step={0.5} />
           </Form.Item></Col>
           <Col xs={4}><Form.Item name="Discount_Percentage" label="Discount %" initialValue={0}>
