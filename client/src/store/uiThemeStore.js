@@ -66,6 +66,11 @@ const lightenColor = (hex, amount = 0.2) => {
   return `#${[mix(r), mix(g), mix(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 };
 
+export const SCREEN_MODE_OPTIONS = [
+  { key: 'Normal', label: 'Normal' },
+  { key: 'Big', label: 'Big Screen' },
+];
+
 export const applyThemeToDocument = (theme) => {
   if (!theme) return;
   const root = document.documentElement;
@@ -77,6 +82,11 @@ export const applyThemeToDocument = (theme) => {
   root.style.setProperty('--app-text-case', theme.Text_Case && theme.Text_Case !== 'none' ? theme.Text_Case : 'none');
   root.style.setProperty('--app-font-color', theme.Font_Color || '#1a1a2e');
   ensureGoogleFontLoaded(theme.Font_Family || 'Inter');
+  // Big Screen mode (Admin -> Theme Settings) — antd's own component sizing
+  // is handled by main.jsx's ConfigProvider (it reads Screen_Mode off this
+  // same store), this class only covers what tokens can't: raw border
+  // thickness/visibility on non-antd-themed bits and the page layout itself.
+  root.classList.toggle('big-screen-mode', theme.Screen_Mode === 'Big');
 };
 
 export const useUiThemeStore = create((set) => ({

@@ -41,15 +41,21 @@ const buildErpTheme = (theme) => {
     : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
   const fontWeightStrong = theme?.Font_Weight ? Math.min(800, theme.Font_Weight + 100) : 600;
   const fontColor = theme?.Font_Color || '#1a1a2e';
+  // Big Screen mode — Admin -> Theme Settings -> Screen Mode. Every field
+  // gets taller/wider (controlHeight* below, plus componentSize="large" on
+  // ConfigProvider itself in ThemedApp), and borders get thicker and a
+  // visibly darker gray instead of near-invisible, so a field's edges are
+  // obvious at a glance rather than blending into the page background.
+  const isBig = theme?.Screen_Mode === 'Big';
   return {
   token: {
     colorPrimary:        primary,
     colorLink:           primary,
     colorLinkHover:      '#6FD4EE',
     fontFamily,
-    fontSize:            15,
-    fontSizeSM:          13,
-    fontSizeLG:          17,
+    fontSize:            isBig ? 17 : 15,
+    fontSizeSM:          isBig ? 15 : 13,
+    fontSizeLG:          isBig ? 20 : 17,
     fontWeightStrong,
     borderRadius:        8,
     borderRadiusLG:      10,
@@ -58,17 +64,18 @@ const buildErpTheme = (theme) => {
     colorBgBase:         '#ffffff',
     colorBgLayout:       '#F4F5F7',
     colorBgContainer:    '#ffffff',
-    colorBorder:         '#E8E8E8',
-    colorBorderSecondary:'#F0F0F0',
+    colorBorder:         isBig ? '#9AA1AC' : '#E8E8E8',
+    colorBorderSecondary:isBig ? '#C2C8D1' : '#F0F0F0',
     colorText:           fontColor,
     colorTextSecondary:  '#666666',
     colorTextTertiary:   '#999999',
-    controlHeight:       36,
-    controlHeightLG:     42,
-    controlHeightSM:     28,
-    padding:             16,
-    paddingLG:           24,
-    paddingSM:           12,
+    lineWidth:           isBig ? 2 : 1,
+    controlHeight:       isBig ? 46 : 36,
+    controlHeightLG:     isBig ? 56 : 42,
+    controlHeightSM:     isBig ? 38 : 28,
+    padding:             isBig ? 20 : 16,
+    paddingLG:           isBig ? 28 : 24,
+    paddingSM:           isBig ? 14 : 12,
     margin:              16,
     marginLG:            24,
     marginSM:            12,
@@ -125,20 +132,21 @@ const buildErpTheme = (theme) => {
       borderRadius:  10,
       headerBg:      '#FAFAFA',
       headerColor:   '#555555',
-      fontSize:       13,
+      fontSize:       isBig ? 15 : 13,
       rowHoverBg:    '#E6FAFD',
       // Default border (colorBorderSecondary, #F0F0F0) was too faint once
       // `bordered` tables started being used for a clearer data grid —
-      // darkened so row/column lines actually read as a grid.
-      borderColor:   '#d1d5db',
+      // darkened so row/column lines actually read as a grid. Big Screen
+      // mode darkens it further, matching the rest of that mode's borders.
+      borderColor:   isBig ? '#9AA1AC' : '#d1d5db',
     },
     Modal:      { borderRadiusLG: 12 },
     Drawer:     { borderRadiusLG: 12 },
-    Input:      { borderRadius: 8 },
+    Input:      { borderRadius: 8, activeBorderColor: primary, hoverBorderColor: primary },
     Select:     { borderRadius: 8 },
     DatePicker: { borderRadius: 8 },
-    Tag:        { borderRadius: 4, fontSize: 11 },
-    Form:       { labelFontSize: 12, itemMarginBottom: 14 },
+    Tag:        { borderRadius: 4, fontSize: isBig ? 13 : 11 },
+    Form:       { labelFontSize: isBig ? 14 : 12, itemMarginBottom: isBig ? 18 : 14 },
     Alert:      { borderRadius: 8 },
   },
   };
@@ -150,9 +158,15 @@ const buildErpTheme = (theme) => {
 function ThemedApp() {
   const theme = useUiThemeStore((s) => s.theme);
   const erpTheme = useMemo(() => buildErpTheme(theme), [theme]);
+  // Big Screen mode (Admin -> Theme Settings) — componentSize="large" is
+  // antd's own built-in global sizing switch, so this alone already gets
+  // every Button/Input/Select/DatePicker/etc. its "large" variant without
+  // hand-tuning each one; the token overrides above layer thicker, more
+  // visible borders and bigger text on top of that.
+  const componentSize = theme?.Screen_Mode === 'Big' ? 'large' : 'middle';
 
   return (
-    <ConfigProvider theme={erpTheme}>
+    <ConfigProvider theme={erpTheme} componentSize={componentSize}>
       <AntApp>
         <BrowserRouter>
           <DataModeProvider>

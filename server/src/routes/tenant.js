@@ -658,6 +658,7 @@ router.get('/ui-theme', authenticate, async (req, res) => {
       Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#1B2452', Text_Case: 'none',
       Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e',
       Menu_Help_Top: false, Menu_Pawnbroking_Top: false,
+      Screen_Mode: 'Normal',
     });
   } catch (err) {
     return sendError(res, 500, 'Failed to load theme settings.');
@@ -675,11 +676,12 @@ router.put('/ui-theme', authenticate, requirePermission('tenant_management'), [
   body('Logo_URL').optional({ nullable: true }).isString(),
   body('Menu_Help_Top').optional().isBoolean(),
   body('Menu_Pawnbroking_Top').optional().isBoolean(),
+  body('Screen_Mode').optional().isIn(['Normal', 'Big']),
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return sendValidationError(res, errors.array());
 
-  const { Font_Family, Font_Weight, Primary_Color, Font_Color, Text_Case, Logo_URL, Logo_Size, Menu_Help_Top, Menu_Pawnbroking_Top } = req.body;
+  const { Font_Family, Font_Weight, Primary_Color, Font_Color, Text_Case, Logo_URL, Logo_Size, Menu_Help_Top, Menu_Pawnbroking_Top, Screen_Mode } = req.body;
   try {
     const tenantId = req.user.tenantId;
     const existing = await db('tbl_tenant_ui_theme').where({ Tenant_ID: tenantId }).first();
@@ -692,6 +694,7 @@ router.put('/ui-theme', authenticate, requirePermission('tenant_management'), [
       Logo_Size: Logo_Size || 100,
       Menu_Help_Top: !!Menu_Help_Top,
       Menu_Pawnbroking_Top: !!Menu_Pawnbroking_Top,
+      Screen_Mode: Screen_Mode === 'Big' ? 'Big' : 'Normal',
       Updated_By: req.user.username,
       Updated_Date: new Date(),
     };

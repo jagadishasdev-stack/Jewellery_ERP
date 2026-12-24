@@ -14,14 +14,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { uiThemeApi, uploadApi } from '../../api/modules';
 import {
   useUiThemeStore, applyThemeToDocument,
-  FONT_OPTIONS, FONT_WEIGHT_OPTIONS, TEXT_CASE_OPTIONS,
+  FONT_OPTIONS, FONT_WEIGHT_OPTIONS, TEXT_CASE_OPTIONS, SCREEN_MODE_OPTIONS,
 } from '../../store/uiThemeStore';
 import { useAuthStore } from '../../store/authStore';
 import PageTour from '../../components/PageTour';
 
 const { Title, Text } = Typography;
 
-const DEFAULTS = { Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#1B2452', Text_Case: 'none', Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e' };
+const DEFAULTS = { Font_Family: 'Inter', Font_Weight: 400, Primary_Color: '#1B2452', Text_Case: 'none', Logo_URL: null, Logo_Size: 100, Font_Color: '#1a1a2e', Screen_Mode: 'Normal' };
 
 export default function ThemeSettingsPage() {
   const qc = useQueryClient();
@@ -233,6 +233,23 @@ export default function ThemeSettingsPage() {
                   >
                     {TEXT_CASE_OPTIONS.map((t) => (
                       <Radio.Button key={t.key} value={t.key}>{t.label}</Radio.Button>
+                    ))}
+                  </Radio.Group>
+                </div>
+
+                <div>
+                  <Text strong style={{ display: 'block', marginBottom: 6 }}>Screen Mode</Text>
+                  <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>
+                    Big Screen makes every field across the whole app larger with thicker,
+                    clearer borders, and collapses the sidebar to free up working width — a
+                    "Full Screen" button also appears in the header. Applies tenant-wide, same as everything else here.
+                  </Text>
+                  <Radio.Group
+                    value={draft.Screen_Mode}
+                    onChange={(e) => setDraft((p) => ({ ...p, Screen_Mode: e.target.value }))}
+                  >
+                    {SCREEN_MODE_OPTIONS.map((s) => (
+                      <Radio.Button key={s.key} value={s.key}>{s.label}</Radio.Button>
                     ))}
                   </Radio.Group>
                 </div>

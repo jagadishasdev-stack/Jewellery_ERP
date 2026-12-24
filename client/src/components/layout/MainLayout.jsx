@@ -24,6 +24,7 @@ import {
   QuestionCircleOutlined, BankOutlined, LineChartOutlined,
   FileProtectOutlined, BuildOutlined, SyncOutlined, SafetyCertificateOutlined,
   DesktopOutlined, DatabaseOutlined, PrinterOutlined, SolutionOutlined,
+  FullscreenOutlined, FullscreenExitOutlined,
 } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
@@ -870,20 +871,38 @@ export default function MainLayout() {
   // sidebar sitting there unused mid-sale. Auto-collapse on entry, restore
   // whatever the sidebar was doing before on exit (not just "always
   // expand" — respects a tablet user's own auto-collapsed state, or an
-  // admin who'd manually collapsed it for some other reason).
-  const priorSiderCollapsedRef = useRef(null);
-  const wasOnPOSRef = useRef(false);
+  // admin who'd manually collapsed it for some other reason). Big Screen
+  // mode (tenant-wide, see uiThemeStore) wants the same width-maximizing
+  // treatment on every screen, not just POS, for the same reason — bigger
+  // fields need the room the sidebar was taking up.
+  const isBigScreenMode = uiTheme?.Screen_Mode === 'Big';
+  // Real browser fullscreen can only ever start from a direct click (the
+  // Fullscreen API throws/no-ops otherwise), so this is a manual button —
+  // only shown in Big Screen mode, since that's the "maximize everything"
+  // setting this pairs with — not something auto-triggered on page load.
+  const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
   useEffect(() => {
-    const onPOS = location.pathname === '/pos';
-    if (onPOS && !wasOnPOSRef.current) {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => message.warning('Fullscreen was blocked by the browser.'));
+  };
+  const priorSiderCollapsedRef = useRef(null);
+  const wasCollapseForcedRef = useRef(false);
+  useEffect(() => {
+    const forceCollapse = location.pathname === '/pos' || isBigScreenMode;
+    if (forceCollapse && !wasCollapseForcedRef.current) {
       priorSiderCollapsedRef.current = siderCollapsed;
       setSiderCollapsed(true);
-    } else if (!onPOS && wasOnPOSRef.current) {
+    } else if (!forceCollapse && wasCollapseForcedRef.current) {
       setSiderCollapsed(priorSiderCollapsedRef.current ?? false);
     }
-    wasOnPOSRef.current = onPOS;
+    wasCollapseForcedRef.current = forceCollapse;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
+  }, [location.pathname, isBigScreenMode]);
 
   // Close drawer on navigation
   useEffect(() => {
@@ -1121,6 +1140,19 @@ export default function MainLayout() {
                 style={{ fontSize: 16, color: isDarkHeader ? 'rgba(255,255,255,0.85)' : '#555', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               />
             </Tooltip>
+
+            {/* Big Screen mode's companion control — real OS/browser fullscreen,
+                only offered here since it needs a direct click to engage. */}
+            {isBigScreenMode && (
+              <Tooltip title={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}>
+                <Button
+                  type="text"
+                  icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                  onClick={toggleFullscreen}
+                  style={{ fontSize: 16, color: isDarkHeader ? 'rgba(255,255,255,0.85)' : '#555', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                />
+              </Tooltip>
+            )}
 
             {/* Role + business type — hidden on mobile */}
             {!isMobile && (

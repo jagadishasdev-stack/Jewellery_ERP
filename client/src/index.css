@@ -877,3 +877,28 @@ body *:not(input):not(textarea) { text-transform: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .kpi-card-enter, .dash-panel-enter, .dash-header-premium::before { animation: none !important; }
 }
+
+/* ── Big Screen mode (Admin -> Theme Settings -> Screen Mode) ────────────────
+   main.jsx's ConfigProvider (componentSize="large" + bigger/darker-border
+   tokens) already handles every antd-themed control. This covers what
+   tokens can't reach: raw HTML inputs/textareas some pages use directly,
+   and stretching the working page area now that the sidebar auto-collapses
+   (see MainLayout.jsx) to free up the width for it. */
+html.big-screen-mode input:not(.ant-input):not([type="checkbox"]):not([type="radio"]),
+html.big-screen-mode textarea:not(.ant-input) {
+  min-height: 46px;
+  font-size: 16px;
+  border: 2px solid #9AA1AC;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+html.big-screen-mode .page-wrapper {
+  padding: 24px 32px;
+}
+html.big-screen-mode .ant-modal {
+  max-width: 96vw;
+}
+html.big-screen-mode .ant-table-cell {
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}

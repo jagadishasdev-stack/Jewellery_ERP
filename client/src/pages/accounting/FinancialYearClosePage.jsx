@@ -99,7 +99,7 @@ export default function FinancialYearClosePage() {
       <Alert
         type="warning" showIcon style={{ marginBottom: 16, borderRadius: 8 }}
         message="This is irreversible"
-        description="Closing zeroes every Income/Expense account's balance for the period and rolls the net profit/loss permanently into Retained Earnings Account via a real posted journal. It does not yet block a later backdated entry into an already-closed period — that's a separate safeguard, not built yet."
+        description="Closing zeroes every Income/Expense account's balance for the period and rolls the net profit/loss permanently into Retained Earnings Account via a real posted journal."
       />
 
       {lastClose && (

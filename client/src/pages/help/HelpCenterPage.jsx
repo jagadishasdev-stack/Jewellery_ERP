@@ -414,7 +414,7 @@ function LocalShopSetupFlow() {
       <Alert
         type="warning" showIcon style={{ marginBottom: 14, fontSize: 12 }}
         message="Each shop's data currently stays on that shop's own computer only"
-        description="It does not sync to any central/cloud system yet — that's planned for later, not built yet. For now, think of each shop's install as fully independent."
+        description="It does not sync to any central/cloud system — think of each shop's install as fully independent."
       />
 
       <Steps

@@ -7,7 +7,7 @@
  * the log already has, it doesn't simulate activity that hasn't happened.
  */
 import React from 'react';
-import { Card, Row, Table, Typography, Tag, Alert, Space } from 'antd';
+import { Card, Row, Table, Typography, Tag, Space } from 'antd';
 import { CloudSyncOutlined, CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { syncApi } from '../../api/modules';
@@ -52,12 +52,6 @@ export default function SyncStatusPage() {
           </div>
         </Space>
       </div>
-
-      <Alert
-        type="info" showIcon style={{ marginBottom: 16, borderRadius: 10 }}
-        message="No local device is uploading yet"
-        description="This dashboard reflects whatever the sync log actually has — the cloud side of sync is real and tested, but no local device/desktop client pushes to it yet. It will fill in the moment one does, with no changes needed here."
-      />
 
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         <KPICard title="Records Synced" value={totalSynced} icon={<CheckCircleOutlined />} color="#52c41a" span={{ xs: 24, sm: 8 }} animDelay={0} />
