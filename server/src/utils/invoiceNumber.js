@@ -1,4 +1,4 @@
-const { nextNumber } = require('./numberFormat');
+const { nextNumber, peekNextNumber } = require('./numberFormat');
 
 const tenantCode = (tenantId) => tenantId.replace('_', '');
 
@@ -38,6 +38,13 @@ const generateReturnNumber = async (tenantId) => nextNumber({
  * Generates Article Number (barcode) for ornaments: ART-{TENANT}-{SEQ}
  */
 const generateArticleNumber = async (tenantId) => nextNumber({
+  tenantId, table: 'tbl_ornament_master', column: 'Article_Number',
+  prefix: 'ART', tenantCode: tenantCode(tenantId), padWidth: 5,
+});
+
+// Read-only preview for the Add Stock screen — never consumes a real
+// sequence number, unlike generateArticleNumber() above.
+const peekNextArticleNumber = async (tenantId) => peekNextNumber({
   tenantId, table: 'tbl_ornament_master', column: 'Article_Number',
   prefix: 'ART', tenantCode: tenantCode(tenantId), padWidth: 5,
 });
@@ -102,6 +109,7 @@ const generateNonTagReceiveNumber = async (tenantId) => nextNumber({
 
 module.exports = {
   generateInvoiceNumber, generateIssueNumber, generateReturnNumber, generateArticleNumber, generateTransferNumber,
+  peekNextArticleNumber,
   generateSchemeAdjustmentNumber, generateOldGoldAdjustmentNumber,
   generateApprovalIssueNumber, generateApprovalReceiveNumber, generateNonTagIssueNumber, generateNonTagReceiveNumber,
 };

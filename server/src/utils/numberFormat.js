@@ -127,4 +127,34 @@ const nextNumber = async ({ tenantId, table, column, prefix, tenantCode, padWidt
   return `${pattern}${String(seq).padStart(padWidth, '0')}`;
 };
 
-module.exports = { nextNumber, isShortFormat };
+/**
+ * Read-only counterpart to nextNumber() — for showing a staff member what
+ * the next number WOULD be (e.g. a stock-entry screen) without consuming
+ * it. Never writes to tbl_document_number_counter: a page load or an F2
+ * refresh must not burn a real sequence number that then never gets used.
+ * Mirrors nextNumber()'s own pattern/seed logic exactly, so the number
+ * shown here always matches whatever nextNumber() will actually hand out
+ * next, right up until something else really is saved in between.
+ */
+const peekNextNumber = async ({ tenantId, table, column, prefix, tenantCode, padWidth = 4, branchId }) => {
+  const short = await isShortFormat(tenantId);
+  const tenantSegment = tenantCode === '' ? '' : `${tenantCode ?? tenantId}-`;
+  const branchSegment = await branchSegmentFor(tenantId, branchId);
+  const pattern = short
+    ? `${prefix}-${branchSegment}`
+    : `${prefix}-${tenantSegment}${branchSegment}${dayjs().format('YYYYMMDD')}-`;
+
+  const counter = await db('tbl_document_number_counter')
+    .where({ Tenant_ID: tenantId, Sequence_Key: pattern }).first('Last_Seq');
+  if (counter) return `${pattern}${String(counter.Last_Seq + 1).padStart(padWidth, '0')}`;
+
+  const last = await db(table)
+    .where('Tenant_ID', tenantId)
+    .whereRaw(`"${column}" ~ ?`, [`^${escapeRegex(pattern)}[0-9]+$`])
+    .orderBy(column, 'desc')
+    .first();
+  const seed = last ? (parseInt(String(last[column]).slice(pattern.length), 10) || 0) : 0;
+  return `${pattern}${String(seed + 1).padStart(padWidth, '0')}`;
+};
+
+module.exports = { nextNumber, peekNextNumber, isShortFormat };

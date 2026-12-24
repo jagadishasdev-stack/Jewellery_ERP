@@ -167,6 +167,19 @@ export default function AddOrnamentPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId]);
 
+  // Shows the Article Number the next piece WILL get, before it's even
+  // saved — staff used to only find out after clicking Save. A pure
+  // preview (see the route's own comment): never reserved, just the same
+  // generator the save endpoint itself falls back to.
+  const fetchNextArticleNumber = () =>
+    ornamentsApi.getNextArticleNumber().then((r) => {
+      form.setFieldValue('Article_Number', r.data.data.nextArticleNumber);
+    }).catch(() => {}); // non-critical — the field just stays blank/manual if this fails
+  useEffect(() => {
+    if (!editId) fetchNextArticleNumber();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
+
   // Auto-fill gold rate — same programmatic-update gotcha as above: if the
   // live gold rate loads AFTER the user has already typed weight and making
   // charge, this field's value updates on screen but the calculator never
@@ -200,6 +213,7 @@ export default function AddOrnamentPage() {
       // same as the very first load) and would otherwise sit blank until
       // the admin happens to touch something.
       form.setFieldValue('Current_Gold_Rate', goldRate);
+      fetchNextArticleNumber(); // the counter just advanced — show the new next number
     },
     onError: (err) => message.error(err.response?.data?.message || 'Save failed.'),
   });
@@ -241,6 +255,10 @@ export default function AddOrnamentPage() {
   useActionShortcuts({
     onSave: () => form.submit(),
     onCancel: () => navigate('/inventory'),
+    // Same "lookup" key (F2 by default) as elsewhere — re-pulls the next
+    // Article Number on demand, in case another piece got added
+    // elsewhere since this page loaded.
+    onLookup: () => { if (!editId) fetchNextArticleNumber(); },
   });
 
   return (
@@ -326,7 +344,7 @@ export default function AddOrnamentPage() {
                   )}
                 </Col>
                 <Col xs={12} md={8}>
-                  <Form.Item name="Article_Number" label="Article Number / Barcode">
+                  <Form.Item name="Article_Number" label="Article Number / Barcode (F2 to refresh)">
                     <Input placeholder="Auto-generated if empty" />
                   </Form.Item>
                 </Col>

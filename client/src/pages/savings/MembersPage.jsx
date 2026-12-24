@@ -15,6 +15,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { savingsApi, bankChequeApi } from '../../api/modules';
 import { formatCurrency } from '../../utils/calculations';
 import PageTour from '../../components/PageTour';
+import { useActionShortcuts } from '../../hooks/useActionShortcuts';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -39,6 +40,26 @@ export default function MembersPage() {
   const [adjustForm] = Form.useForm();
   const [forecloseForm] = Form.useForm();
   const qc = useQueryClient();
+
+  // Shows the Member Number the next enrollment WILL get, before it's even
+  // submitted — same idea as Add Stock's Article Number preview. Deliberately
+  // plain component state, NOT a Form.Item — onEnrollFinish spreads the
+  // form's own values straight into the create payload, and this preview
+  // isn't a real tbl_scheme_members column, so binding it to the form
+  // would send an unknown field to the insert and break it. Pure preview,
+  // never reserved: genMemberNumber() (server) is a plain "last row + 1"
+  // read, re-run for real at the actual POST /members save — and it's the
+  // SAME generator no matter which Join Source (Counter, App, Agent) ends
+  // up selected below, so the sequence is already one single shared one
+  // across every enrollment channel, not a separate counter per channel.
+  const [nextMemberNumber, setNextMemberNumber] = useState(null);
+  const fetchNextMemberNumber = () =>
+    savingsApi.getNextMemberNumber().then((r) => setNextMemberNumber(r.data.data.nextMemberNumber)).catch(() => {});
+  useEffect(() => {
+    if (enrollModal) fetchNextMemberNumber(); else setNextMemberNumber(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollModal]);
+  useActionShortcuts({ onLookup: fetchNextMemberNumber, enabled: enrollModal });
 
   const { data: bankAccounts } = useQuery({
     queryKey: ['bank-accounts-for-savings'],
@@ -269,6 +290,18 @@ export default function MembersPage() {
         onCancel={() => { setEnrollModal(false); form.resetFields(); setSelectedSchemeId(null); setSelectedScheme(null); setSelectedGroup(null); }}
         footer={null} width={720} destroyOnClose>
         <Form form={form} layout="vertical" onFinish={onEnrollFinish}>
+
+          {/* Member Number preview — just display, never submitted (see
+              fetchNextMemberNumber's comment above for why). Press F2 to
+              refresh if someone else may have enrolled a member since this
+              modal opened. */}
+          <div style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            background: 'var(--gold-pale, #f0f7ff)', borderRadius: 8, padding: '8px 14px', marginBottom: 14,
+          }}>
+            <Text style={{ fontSize: 13 }}>This member will be enrolled as</Text>
+            <Text strong code style={{ fontSize: 15 }}>{nextMemberNumber || '…'} <span style={{ fontWeight: 400, fontSize: 11, color: '#888' }}>(F2 to refresh)</span></Text>
+          </div>
 
           {/* ── Customer Details ──────────────────────────────── */}
           <Text strong style={{ fontSize: 13, color: '#3FC6E8' }}>👤 Customer Details</Text>

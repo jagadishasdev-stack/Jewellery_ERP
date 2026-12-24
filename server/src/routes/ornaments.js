@@ -3,7 +3,7 @@ const { body, query, validationResult } = require('express-validator');
 const db = require('../db/tenantDb').tenantDb;
 const { sendSuccess, sendError, sendValidationError } = require('../utils/response');
 const { authenticate, requirePermission } = require('../middleware/auth');
-const { generateArticleNumber } = require('../utils/invoiceNumber');
+const { generateArticleNumber, peekNextArticleNumber } = require('../utils/invoiceNumber');
 const { auditLog } = require('../utils/auditLogger');
 const { modeFilter, modeVal, applyStockVisibility } = require('../utils/dataModeFilter');
 const { requireValidBranch, withBranch, resolveBranchForInsert } = require('../utils/branchAccess');
@@ -158,6 +158,22 @@ router.get('/stock-level', authenticate, async (req, res) => {
     return sendSuccess(res, alerts);
   } catch (err) {
     return sendError(res, 500, 'Failed to fetch stock alerts.');
+  }
+});
+
+// ─── GET /api/ornaments/next-article-number ────────────────────────────────────
+// A pure preview — same generateArticleNumber() the create route itself
+// falls back to when Article_Number is left blank, called here early so
+// Add Stock can show the staff what number is about to be used instead of
+// finding out only after saving. Nothing is reserved: if two people load
+// this page at once, both preview the same number, but only whoever
+// actually saves first gets it — the second save re-runs this same
+// generator against the now-updated max and gets the true next one.
+router.get('/next-article-number', authenticate, async (req, res) => {
+  try {
+    return sendSuccess(res, { nextArticleNumber: await peekNextArticleNumber(req.user.tenantId) });
+  } catch (err) {
+    return sendError(res, 500, 'Failed to generate the next article number.');
   }
 });
 

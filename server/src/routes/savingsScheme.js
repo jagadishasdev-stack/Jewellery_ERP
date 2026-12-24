@@ -15,12 +15,21 @@ const { resolveBranchForInsert } = require('../utils/branchAccess');
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // ── Member Number Generator ────────────────────────────────────────────────────
+// Anchored to our own TENANTCODE-NNNNN pattern (never "whatever row sorts
+// last by Member_ID") — a few early/legacy rows (e.g. SA_MASTER's seed
+// data: "SA0021", no hyphen) don't match that shape, and blindly trusting
+// the latest-inserted row's tail produced NaN ("SAMASTER-00NaN") once one
+// of those was the most recent row. Rows that don't match the pattern are
+// simply ignored, same as nextNumber()'s own anchored-regex approach.
 const genMemberNumber = async (tenantId) => {
+  const tenantCode = tenantId.replace('_', '');
   const last = await db('tbl_scheme_members')
     .where('Tenant_ID', tenantId)
-    .orderBy('Member_ID', 'desc').first();
-  const seq = last ? parseInt(last.Member_Number.split('-').pop()) + 1 : 1;
-  return `${tenantId.replace('_','')}-${String(seq).padStart(5,'0')}`;
+    .whereRaw(`"Member_Number" ~ ?`, [`^${tenantCode}-[0-9]+$`])
+    .orderByRaw(`CAST(SPLIT_PART("Member_Number", '-', 2) AS INTEGER) desc`)
+    .first();
+  const seq = last ? parseInt(last.Member_Number.split('-').pop(), 10) + 1 : 1;
+  return `${tenantCode}-${String(seq).padStart(5,'0')}`;
 };
 
 // ── Receipt Number Generator ───────────────────────────────────────────────────
@@ -318,6 +327,23 @@ router.get('/members/search-for-pos', authenticate, async (req, res) => {
   } catch (err) {
     console.error('POS member search error:', err);
     return sendError(res, 500, 'Failed to search members.');
+  }
+});
+
+// ── GET /api/savings/members/next-number — preview, never reserved ────────────
+// Same idea as ornaments.js's /next-article-number: genMemberNumber() is a
+// pure read (last row + 1), so calling it here to show the Enroll form's
+// upcoming Member Number costs nothing and reserves nothing — the actual
+// POST /members call re-runs this exact same generator at insert time,
+// which is what the real number comes from, whether this member joined at
+// the counter, through an agent, or (Join_Source: 'App') the signup app —
+// all three write through this one function, so the sequence is already
+// a single shared one, never a separate counter per channel.
+router.get('/members/next-number', authenticate, async (req, res) => {
+  try {
+    return sendSuccess(res, { nextMemberNumber: await genMemberNumber(req.user.tenantId) });
+  } catch (err) {
+    return sendError(res, 500, 'Failed to generate the next member number.');
   }
 });
 
