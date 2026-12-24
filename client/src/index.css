@@ -198,13 +198,17 @@ body *:not(input):not(textarea) { text-transform: inherit; }
   font-size: 14.5px !important;
 }
 /* Same root cause as the Sider's own submenu-open fix above, just unfixed
-   here since it's a separate selector root: "Transactions" fades to
-   near-invisible in the header bar once a page under it (e.g. Bank
-   Cheque) becomes the active route — AntD's dark Menu de-emphasizes an
-   OPEN submenu's own title. Only applies when it's not ALSO the flagged
-   selected item, which already gets the white-pill treatment via
-   horizontalItemSelectedBg/Color (main.jsx) and reads fine as-is. */
-.ant-menu-horizontal > .ant-menu-submenu-open:not(.ant-menu-submenu-selected) > .ant-menu-submenu-title {
+   here since it's a separate selector root: a top-level item (e.g.
+   "Transactions", "Utilities") fades to near-invisible in the header bar
+   whenever a page under it is the active route — AntD's dark Menu marks
+   that ancestor with .ant-menu-submenu-selected (the "active section"
+   trail marker) even while its flyout is closed, and de-emphasizes that
+   title's opacity/color. horizontalItemSelectedBg/Color (main.jsx) only
+   ever applies to a leaf .ant-menu-item-selected, never to a SubMenu's
+   own title, so this case was never actually covered. Also cover
+   .ant-menu-submenu-open for the hover/flyout-open state itself. */
+.ant-menu-horizontal > .ant-menu-submenu-selected > .ant-menu-submenu-title,
+.ant-menu-horizontal > .ant-menu-submenu-open > .ant-menu-submenu-title {
   opacity: 1 !important;
   color: rgba(255, 255, 255, 0.95) !important;
 }
